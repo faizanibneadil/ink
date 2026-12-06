@@ -43,7 +43,7 @@ export default buildConfig({
   cors: serverURL ? [serverURL] : [],
   csrf: serverURL ? [serverURL] : [],
   routes: {
-    admin: '/',
+    admin: '/payload',
     api: '/api',
     graphQL: '/api/graphql',
     graphQLPlayground: '/api/graphql-playground',
@@ -52,7 +52,7 @@ export default buildConfig({
     user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname, './app'),
-      importMapFile: path.resolve(dirname, './app/importMap.js'),
+      importMapFile: path.resolve(dirname, './app/(payload)/payload/importMap.js'),
     },
     meta: { titleSuffix: ' - Ink' },
     components: {

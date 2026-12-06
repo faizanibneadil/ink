@@ -9,7 +9,7 @@ import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
 
 /*
  * The Media collection accepts images only (PNG, JPEG, GIF, WebP, AVIF up to 10 MB) on the server, for everyone:
- * members through REST (what the note page uses) and admins in the Payload admin.
+ * members through REST and admins in the Payload admin.
  */
 
 const BASE = 'http://localhost:3000'
@@ -32,7 +32,7 @@ test.afterAll(async () => {
   await deleteAccount(admin.username)
 })
 
-/** `POST /api/media` with the login cookie, the way the note page uploads. */
+/** `POST /api/media` with the login cookie, the way a website page would upload. */
 const postMedia = (page: Page, file: { buffer: Buffer; mimeType: string; name: string }) =>
   page.request.post(`${BASE}/api/media`, {
     // Same origin, like the page's own `fetch` (Payload's CSRF check refuses cookie requests without it)
@@ -84,7 +84,7 @@ test('REST: images are accepted; SVG, text, HTML and disguised files are refused
 
 test('admin: the upload field only offers images, and a text file is refused', async ({ page }) => {
   await loginAs(page, admin)
-  await page.goto(`${BASE}/collections/media/create`)
+  await page.goto(`${BASE}/payload/collections/media/create`)
   const input = page.locator('input[type="file"]').first()
   await expect(input).toBeAttached({ timeout: 60000 })
   expect((await input.getAttribute('accept'))?.split(',').map((type) => type.trim())).toEqual([

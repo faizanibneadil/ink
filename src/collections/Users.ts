@@ -30,13 +30,12 @@ export const Users: CollectionConfig = {
     useAsTitle: 'email',
   },
   /*
-   * `access.admin` stays at Payload's default (any logged-in user): the website note editor (`/<noteSlug>`) uses
-   * Payload server functions (form state) that require it. The Payload admin pages themselves are admins-only:
-   * src/app/[[...segments]]/page.tsx redirects a logged-in non-admin to `/`.
+   * `admin`: the Payload admin (`/payload`) is admins-only; a logged-in `user` gets Payload's "unauthorized" page.
    *
-   * `create`: the first user is still created on /create-first-user (Payload skips access control there).
+   * `create`: the first user is still created on /payload/create-first-user (Payload skips access control there).
    */
   access: {
+    admin: ({ req: { user } }) => isAdminUser(user),
     create: adminOnly,
     delete: adminOrSelf,
     read: adminOrSelf,

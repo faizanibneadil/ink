@@ -18,14 +18,14 @@ export async function deleteAccount(username: string): Promise<void> {
   await payload.delete({ collection: 'users', overrideAccess: true, where: { username: { equals: username } } })
 }
 
-/** Logs in through the Payload login form (username + password). */
+/** Logs in through the Payload login form (`/payload/login`, username + password). */
 export async function loginAs(page: Page, account: Pick<TestAccount, 'password' | 'username'>, base = 'http://localhost:3000') {
-  await page.goto(`${base}/login`)
+  await page.goto(`${base}/payload/login`)
   await page.fill('#field-username', account.username)
   await page.fill('#field-password', account.password)
   await Promise.all([
-    page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 60000 }),
+    page.waitForURL((url) => !url.pathname.startsWith('/payload/login'), { timeout: 60000 }),
     page.click('button[type="submit"]'),
   ])
-  await expect(page).not.toHaveURL(/\/login/)
+  await expect(page).not.toHaveURL(/\/payload\/login/)
 }

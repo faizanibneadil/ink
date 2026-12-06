@@ -255,7 +255,7 @@ describe('MCP server (/api/mcp)', () => {
       const res = await api('GET', authorizeURL(clientID, pkce().challenge), { headers: browser() })
       const login = location(res)
       expect(res.status).toBe(302)
-      expect(login.pathname).toBe('/login')
+      expect(login.pathname).toBe('/payload/login')
       expect(login.searchParams.get('redirect')).toContain(MCP_AUTHORIZE_PATH)
     })
 

@@ -50,7 +50,7 @@ export const slugifyNote: Slugify = ({ req, valueToSlugify }) => {
     if (!slug) {
         return undefined
     }
-    // Notes live at `/<slug>`, next to the Payload admin (`/login`, `/collections`, ...): never take a Payload route.
+    // Never take the name of a Payload admin route (`login`, `collections`, ...), see src/utilities/isPayloadRoute.ts.
     return isReservedNoteSlug(slug, req.payload.config) ? `${slug}${RESERVED_SLUG_SUFFIX}` : slug
 }
 

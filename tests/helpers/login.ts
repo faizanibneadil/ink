@@ -12,15 +12,15 @@ export interface LoginOptions {
 
 /**
  * Logs an admin into the Payload admin through the login form (username + password: users log in with their
- * username, see src/collections/Users.ts) and waits for the dashboard (`/`).
+ * username, see src/collections/Users.ts) and waits for the dashboard (`/payload`).
  */
 export async function login({ page, serverURL = 'http://localhost:3000', user }: LoginOptions): Promise<void> {
-  await page.goto(`${serverURL}/login`)
+  await page.goto(`${serverURL}/payload/login`)
 
   await page.fill('#field-username', user.username)
   await page.fill('#field-password', user.password)
   await Promise.all([
-    page.waitForURL(`${serverURL}/`, { timeout: 60000 }),
+    page.waitForURL(`${serverURL}/payload`, { timeout: 60000 }),
     page.click('button[type="submit"]'),
   ])
 

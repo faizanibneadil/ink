@@ -27,7 +27,7 @@ export const NOTION_VIEW = 'notion'
  *              view's typography, Notion's placeholder, and the Notion-style code block instead of Monaco (the guest
  *              view renders the same node map, src/views/note-viewer.tsx).
  *
- * The admin would show a "Default / Notion" view selector above the field; it is hidden there (src/app/custom.css).
+ * The admin would show a "Default / Notion" view selector above the field; it is hidden there (src/app/(payload)/custom.css).
  */
 export const views: LexicalEditorViewMap<NodeTypes> = {
     default: {

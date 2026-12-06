@@ -3,11 +3,8 @@ import { expect, test } from '@playwright/test'
 import { deleteAccount, loginAs, seedAccount, type TestAccount } from '../helpers/loginAs'
 
 /*
- * The website's home page (`/`, src/app/[[...segments]]/page.tsx): the landing page for guests and members. Admins get
- * the Payload dashboard there instead (see admin.e2e.spec.ts).
- *
- * The site runs inside Payload's RootLayout on purpose: the note pages use Payload's font and colour tokens (light /
- * dark theme), so Payload's fonts and styles being present on `/` is expected and not tested against.
+ * The website (src/app/(frontend)): its own root layout, separate from the Payload admin (src/app/(payload), at
+ * `/payload`). Nothing of the Payload admin is loaded on `/`.
  */
 
 const BASE = 'http://localhost:3000'
@@ -19,20 +16,24 @@ const member: TestAccount = {
 
 test.describe('Frontend', () => {
   test('can go on homepage', async ({ page }) => {
-    await page.goto(BASE)
-
-    await expect(page).toHaveTitle('Website Lending Page')
-    await expect(page.getByText('Website Lending Page')).toBeVisible()
-  })
-
-  test('guests get the website, not the Payload admin (no dashboard, no login redirect)', async ({ page }) => {
     const response = await page.goto(BASE)
 
     expect(response?.status()).toBe(200)
+    await expect(page).toHaveTitle('Ink')
+    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Go to admin panel' })).toHaveAttribute('href', '/payload')
+  })
+
+  test('the homepage is not the Payload admin (no dashboard, no login, no admin styles)', async ({ page }) => {
+    await page.goto(BASE)
+
     await expect(page).toHaveURL(`${BASE}/`)
     await expect(page.locator('.dashboard')).toHaveCount(0)
     await expect(page.locator('form.login__form')).toHaveCount(0)
-    await expect(page.locator('[contenteditable="true"]')).toHaveCount(0)
+    const payloadFontFamily = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue('--text-body-family').trim(),
+    )
+    expect(payloadFontFamily).toBe('')
   })
 
   test('the homepage loads without errors', async ({ page }) => {
@@ -54,9 +55,13 @@ test.describe('Frontend', () => {
 
     await page.goto(BASE)
     await expect(page).toHaveURL(`${BASE}/`)
-    await expect(page.getByText('Website Lending Page')).toBeVisible()
-    await expect(page.locator('.dashboard')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
 
     await deleteAccount(member.username)
+  })
+
+  test('an unknown URL is a 404', async ({ page }) => {
+    const response = await page.goto(`${BASE}/this-page-does-not-exist`)
+    expect(response?.status()).toBe(404)
   })
 })
