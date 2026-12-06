@@ -8,6 +8,7 @@ import * as migration_20261106_212540_add_note_cover_icon from './20261106_21254
 import * as migration_20261111_094442_add_user_api_key from './20261111_094442_add_user_api_key';
 import * as migration_20261111_181656_payload_beta_8 from './20261111_181656_payload_beta_8';
 import * as migration_20261206_191933_payload_beta_12 from './20261206_191933_payload_beta_12';
+import * as migration_20261206_194622_note_ui_field from './20261206_194622_note_ui_field';
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261206_191933_payload_beta_12.up,
     down: migration_20261206_191933_payload_beta_12.down,
     name: '20261206_191933_payload_beta_12',
+  },
+  {
+    up: migration_20261206_194622_note_ui_field.up,
+    down: migration_20261206_194622_note_ui_field.down,
+    name: '20261206_194622_note_ui_field'
   },
 ];

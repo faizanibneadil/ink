@@ -4,7 +4,7 @@ import { createFolderField, createTagField, ValidationError } from 'payload'
 
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, TOO_LARGE_MESSAGE } from './media-rules'
 
-/** Note fields that point to a media file (the Notion-style page header, src/collections/notes.ts). */
+/** Note fields that point to a media file (the page header, src/collections/notes.ts). */
 const NOTE_MEDIA_FIELDS = ['cover', 'icon'] as const
 
 /**

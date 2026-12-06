@@ -1,8 +1,4 @@
-import { FixedToolbarFeature, TableFeature, lexicalEditor } from "@payloadcms/richtext-lexical";
 import { CollectionConfig } from "payload";
-
-import { CodeBlockFeature } from "@/features/code-block";
-import { ExcalidrawFeature } from "@/features/excalidraw";
 
 import { ACCEPTED_IMAGE_TYPES } from "./media-rules";
 import { COVER_POSITION_DEFAULT, COVER_POSITION_MAX, COVER_POSITION_MIN } from "./note-header";
@@ -17,7 +13,7 @@ const imagesOnly = { mimeType: { in: [...ACCEPTED_IMAGE_TYPES] } }
 export const Notes: CollectionConfig = {
     slug: "notes",
     admin: {
-        // Notes have no title field: the slug (made from the first heading / paragraph) names them in the admin
+        // Notes have no title field: the slug names them in the admin
         useAsTitle: "slug",
         // Grid / card views show the note's icon
         useAsThumbnail: "icon",
@@ -31,32 +27,23 @@ export const Notes: CollectionConfig = {
     },
     versions: false,
     fields: [{
-        type: "richText",
+        // UI field: shows a component in the admin, stores nothing (src/components/PayloadComponents/NoteField.tsx)
+        type: "ui",
         name: "note",
-        admin: { className: "notion-field" },
-        editor: lexicalEditor({
-            features: ({ rootFeatures }) => {
-                return [
-                    ...rootFeatures,
-                    FixedToolbarFeature(),
-                    TableFeature(),
-                    ExcalidrawFeature(),
-                    CodeBlockFeature(),
-                ]
+        admin: {
+            components: {
+                Field: "@/components/PayloadComponents/NoteField#NoteField",
             },
-            views: "@/views/config.tsx#views"
-        })
+        },
     }, {
-        // Native Payload slug field (unique + indexed). Made once, from the note's first heading /
-        // paragraph, max 60 characters (see ./note-slug.ts). Slugs that are Payload admin
-        // routes get a `-note` suffix.
+        // Native Payload slug field (unique + indexed), typed by hand. Slugs that are Payload admin
+        // routes get a `-note` suffix (see ./note-slug.ts).
         name: "slug",
         type: "slug",
-        useAsSlug: "note",
         slugify: slugifyNote,
         validate: validateNoteSlug,
     }, {
-        // Notion-style page header (src/views/note-header): wide cover photo + rounded-square icon
+        // Page header: wide cover photo + icon
         name: "cover",
         type: "upload",
         relationTo: "media",

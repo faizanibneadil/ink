@@ -11,7 +11,7 @@ import config from '@/payload.config'
 import type { Media, Note, User } from '@/payload-types'
 
 /*
- * Notes: cover photo, icon and cover position (Notion-style page header), and how they show up in the admin.
+ * Notes: cover photo, icon and cover position (page header), and how they show up in the admin.
  * Real local database + real uploads (written to the local `media/` folder and removed again).
  */
 
@@ -27,28 +27,6 @@ let payload: Payload
 let admin: User
 const mediaIds: number[] = []
 const noteIds: number[] = []
-
-const lexical = (text: string) => ({
-  root: {
-    type: 'root',
-    children: [
-      {
-        type: 'paragraph',
-        children: [{ type: 'text', detail: 0, format: 0, mode: 'normal', style: '', text, version: 1 }],
-        direction: null,
-        format: '',
-        indent: 0,
-        textFormat: 0,
-        textStyle: '',
-        version: 1,
-      },
-    ],
-    direction: null,
-    format: '',
-    indent: 0,
-    version: 1,
-  },
-})
 
 const createMedia = async (name: string, data: Buffer, mimetype: string): Promise<Media> => {
   const doc = await payload.create({
@@ -67,8 +45,8 @@ const createNote = async (
 ): Promise<Note> => {
   const doc = await payload.create({
     collection: 'notes',
-    // `slug` is required in the type but made by the slug field from the note's first line
-    data: { note: lexical(text) as Note['note'], ...data } as RequiredDataFromCollectionSlug<'notes'>,
+    // The slug field cleans up the text (src/collections/note-slug.ts)
+    data: { slug: text, ...data } as RequiredDataFromCollectionSlug<'notes'>,
     overrideAccess: true,
   })
   noteIds.push(doc.id)
@@ -196,7 +174,14 @@ describe('Notes: cover, icon, cover position', () => {
     expect(updated.coverPosition).toBe(75)
   })
 
-  it('the slug (the note URL) does not change when the header or the content changes', async () => {
+  it('note is a UI field: shown in the admin, stores nothing', async () => {
+    const field = payload.collections.notes.config.fields.find((f) => 'name' in f && f.name === 'note')
+    expect(field?.type).toBe('ui')
+    const note = await createNote(`${RUN} ui field`)
+    expect('note' in note).toBe(false)
+  })
+
+  it('the slug (the note URL) does not change when the header changes', async () => {
     const note = await createNote(`${RUN} stable slug`)
     const slug = note.slug
     expect(slug).toBeTruthy()
@@ -207,13 +192,6 @@ describe('Notes: cover, icon, cover position', () => {
       overrideAccess: true,
     })
     expect(afterHeader.slug).toBe(slug)
-    const afterContent = await payload.update({
-      collection: 'notes',
-      data: { note: lexical(`${RUN} a completely different first line`) as Note['note'] },
-      id: note.id,
-      overrideAccess: true,
-    })
-    expect(afterContent.slug).toBe(slug)
   })
 
   it('deleting the media clears the cover / icon instead of failing', async () => {

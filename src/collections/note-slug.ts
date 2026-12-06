@@ -3,10 +3,6 @@ import { type Slugify, slugify, text } from 'payload/shared'
 
 import { getReservedSlugs } from '@/utilities/isPayloadRoute'
 
-import { getNoteFirstLine } from './note-text'
-
-export { getNoteFirstLine }
-
 /** Longest slug, including the `-N` suffix Payload adds when a slug is already taken. */
 export const NOTE_SLUG_MAX_LENGTH = 60
 
@@ -39,14 +35,11 @@ export const slugifyText = (text: string): string => {
 }
 
 /**
- * `slugify` for the notes slug field (`useAsSlug: 'note'`):
- * - the rich text value (Lexical JSON) -> slug from its first heading / paragraph
- * - a string (typed by hand in the slug field) -> cleaned up the same way
- * Returns `undefined` when nothing usable is left, so Payload falls back to `note-1`, `note-2`...
+ * `slugify` for the notes slug field: cleans up a slug typed by hand.
+ * Returns `undefined` when nothing usable is left.
  */
 export const slugifyNote: Slugify = ({ req, valueToSlugify }) => {
-    const text = typeof valueToSlugify === 'string' ? valueToSlugify : getNoteFirstLine(valueToSlugify)
-    const slug = slugifyText(text)
+    const slug = slugifyText(typeof valueToSlugify === 'string' ? valueToSlugify : '')
     if (!slug) {
         return undefined
     }

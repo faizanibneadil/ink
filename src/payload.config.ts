@@ -125,8 +125,7 @@ export default buildConfig({
             count: { access: ({ req }) => isAdminUser(req.user) },
             create: {
               access: ({ req }) => isAdminUser(req.user),
-              // The app makes the slug from the note's first heading when it is empty (src/collections/note-slug.ts)
-              description: 'Create notes. `note` is Lexical rich-text JSON. Send `slug: ""` to make the slug from the first heading.',
+              description: 'Create notes. Send a `slug` (cleaned up by the app, see src/collections/note-slug.ts).',
             },
             delete: false,
             duplicate: { access: ({ req }) => isAdminUser(req.user) },

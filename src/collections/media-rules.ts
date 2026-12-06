@@ -1,6 +1,5 @@
 /**
- * What the Media collection accepts. Shared by the server (src/collections/Media.ts) and the note page's image drawer
- * (src/views/note-header/header-images.ts), so the browser's checks and the server's never drift apart.
+ * What the Media collection accepts. Used by the server (src/collections/Media.ts).
  *
  * Images only: no SVG (it can carry scripts and is served from this site), no other files. This applies to everyone,
  * admins included, and to every way in (REST, the admin UI, the local API, the Worker).

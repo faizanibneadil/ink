@@ -68,27 +68,6 @@ const callTool = async (name: string, args: Record<string, unknown>, auth: Auth 
   }
 }
 
-const heading = (text: string) => ({
-  root: {
-    type: 'root',
-    children: [
-      {
-        type: 'heading',
-        children: [{ type: 'text', detail: 0, format: 0, mode: 'normal', style: '', text, version: 1 }],
-        direction: 'ltr',
-        format: '',
-        indent: 0,
-        tag: 'h1',
-        version: 1,
-      },
-    ],
-    direction: 'ltr',
-    format: '',
-    indent: 0,
-    version: 1,
-  },
-})
-
 // ------------------------------------------------------------------ OAuth helpers
 
 /** Browser cookie of a logged-in user (what the Allow step reads). */
@@ -373,9 +352,9 @@ describe('MCP server (/api/mcp)', () => {
   })
 
   describe('notes', () => {
-    it('creates a note with the slug made from its first heading (slug: "")', async () => {
+    it('creates a note with the slug cleaned up', async () => {
       const { result } = await callTool('createDocuments', {
-        documents: [{ data: { note: heading(`${RUN} Lecture One`), slug: '' } }],
+        documents: [{ data: { slug: `${RUN} Lecture One` } }],
         slug: 'notes',
       })
       expect(result?.isError).toBe(false)
