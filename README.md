@@ -17,7 +17,7 @@ After you click the `Deploy` button above, you'll want to have standalone copy o
 ### Development
 
 1. First [clone the repo](#clone) if you have not done so already
-2. `cd my-project && cp .env.example .env` to copy the example environment variables. You'll need to add the `DATABASE_URL` from your Cloud project to your `.env` if you want to use S3 storage and the MongoDB database that was created for you.
+2. `cd my-project && cp .env.example .env` to copy the example environment variables. Set `PAYLOAD_SECRET`. The database is a local D1 (see [Deployment](#deployment-cloudflare-workers--d1--r2)); run `pnpm payload migrate` once to create its tables.
 
 3. `pnpm install && pnpm dev` to install dependencies and start the dev server
 4. open `http://localhost:3000` to open the app in your browser
@@ -54,13 +54,13 @@ If you have any issues or questions, reach out to us on [Discord](https://discor
 ## Deployment (Cloudflare Workers + D1 + R2)
 
 Production runs on a Cloudflare Worker, with **D1** as the database and **R2** for media.
-Local development (`pnpm dev`) has no link to Cloudflare at all: it uses a local SQLite file
-(`DATABASE_URL` in `.env`) and stores uploads in `./media`.
+D1 is the only database. Local development (`pnpm dev`) and the tests use wrangler's local D1 and R2
+(stored in `.wrangler/state`), never the real ones.
 
 | | Local (`pnpm dev`) | Cloudflare Worker |
 | --- | --- | --- |
-| Database | `@payloadcms/db-sqlite` (`DATABASE_URL`) | `@payloadcms/db-d1-sqlite` (binding `D1`) |
-| Media | `./media` folder | `@payloadcms/storage-r2` (binding `R2`) |
+| Database | `@payloadcms/db-d1-sqlite`, local D1 (`.wrangler/state`) | `@payloadcms/db-d1-sqlite` (binding `D1`) |
+| Media | `@payloadcms/storage-r2`, local R2 (`.wrangler/state`) | `@payloadcms/storage-r2` (binding `R2`) |
 | Env | `.env` / `process.env` | GitHub secrets → Worker secrets |
 
 How it works (based on Payload's official
@@ -69,8 +69,8 @@ How it works (based on Payload's official
 - The app is built for Workers with [OpenNext](https://opennext.js.org/cloudflare)
   (`pnpm build:cloudflare` → `opennextjs-cloudflare build`, output in `.open-next/`).
 - `getCloudflareEnv()` in `src/payload.config.ts` returns the `D1` / `R2` bindings from
-  `getCloudflareContext()` when running on the Worker. Everywhere else it returns nothing, so
-  Payload uses SQLite + local disk. In CI, `CLOUDFLARE_REMOTE_BINDINGS=true` lets the Payload CLI
+  `getCloudflareContext()` when running on the Worker. Everywhere else it gets local bindings from
+  wrangler's `getPlatformProxy` (`remoteBindings: false`). In CI, `CLOUDFLARE_REMOTE_BINDINGS=true` lets the Payload CLI
   (`pnpm deploy:migrate`) reach the real D1 database through wrangler.
 - `cloudflare-env.d.ts` holds the binding types, regenerate it with `pnpm generate:types:cloudflare`
   after changing `wrangler.jsonc`.

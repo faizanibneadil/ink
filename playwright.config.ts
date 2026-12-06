@@ -15,8 +15,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* One worker: the tests seed data with the local API into the same SQLite file the dev server uses; two test files
-     writing at once lock it (SQLITE_BUSY). */
+  /* One worker: the tests seed data with the local API into the same local D1 database the dev server uses. */
   workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',

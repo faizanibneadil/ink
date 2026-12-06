@@ -1,5 +1,3 @@
-// @vitest-environment node
-// Server code (Payload REST handler + MCP SDK): Node, not jsdom
 import { createHash, randomBytes } from 'node:crypto'
 
 import { REST_GET, REST_POST } from '@payloadcms/next/routes'

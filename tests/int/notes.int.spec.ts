@@ -1,5 +1,3 @@
-// @vitest-environment node
-// Server code (Payload local API, uploads): Node, not jsdom (file type detection needs Node's own Buffer)
 import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -12,7 +10,7 @@ import type { Media, Note, User } from '@/payload-types'
 
 /*
  * Notes: cover photo, icon and cover position (page header), and how they show up in the admin.
- * Real local database + real uploads (written to the local `media/` folder and removed again).
+ * Real local D1 database + real uploads (written to local R2 and removed again).
  */
 
 // 1×1 PNG

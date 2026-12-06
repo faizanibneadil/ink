@@ -1,6 +1,5 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { sqliteD1Adapter } from '@payloadcms/db-d1-sqlite'
-import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import { mcpPlugin } from '@payloadcms/plugin-mcp'
 import { lexicalEditor } from '@payloadcms/richtext-lexical'
 import { r2Storage } from '@payloadcms/storage-r2'
@@ -20,9 +19,9 @@ import { createCloudflareLogger } from './utilities/cloudflareLogger'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-// Defined on the Cloudflare Worker (D1 + R2). Undefined on the local machine,
-// where Payload uses local SQLite and stores uploads on disk.
-const cloudflare = await getCloudflareEnv()
+// D1 + R2 bindings: the real ones on the Worker (and in CI migrations), local ones (wrangler, `.wrangler/state`)
+// everywhere else. See getCloudflareEnv() below.
+const { env: cloudflare, local } = await getCloudflareEnv()
 
 const cloudflareLogger = createCloudflareLogger() as any // eslint-disable-line @typescript-eslint/no-explicit-any -- PayloadLogger type isn't exported
 
@@ -30,11 +29,10 @@ const cloudflareLogger = createCloudflareLogger() as any // eslint-disable-line 
 // CORS and CSRF:
 // - production: `vars.SERVER_URL` in wrangler.jsonc (https://ink.devslix.com)
 // - Previews: passed by CI with `wrangler preview --var SERVER_URL:<Preview URL>`
-// - local: `SERVER_URL` in .env, defaults to http://localhost:3000
-const serverURL =
-  (cloudflare as { SERVER_URL?: string } | undefined)?.SERVER_URL ||
-  process.env.SERVER_URL ||
-  (cloudflare ? '' : 'http://localhost:3000')
+// - local: `SERVER_URL` in .env, defaults to http://localhost:3000 (never the production URL from wrangler.jsonc)
+const serverURL = local
+  ? process.env.SERVER_URL || 'http://localhost:3000'
+  : (cloudflare as { SERVER_URL?: string }).SERVER_URL || process.env.SERVER_URL || ''
 
 export default buildConfig({
   serverURL,
@@ -75,39 +73,23 @@ export default buildConfig({
   }),
   // On the Worker, read the secret from the `env` binding: depending on how the bundle is chunked this
   // module can be evaluated before `process.env` is populated.
-  secret: (cloudflare as { PAYLOAD_SECRET?: string } | undefined)?.PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
+  secret: (cloudflare as { PAYLOAD_SECRET?: string }).PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  db: cloudflare
-    ? sqliteD1Adapter({
-      binding: cloudflare.D1,
-      blocksAsJSON: true,
-      migrationDir: path.resolve(dirname, 'migrations'),
-    })
-    : sqliteAdapter({
-      blocksAsJSON: true,
-      // Local SQLite only (not D1). The dev server and other processes on the same file (Payload CLI, the
-      // tests' local API) can write at the same time: wait up to 5s for a lock instead of failing at once with
-      // SQLITE_BUSY, and use WAL so readers are not blocked by a writer.
-      busyTimeout: 5000,
-      wal: true,
-      migrationDir: path.resolve(dirname, 'migrations'),
-      transactionOptions: {
-        behavior: "deferred"
-      },
-      client: {
-        url: process.env.DATABASE_URL || '',
-      },
-    }),
-  logger: cloudflare ? cloudflareLogger : undefined,
+  db: sqliteD1Adapter({
+    binding: cloudflare.D1,
+    blocksAsJSON: true,
+    migrationDir: path.resolve(dirname, 'migrations'),
+    // The schema comes from the migrations only, locally too (`pnpm payload migrate`), so local D1 matches production
+    push: false,
+  }),
+  logger: local ? undefined : cloudflareLogger,
   storage: [
-    // Disabled locally: uploads go to the local `media/` folder. It is still registered so the
-    // fields it adds to `media` exist locally too and both databases share the same schema.
+    // Locally the bucket is wrangler's local R2 (`.wrangler/state`)
     r2Storage({
-      bucket: cloudflare?.R2 as CloudflareEnv['R2'],
+      bucket: cloudflare.R2,
       collections: { media: true },
-      enabled: Boolean(cloudflare),
     }),
   ],
   localization: {
@@ -205,33 +187,32 @@ export default buildConfig({
 })
 
 /**
+ * Always D1 + R2 bindings:
  * - Cloudflare Worker (OpenNext): bindings from `getCloudflareContext`.
  * - CI only (`CLOUDFLARE_REMOTE_BINDINGS=true`, used by `pnpm deploy:migrate` and
- *   `pnpm deploy:migrate:preview`): the Payload CLI reaches the real D1 database through
- *   wrangler's platform proxy.
- * - Everywhere else (local `pnpm dev`, `next build`, Payload CLI): `undefined`, so Payload uses
- *   local SQLite and local disk uploads. There is no connection to Cloudflare at all.
+ *   `pnpm deploy:migrate:preview`): the Payload CLI reaches the real D1 database through wrangler's
+ *   platform proxy.
+ * - Everywhere else (local `pnpm dev`, tests, `next build`, Payload CLI): wrangler's platform proxy with
+ *   local bindings only (`remoteBindings: false`), stored in `.wrangler/state`. Never the real database,
+ *   even though wrangler.jsonc marks D1 as `remote`.
  */
-async function getCloudflareEnv(): Promise<CloudflareEnv | undefined> {
-  if (process.env.CLOUDFLARE_REMOTE_BINDINGS === 'true') {
-    // Adapted from the official Payload `with-cloudflare-d1` template.
-    // Indirect specifier so the bundler never tries to bundle wrangler.
-    const { getPlatformProxy } = await import(
-      /* webpackIgnore: true */ `${'__wrangler'.replaceAll('_', '')}`
-    )
-    const proxy = await getPlatformProxy({
-      // `wrangler.preview-migrations.jsonc` for the Preview database, wrangler.jsonc otherwise.
-      configPath: process.env.CLOUDFLARE_WRANGLER_CONFIG || undefined,
-      environment: process.env.CLOUDFLARE_ENV || undefined,
-      remoteBindings: true,
-    } satisfies GetPlatformProxyOptions)
-    return proxy.env as CloudflareEnv
-  }
-
+async function getCloudflareEnv(): Promise<{ env: CloudflareEnv; local: boolean }> {
   const isWorker = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
   if (isWorker) {
-    return (await getCloudflareContext({ async: true })).env
+    return { env: (await getCloudflareContext({ async: true })).env, local: false }
   }
 
-  return undefined
+  const remote = process.env.CLOUDFLARE_REMOTE_BINDINGS === 'true'
+  // Adapted from the official Payload `with-cloudflare-d1` template.
+  // Indirect specifier so the bundler never tries to bundle wrangler.
+  const { getPlatformProxy } = await import(
+    /* webpackIgnore: true */ `${'__wrangler'.replaceAll('_', '')}`
+  )
+  const proxy = await getPlatformProxy({
+    // `wrangler.preview-migrations.jsonc` for the Preview database, wrangler.jsonc otherwise.
+    configPath: process.env.CLOUDFLARE_WRANGLER_CONFIG || undefined,
+    environment: process.env.CLOUDFLARE_ENV || undefined,
+    remoteBindings: remote,
+  } satisfies GetPlatformProxyOptions)
+  return { env: proxy.env as CloudflareEnv, local: !remote }
 }

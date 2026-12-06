@@ -16,7 +16,7 @@ export const FIXTURE_IMAGES = {
 
 /**
  * Creates notes / media through the local API for one test file and deletes everything it made in `cleanup()`.
- * Same database as the dev server Playwright starts (DATABASE_URL).
+ * Same database as the dev server Playwright starts (local D1, .wrangler/state).
  */
 export const createNoteSeeder = () => {
   let payload: Payload | undefined

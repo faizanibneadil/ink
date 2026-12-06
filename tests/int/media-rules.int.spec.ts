@@ -1,5 +1,3 @@
-// @vitest-environment node
-// Server code (Payload local API, uploads): Node, not jsdom (file type detection needs Node's own Buffer)
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,7 +12,7 @@ import config from '@/payload.config'
 /*
  * The Media collection accepts images only (PNG, JPEG, GIF, WebP, AVIF up to 10 MB), for everyone — admins and the
  * local API included. Payload checks the file's content, so a file that only claims to be an image is refused too.
- * Real local database + real uploads (local `media/` folder), removed again afterwards.
+ * Real local D1 database + real uploads (local R2), removed again afterwards.
  */
 
 const FIXTURES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../fixtures')

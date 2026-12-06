@@ -1,4 +1,4 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-sqlite'
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-d1-sqlite'
 
 /**
  * Notion-style note header: `notes.cover` + `notes.icon` (uploads -> `media`) and `notes.coverPosition`.

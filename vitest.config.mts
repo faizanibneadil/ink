@@ -5,10 +5,10 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 export default defineConfig({
   plugins: [tsconfigPaths(), react()],
   test: {
-    environment: 'jsdom',
+    environment: 'node',
     setupFiles: ['./vitest.setup.ts'],
     include: ['tests/int/**/*.int.spec.ts'],
-    // All test files share one local SQLite file (DATABASE_URL): running them at the same time locks it (SQLITE_BUSY)
+    // All test files share one local D1 database (.wrangler/state): one file at a time
     fileParallelism: false,
   },
 })
