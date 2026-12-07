@@ -172,7 +172,7 @@ export const Workspace = ({
           </Panel>
           <Separator className="workspace__separator" id="sidebar-separator" />
           <Panel className="flex h-full flex-col bg-background" id="note-panel" minSize={120}>
-            <header className="flex h-11 shrink-0 items-center gap-1 px-2">
+            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
               {/* While the sidebar floats, its own toggle covers this spot */}
               {!sidebarOpen && !peeking && renderToggle(true)}
               <span className="truncate px-1 text-sm">{title}</span>
