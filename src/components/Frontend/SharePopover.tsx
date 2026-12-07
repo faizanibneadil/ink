@@ -1,6 +1,9 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 
+import { Radio } from '@base-ui/react/radio'
+import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
+
 import {
   RiCheckLine,
   RiFileCopyLine,
@@ -25,13 +28,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 
 type Access = 'public' | 'private' | 'link'
@@ -40,8 +36,8 @@ type Permission = 'read' | 'write'
 
 /** What the people the note is shared with may do with it. */
 const PERMISSIONS: { label: string; value: Permission }[] = [
-  { label: 'Read access', value: 'read' },
-  { label: 'Write access', value: 'write' },
+  { label: 'Read', value: 'read' },
+  { label: 'Write', value: 'write' },
 ]
 
 /* Placeholder content: sharing is not built yet, so the choice is kept only while the page is open */
@@ -134,24 +130,29 @@ export const SharePopover = () => {
 
         {/* A private note is shared with no one, so there is no access to give */}
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="share-permission">Access</Label>
-          <Select
+          <span className="text-sm font-medium" id="share-permission-label">
+            Access
+          </span>
+          {/* Two joined buttons, one checked: a radio group (arrow keys move between them) */}
+          <RadioGroupPrimitive
+            aria-labelledby="share-permission-label"
+            className="inline-flex rounded-lg border border-input p-0.5 data-disabled:opacity-50"
             disabled={access === 'private'}
-            items={PERMISSIONS}
             onValueChange={(value) => setPermission(value as Permission)}
             value={permission}
           >
-            <SelectTrigger className="w-36" id="share-permission">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              {PERMISSIONS.map(({ label, value }) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {PERMISSIONS.map(({ label, value }) => (
+              <Radio.Root
+                className="h-7 rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors not-data-disabled:hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-muted data-checked:text-foreground data-disabled:cursor-not-allowed dark:data-checked:bg-input/50"
+                key={value}
+                nativeButton
+                render={<button type="button" />}
+                value={value}
+              >
+                {label}
+              </Radio.Root>
+            ))}
+          </RadioGroupPrimitive>
         </div>
 
         <div className="flex flex-col gap-2">
