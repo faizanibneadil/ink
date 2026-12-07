@@ -1,5 +1,13 @@
 'use client'
-import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
 import { RiSideBarLine } from '@remixicon/react'
@@ -17,6 +25,16 @@ const PEEK_CLOSE_DELAY = 200
 /** Width of the floating sidebar, and the docked sidebar's starting width. */
 const SIDEBAR_WIDTH = 260
 
+/** The sidebar's narrowest and widest, docked or floating (px). */
+const SIDEBAR_MIN_WIDTH = 200
+const SIDEBAR_MAX_WIDTH = 420
+
+/** How far an arrow key moves the floating sidebar's edge (px). */
+const KEYBOARD_RESIZE_STEP = 10
+
+const clampWidth = (width: number) =>
+  Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)))
+
 const ignoreClick = () => {}
 
 /** Google's "G" in its own colours, as Google's sign-in button guidelines ask. */
@@ -26,9 +44,18 @@ const GoogleLogo = () => (
       d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
       fill="#FFC107"
     />
-    <path d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" fill="#FF3D00" />
-    <path d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" fill="#4CAF50" />
-    <path d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" fill="#1976D2" />
+    <path
+      d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+      fill="#FF3D00"
+    />
+    <path
+      d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"
+      fill="#4CAF50"
+    />
+    <path
+      d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+      fill="#1976D2"
+    />
   </svg>
 )
 
@@ -39,7 +66,8 @@ const GoogleLogo = () => (
  *   button sits at the same spot in both top bars: in the sidebar's while it is open, in the note's while it is closed.
  * - While it is closed, hovering that button with a mouse shows the sidebar floating over the note (the button stays
  *   under the mouse, now in the floating sidebar's top bar); it goes away when the mouse leaves it, or on Escape.
- *   A click on the button opens the sidebar for good.
+ *   A click on the button opens the sidebar for good. The floating sidebar can be resized by its right edge too; both
+ *   share one width, so it opens docked at the width it had floating, and the other way round.
  * - On desktop it starts open; on mobile (narrower than MOBILE_BREAKPOINT) it starts closed, and it closes / opens
  *   again when the screen crosses that width (e.g. a tablet is turned).
  */
@@ -58,6 +86,11 @@ export const Workspace = ({
   const groupRef = useRef<HTMLDivElement>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [peeking, setPeeking] = useState(false)
+  // The sidebar's width, shared by the docked panel and the floating one: resizing either one resizes both
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH)
+  const peekRef = useRef<HTMLDivElement>(null)
+  // Set while the floating sidebar's edge is dragged: the mouse may leave it then, without closing it
+  const peekResize = useRef<{ startWidth: number; startX: number } | null>(null)
   // The shortcut's label: ⌘B on Apple devices, Ctrl+B elsewhere (known after mount, so the server HTML matches)
   const [shortcut, setShortcut] = useState('⌘B')
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -83,15 +116,23 @@ export const Workspace = ({
 
   const toggleSidebar = useCallback(() => {
     closePeek()
-    if (sidebarRef.current?.isCollapsed()) sidebarRef.current.expand()
-    else sidebarRef.current?.collapse()
-  }, [closePeek, sidebarRef])
+    if (sidebarRef.current?.isCollapsed()) {
+      sidebarRef.current.expand()
+      // Opens at the width it last had, docked or floating
+      sidebarRef.current.resize(sidebarWidth)
+    } else sidebarRef.current?.collapse()
+  }, [closePeek, sidebarRef, sidebarWidth])
 
   // ⌘B / Ctrl+B toggles the sidebar; Escape closes the floating one
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape' && peeking) closePeek()
-      if (event.key.toLowerCase() === 'b' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey) {
+      if (
+        event.key.toLowerCase() === 'b' &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey
+      ) {
         event.preventDefault()
         toggleSidebar()
       }
@@ -114,9 +155,36 @@ export const Workspace = ({
     setPeeking(true)
   }
   const onPeekLeave = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') return
+    if (event.pointerType !== 'mouse' || peekResize.current) return
     cancelClose()
     closeTimer.current = setTimeout(() => setPeeking(false), PEEK_CLOSE_DELAY)
+  }
+
+  // Dragging the floating sidebar's right edge. The pointer is captured, so the drag continues outside the window
+  const onResizeStart = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault() // no text selection while dragging
+    event.currentTarget.setPointerCapture(event.pointerId)
+    peekResize.current = { startWidth: sidebarWidth, startX: event.clientX }
+    cancelClose()
+  }
+  const onResizeMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = peekResize.current
+    if (start) setSidebarWidth(clampWidth(start.startWidth + event.clientX - start.startX))
+  }
+  const onResizeEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (!peekResize.current) return
+    peekResize.current = null
+    // Released outside the floating sidebar (its edge counts as inside): it closes, as if the mouse had just left it
+    const under = document.elementFromPoint(event.clientX, event.clientY)
+    const inside = !!under && !!peekRef.current?.contains(under)
+    if (!inside && event.pointerType === 'mouse') onPeekLeave(event)
+  }
+  const onResizeKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowLeft: -KEYBOARD_RESIZE_STEP, ArrowRight: KEYBOARD_RESIZE_STEP }[event.key]
+    if (!step) return
+    event.preventDefault()
+    setSidebarWidth((width) => clampWidth(width + step))
   }
 
   // `peek`: only the note's top bar has the hover handlers; inside the floating sidebar, the sidebar's own handlers
@@ -168,11 +236,12 @@ export const Workspace = ({
             defaultSize={SIDEBAR_WIDTH}
             groupResizeBehavior="preserve-pixel-size"
             id="sidebar"
-            maxSize={420}
-            minSize={200}
+            maxSize={SIDEBAR_MAX_WIDTH}
+            minSize={SIDEBAR_MIN_WIDTH}
             onResize={(size) => {
               const open = size.inPixels > 0
               setSidebarOpen(open)
+              if (open) setSidebarWidth(clampWidth(size.inPixels))
               if (open) closePeek()
             }}
             panelRef={sidebarRef}
@@ -187,7 +256,12 @@ export const Workspace = ({
               {!sidebarOpen && !peeking && renderToggle(true)}
               <span className="truncate px-1 text-sm">{title}</span>
               {/* Placeholder: signing in is not built yet, so a click does nothing */}
-              <Button className="ml-auto gap-2 text-sm font-normal" onClick={ignoreClick} size="sm" variant="outline">
+              <Button
+                className="ml-auto gap-2 text-sm font-normal"
+                onClick={ignoreClick}
+                size="sm"
+                variant="outline"
+              >
                 <GoogleLogo />
                 Sign in with Google
               </Button>
@@ -203,12 +277,31 @@ export const Workspace = ({
             never in the page twice. */}
         {peeking && !sidebarOpen && (
           <div
-            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl animate-in fade-in-0 slide-in-from-left-3 duration-150"
+            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
             onPointerEnter={onPeekEnter}
             onPointerLeave={onPeekLeave}
-            style={{ width: SIDEBAR_WIDTH }}
+            id="sidebar-peek"
+            ref={peekRef}
+            style={{ width: sidebarWidth }}
           >
             {sidebarContent}
+            {/* Its right edge: drag (or focus it and use the arrow keys) to resize, like the docked sidebar's edge */}
+            <div
+              aria-controls="sidebar-peek"
+              aria-label="Resize sidebar"
+              aria-orientation="vertical"
+              aria-valuemax={SIDEBAR_MAX_WIDTH}
+              aria-valuemin={SIDEBAR_MIN_WIDTH}
+              aria-valuenow={sidebarWidth}
+              className="peek__resizer"
+              onKeyDown={onResizeKey}
+              onLostPointerCapture={onResizeEnd}
+              onPointerDown={onResizeStart}
+              onPointerMove={onResizeMove}
+              onPointerUp={onResizeEnd}
+              role="separator"
+              tabIndex={0}
+            />
           </div>
         )}
       </div>

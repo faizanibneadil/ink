@@ -168,3 +168,30 @@ body > main {
     display: none !important;
   }
 }
+
+/* Right edge of the floating sidebar (Workspace.tsx): a wide grab area, and a line like the docked sidebar's edge */
+.peek__resizer {
+  position: absolute;
+  inset-block: 0;
+  right: -4px;
+  width: 8px;
+  cursor: col-resize;
+  outline: none;
+  touch-action: none;
+}
+
+.peek__resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+
+.peek__resizer:hover::after,
+.peek__resizer:active::after,
+.peek__resizer:focus-visible::after {
+  background: var(--primary);
+}
