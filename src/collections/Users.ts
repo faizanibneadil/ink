@@ -1,8 +1,8 @@
 import type { Access, CollectionConfig, FieldAccess } from 'payload'
 
+import { USER_ROLES } from '@/constants'
 import type { User } from '@/payload-types'
 
-export const USER_ROLES = ['admin', 'user'] as const
 export type UserRole = (typeof USER_ROLES)[number]
 
 export const isAdminUser = (user: unknown): boolean =>

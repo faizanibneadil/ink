@@ -1,7 +1,4 @@
-/** Cover photo position (`notes.coverPosition`): percent from the top, used as `object-position: center <n>%`. */
-export const COVER_POSITION_MIN = 0
-export const COVER_POSITION_MAX = 100
-export const COVER_POSITION_DEFAULT = 50
+import { COVER_POSITION_DEFAULT, COVER_POSITION_MAX, COVER_POSITION_MIN } from '@/constants'
 
 /** A saved position as a safe number in 0–100 (old / missing / bad values fall back to the middle). */
 export const normalizeCoverPosition = (value: unknown): number => {

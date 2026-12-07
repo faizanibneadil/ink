@@ -1,10 +1,7 @@
 import { CollectionConfig } from "payload";
 
-import { COVER_POSITION_DEFAULT, COVER_POSITION_MAX, COVER_POSITION_MIN } from "@/utilities/note-header";
+import { ACCEPTED_IMAGE_TYPES, COVER_POSITION_DEFAULT, COVER_POSITION_MAX, COVER_POSITION_MIN } from "@/constants";
 import { slugifyNote } from "@/utilities/note-slug";
-
-/** The image types the Media collection accepts (src/collections/Media.ts). */
-const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'] as const;
 
 /**
  * Only images the Media collection accepts can be a note's cover or icon (checked by Payload on the server too, not

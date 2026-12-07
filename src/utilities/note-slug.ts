@@ -1,11 +1,9 @@
 import { type Slugify, slugify } from 'payload/shared'
 
-/** Longest slug, including the `-N` suffix Payload adds when a slug is already taken. */
-export const NOTE_SLUG_MAX_LENGTH = 60
+import { NOTE_SLUG_MAX_LENGTH, NOTE_SLUG_SUFFIX_ROOM } from '@/constants'
 
-/** Room kept for Payload's dedupe suffix (`-1` ... `-50`). */
-const SUFFIX_ROOM = 4
-const BASE_MAX_LENGTH = NOTE_SLUG_MAX_LENGTH - SUFFIX_ROOM
+/** Longest slug before Payload's dedupe suffix. */
+const BASE_MAX_LENGTH = NOTE_SLUG_MAX_LENGTH - NOTE_SLUG_SUFFIX_ROOM
 
 /**
  * Makes a slug from text with Payload's own rules (English letters, numbers, `-` and `_`),

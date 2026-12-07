@@ -1,10 +1,8 @@
 import { getPayload, type Payload, type RequiredDataFromCollectionSlug } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import {
-  COVER_POSITION_DEFAULT,
-  normalizeCoverPosition,
-} from '@/utilities/note-header'
+import { COVER_POSITION_DEFAULT } from '@/constants'
+import { normalizeCoverPosition } from '@/utilities/note-header'
 import config from '@/payload.config'
 import type { Media, Note, User } from '@/payload-types'
 

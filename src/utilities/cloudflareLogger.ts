@@ -1,4 +1,4 @@
-const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const
+import { LOG_LEVELS } from '@/constants'
 
 /**
  * JSON logger for the Worker. Supports pino's `child(bindings, { msgPrefix })`, which plugins use (the MCP plugin
