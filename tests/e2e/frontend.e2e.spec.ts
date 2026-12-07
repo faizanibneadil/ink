@@ -60,6 +60,47 @@ test.describe('Frontend', () => {
     await deleteAccount(member.username)
   })
 
+  test('desktop: the sidebar and the note panel are open and can be resized', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(BASE)
+
+    const sidebar = page.locator('#sidebar')
+    const notePanel = page.locator('#note-panel')
+    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Close note' })).toBeVisible()
+    expect((await sidebar.boundingBox())?.width).toBeGreaterThan(150)
+    await expect(notePanel.getByRole('complementary', { name: 'Note' })).toHaveText('Note')
+
+    // Drag the sidebar's edge 100px to the right
+    const separator = (await page.locator('#sidebar-separator').boundingBox())!
+    const before = (await sidebar.boundingBox())!.width
+    await page.mouse.move(separator.x + separator.width / 2, 400)
+    await page.mouse.down()
+    await page.mouse.move(separator.x + 100, 400, { steps: 10 })
+    await page.mouse.up()
+    expect((await sidebar.boundingBox())!.width).toBeGreaterThan(before + 50)
+
+    // The button closes it
+    await page.getByRole('button', { name: 'Close sidebar' }).click()
+    await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
+    expect((await sidebar.boundingBox())?.width ?? 0).toBe(0)
+  })
+
+  test('mobile: the side panels start closed and open with the buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(BASE)
+
+    await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Open note' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
+    expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
+    expect((await page.locator('#note-panel').boundingBox())?.width ?? 0).toBe(0)
+
+    await page.getByRole('button', { name: 'Open sidebar' }).click()
+    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
+    expect((await page.locator('#sidebar').boundingBox())!.width).toBeGreaterThan(150)
+  })
+
   test('an unknown URL is a 404', async ({ page }) => {
     const response = await page.goto(`${BASE}/this-page-does-not-exist`)
     expect(response?.status()).toBe(404)

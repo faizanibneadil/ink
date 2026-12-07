@@ -40,3 +40,8 @@ export const USER_ROLES = ['admin', 'user'] as const
 
 /** Log levels, lowest first (pino's order). */
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] as const
+
+/* ---------------------------------------------------------------- Website */
+
+/** Screens narrower than this (in px) are "mobile": the website's side panels start closed there. */
+export const MOBILE_BREAKPOINT = 768
