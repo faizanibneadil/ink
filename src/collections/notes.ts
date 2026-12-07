@@ -1,7 +1,7 @@
 import { CollectionConfig } from "payload";
 
 import { COVER_POSITION_DEFAULT, COVER_POSITION_MAX, COVER_POSITION_MIN } from "@/utilities/note-header";
-import { slugifyNote, validateNoteSlug } from "@/utilities/note-slug";
+import { slugifyNote } from "@/utilities/note-slug";
 
 /** The image types the Media collection accepts (src/collections/Media.ts). */
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'] as const;
@@ -38,12 +38,11 @@ export const Notes: CollectionConfig = {
             },
         },
     }, {
-        // Native Payload slug field (unique + indexed), typed by hand. Slugs that are Payload admin
-        // routes get a `-note` suffix (see src/utilities/note-slug.ts).
+        // Native Payload slug field (unique + indexed), typed by hand and cleaned up by
+        // src/utilities/note-slug.ts.
         name: "slug",
         type: "slug",
         slugify: slugifyNote,
-        validate: validateNoteSlug,
     }, {
         // Page header: wide cover photo + icon
         name: "cover",

@@ -1,7 +1,4 @@
-import type { SanitizedConfig, TextFieldSingleValidation } from 'payload'
-import { type Slugify, slugify, text } from 'payload/shared'
-
-import { getReservedSlugs } from '@/utilities/isPayloadRoute'
+import { type Slugify, slugify } from 'payload/shared'
 
 /** Longest slug, including the `-N` suffix Payload adds when a slug is already taken. */
 export const NOTE_SLUG_MAX_LENGTH = 60
@@ -38,25 +35,7 @@ export const slugifyText = (text: string): string => {
  * `slugify` for the notes slug field: cleans up a slug typed by hand.
  * Returns `undefined` when nothing usable is left.
  */
-export const slugifyNote: Slugify = ({ req, valueToSlugify }) => {
+export const slugifyNote: Slugify = ({ valueToSlugify }) => {
     const slug = slugifyText(typeof valueToSlugify === 'string' ? valueToSlugify : '')
-    if (!slug) {
-        return undefined
-    }
-    // Never take the name of a Payload admin route (`login`, `collections`, ...), see src/utilities/isPayloadRoute.ts.
-    return isReservedNoteSlug(slug, req.payload.config) ? `${slug}${RESERVED_SLUG_SUFFIX}` : slug
-}
-
-/** Added to a slug that would be a Payload route, e.g. `login` -> `login-note`. */
-export const RESERVED_SLUG_SUFFIX = '-note'
-
-export const isReservedNoteSlug = (slug: string, config: SanitizedConfig): boolean =>
-    getReservedSlugs(config).has(slug.toLowerCase())
-
-/** Field validation: rejects a slug that is a Payload route (in case one gets past `slugifyNote`). */
-export const validateNoteSlug: TextFieldSingleValidation = (value, args) => {
-    if (typeof value === 'string' && isReservedNoteSlug(value, args.req.payload.config)) {
-        return `"${value}" is used by the app (it is a Payload admin route). Choose another slug.`
-    }
-    return text(value, args)
+    return slug || undefined
 }
