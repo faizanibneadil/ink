@@ -1,7 +1,44 @@
+:root {
+  --bg: #ffffff;
+  --sidebar-bg: #f7f7f5;
+  --text: #37352f;
+  --text-muted: #787774;
+  --border: #ebebea;
+  --hover: rgba(55, 53, 47, 0.06);
+  --active: rgba(55, 53, 47, 0.09);
+  --accent: #2383e2;
+  --radius: 6px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191919;
+    --sidebar-bg: #202020;
+    --text: #e6e6e4;
+    --text-muted: #9b9b98;
+    --border: #2f2f2f;
+    --hover: rgba(255, 255, 255, 0.055);
+    --active: rgba(255, 255, 255, 0.09);
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html,
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* The page fills the screen: the workspace (inline `height: 100%`) takes the height of <main> */
@@ -10,84 +47,193 @@ body > main {
   height: 100dvh;
 }
 
-/* Sidebar | page content | note panel: src/components/Frontend/Workspace.tsx */
-
-.workspace__sidebar {
-  background: #f7f7f5;
-}
-
-.workspace__sidebar,
-.workspace__note-panel {
-  overflow: auto;
-}
-
-.workspace__note-panel {
-  background: #fbfbfa;
-}
-
-.workspace__panel-body {
-  padding: 1rem;
-}
-
-.workspace__title {
-  margin: 0;
-  font-weight: 600;
-}
-
-.workspace__main {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.workspace__topbar {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  border-bottom: 1px solid #e5e5e3;
-}
-
-.workspace__topbar button {
-  padding: 0.25rem 0.75rem;
-  border: 1px solid #d4d4d2;
-  border-radius: 6px;
-  background: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.workspace__content {
-  flex: 1;
-  overflow: auto;
-}
+/* ---------------------------------------------------------------- Workspace: src/components/Frontend/Workspace.tsx */
 
 .workspace__separator {
+  position: relative;
   width: 1px;
-  background: #e5e5e3;
+  background: var(--border);
   outline: none;
+  transition: background-color 0.15s;
 }
 
-.workspace__separator:hover,
-.workspace__separator:focus-visible,
-.workspace__separator[data-separator='active'] {
-  background: #2e7de9;
+/* Wider grab area than the 1px line */
+.workspace__separator::after {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
 }
 
-/* Mobile (MOBILE_BREAKPOINT in src/constants.ts, minus 1px), before the page is interactive: side panels closed
-   (Workspace closes them for real once mounted) */
+.workspace__separator[data-separator='hover'],
+.workspace__separator[data-separator='active'],
+.workspace__separator:focus-visible {
+  background: var(--accent);
+}
+
+/* Mobile (MOBILE_BREAKPOINT in src/constants.ts, minus 1px), before the page is interactive: sidebar closed
+   (Workspace closes it for real once mounted) */
 @media (max-width: 767px) {
-  .workspace:not([data-ready]) > :is(#sidebar, #sidebar-separator, #note-panel, #note-panel-separator) {
+  .workspace:not([data-ready]) > :is(#sidebar, #sidebar-separator) {
     /* !important: the panels set `display` inline */
     display: none !important;
   }
 }
 
-.home {
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.icon-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ---------------------------------------------------------------- Sidebar */
+
+.sidebar {
+  background: var(--sidebar-bg);
+}
+
+.sidebar__inner {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
+  /* Keeps its width while the panel closes, instead of squeezing the text */
+  min-width: 200px;
   height: 100%;
+  padding: 10px 8px;
+}
+
+.sidebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 14px;
+}
+
+.sidebar__logo {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.sidebar__name {
+  font-weight: 600;
+}
+
+.sidebar__label {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sidebar__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sidebar__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+a.sidebar__item:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.sidebar__item--active {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.sidebar__footer {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---------------------------------------------------------------- Note */
+
+.note-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--bg);
+}
+
+.note-panel__topbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px;
+}
+
+.note-panel__breadcrumb {
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-panel__scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+.note {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 72px 56px 96px;
+}
+
+.note__title {
+  margin: 0;
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 767px) {
+  .note {
+    padding: 40px 20px 64px;
+  }
+
+  .note__title {
+    font-size: 32px;
+  }
 }

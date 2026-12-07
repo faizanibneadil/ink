@@ -20,8 +20,8 @@ test.describe('Frontend', () => {
 
     expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle('Ink')
-    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Go to admin panel' })).toHaveAttribute('href', '/payload')
+    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Admin panel' })).toHaveAttribute('href', '/payload')
   })
 
   test('the homepage is not the Payload admin (no dashboard, no login, no admin styles)', async ({ page }) => {
@@ -55,21 +55,21 @@ test.describe('Frontend', () => {
 
     await page.goto(BASE)
     await expect(page).toHaveURL(`${BASE}/`)
-    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
 
     await deleteAccount(member.username)
   })
 
-  test('desktop: the sidebar and the note panel are open and can be resized', async ({ page }) => {
+  test('desktop: the sidebar is open next to the note and can be resized', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(BASE)
 
     const sidebar = page.locator('#sidebar')
-    const notePanel = page.locator('#note-panel')
     await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Close note' })).toBeVisible()
     expect((await sidebar.boundingBox())?.width).toBeGreaterThan(150)
-    await expect(notePanel.getByRole('complementary', { name: 'Note' })).toHaveText('Note')
+    // Only two panels: the sidebar and the note
+    await expect(page.locator('[data-panel]')).toHaveCount(2)
+    await expect(page.locator('#note-panel').getByRole('article', { name: 'Note' })).toHaveText('Note')
 
     // Drag the sidebar's edge 100px to the right
     const separator = (await page.locator('#sidebar-separator').boundingBox())!
@@ -86,15 +86,13 @@ test.describe('Frontend', () => {
     expect((await sidebar.boundingBox())?.width ?? 0).toBe(0)
   })
 
-  test('mobile: the side panels start closed and open with the buttons', async ({ page }) => {
+  test('mobile: the sidebar starts closed and opens with the button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(BASE)
 
     await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Open note' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Ink' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
     expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
-    expect((await page.locator('#note-panel').boundingBox())?.width ?? 0).toBe(0)
 
     await page.getByRole('button', { name: 'Open sidebar' }).click()
     await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
