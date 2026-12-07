@@ -62,7 +62,7 @@ const ACCESS_OPTIONS: {
   {
     description: 'Anyone who has the link can open it.',
     icon: RiLinkM,
-    label: 'Anyone with link',
+    label: 'Anyone',
     value: 'link',
   },
 ]
