@@ -263,7 +263,7 @@ export const Workspace = ({
                 variant="outline"
               >
                 <GoogleLogo />
-                Sign in with Google
+                Sign In
               </Button>
               <ThemeToggle />
               <SharePopover />
