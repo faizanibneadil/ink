@@ -1,9 +1,9 @@
 import type { Metadata } from 'next'
 import React from 'react'
 
-// Preset fonts (self-hosted, no request to Google at build or run time): Outfit for text, Oxanium for headings
-import '@fontsource-variable/outfit'
-import '@fontsource-variable/oxanium'
+// Preset fonts (self-hosted, no request to Google at build or run time): Geist Mono for text, Instrument Sans for headings
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/instrument-sans'
 import './styles.css'
 
 export const metadata: Metadata = {

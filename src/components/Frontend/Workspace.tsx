@@ -2,11 +2,11 @@
 import { type PointerEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
-import { PanelLeftIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+import { RiSideBarLine } from '@remixicon/react'
 
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipProvider } from '@/components/ui/tooltip'
+import { Kbd } from '@/components/ui/kbd'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { MOBILE_BREAKPOINT } from '@/constants'
 
 /** How long the floating sidebar stays after the mouse leaves it, so it can cross a gap without closing. */
@@ -120,20 +120,28 @@ export const Workspace = ({
   // `peek`: only the note's top bar has the hover handlers; inside the floating sidebar, the sidebar's own handlers
   // keep it open (the button's would start closing it when the mouse moves off the button)
   const renderToggle = (peek: boolean) => (
-    <Tooltip label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'} shortcut={shortcut}>
-      <Button
-        aria-controls="sidebar"
-        aria-expanded={sidebarOpen}
-        aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-        className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-sidebar-accent aria-expanded:hover:text-foreground"
-        onClick={toggleSidebar}
-        onPointerEnter={peek ? onPeekEnter : undefined}
-        onPointerLeave={peek ? onPeekLeave : undefined}
-        size="icon-sm"
-        variant="ghost"
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            aria-controls="sidebar"
+            aria-expanded={sidebarOpen}
+            aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-sidebar-accent aria-expanded:hover:text-foreground"
+            onClick={toggleSidebar}
+            onPointerEnter={peek ? onPeekEnter : undefined}
+            onPointerLeave={peek ? onPeekLeave : undefined}
+            size="icon-sm"
+            variant="ghost"
+          />
+        }
       >
-        <HugeiconsIcon icon={PanelLeftIcon} strokeWidth={1.75} />
-      </Button>
+        <RiSideBarLine />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        {sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        <Kbd>{shortcut}</Kbd>
+      </TooltipContent>
     </Tooltip>
   )
 
@@ -149,7 +157,7 @@ export const Workspace = ({
   )
 
   return (
-    <TooltipProvider>
+    <TooltipProvider delay={400}>
       <div className="relative h-full">
         <Group className="workspace" elementRef={groupRef} orientation="horizontal">
           <Panel
@@ -191,7 +199,7 @@ export const Workspace = ({
             never in the page twice. */}
         {peeking && !sidebarOpen && (
           <div
-            className="absolute inset-y-0 left-0 z-50 border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl animate-in fade-in-0 slide-in-from-left-3 duration-150"
+            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl animate-in fade-in-0 slide-in-from-left-3 duration-150"
             onPointerEnter={onPeekEnter}
             onPointerLeave={onPeekLeave}
             style={{ width: SIDEBAR_WIDTH }}

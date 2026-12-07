@@ -2,14 +2,14 @@
 import { type MouseEvent, useState } from 'react'
 
 import {
-  ArrowDown01Icon,
-  Folder01Icon,
-  MoreHorizontalIcon,
-  PencilEdit02Icon,
-  Search01Icon,
-  Settings01Icon,
-} from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
+  RiArrowDownSLine,
+  RiEditBoxLine,
+  RiFolderLine,
+  RiMoreLine,
+  type RemixiconComponentType,
+  RiSearchLine,
+  RiSettings3Line,
+} from '@remixicon/react'
 import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
@@ -18,10 +18,10 @@ import type { SiteImage } from '@/utilities/getSiteSettings'
 export type Brand = { icon: SiteImage | null; logo: SiteImage | null; name: string }
 
 /* Placeholders until these features exist: the links go nowhere (`#`) and a click does nothing */
-const MENU: { icon: typeof Folder01Icon; label: string }[] = [
-  { icon: PencilEdit02Icon, label: 'New' },
-  { icon: Search01Icon, label: 'Search' },
-  { icon: Folder01Icon, label: 'Folders' },
+const MENU: { icon: RemixiconComponentType; label: string }[] = [
+  { icon: RiEditBoxLine, label: 'New' },
+  { icon: RiSearchLine, label: 'Search' },
+  { icon: RiFolderLine, label: 'Folders' },
 ]
 
 const DUMMY_NOTES = [
@@ -38,7 +38,7 @@ const DUMMY_NOTES = [
 const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
 const itemClass =
-  'flex h-8 items-center gap-2.5 px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
+  'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
 
 /**
  * The brand, from the Settings global: the site logo if one is set, otherwise the site icon with the site name,
@@ -68,10 +68,10 @@ export const Sidebar = () => {
   return (
     <nav aria-label="Sidebar" className="flex h-full flex-col">
       <ul className="flex flex-col gap-0.5 px-2 pt-1 pb-3">
-        {MENU.map(({ icon, label }) => (
+        {MENU.map(({ icon: Icon, label }) => (
           <li key={label}>
             <a className={itemClass} href="#" onClick={ignoreClick}>
-              <HugeiconsIcon icon={icon} strokeWidth={1.75} />
+              <Icon />
               {label}
             </a>
           </li>
@@ -82,15 +82,12 @@ export const Sidebar = () => {
         <button
           aria-controls="sidebar-notes"
           aria-expanded={notesOpen}
-          className="group/notes mx-2 flex h-7 items-center gap-1 px-2 text-xs font-medium text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
+          className="group/notes mx-2 flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
           onClick={() => setNotesOpen((open) => !open)}
           type="button"
         >
           Notes
-          <HugeiconsIcon
-            className={cn('size-3 transition-transform', !notesOpen && '-rotate-90')}
-            icon={ArrowDown01Icon}
-          />
+          <RiArrowDownSLine className={cn('size-3.5 transition-transform', !notesOpen && '-rotate-90')} />
         </button>
         {notesOpen && (
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3" id="sidebar-notes">
@@ -102,11 +99,11 @@ export const Sidebar = () => {
                 {/* Placeholder: the note's menu will open from here; shown on hover / focus, like the item's actions */}
                 <button
                   aria-label={`More options for ${title}`}
-                  className="absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring"
+                  className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring"
                   onClick={ignoreClick}
                   type="button"
                 >
-                  <HugeiconsIcon className="size-4" icon={MoreHorizontalIcon} />
+                  <RiMoreLine className="size-4" />
                 </button>
               </li>
             ))}
@@ -116,7 +113,7 @@ export const Sidebar = () => {
 
       <div className="border-t border-sidebar-border p-2">
         <Link className={itemClass} href="/payload">
-          <HugeiconsIcon icon={Settings01Icon} strokeWidth={1.75} />
+          <RiSettings3Line />
           Admin panel
         </Link>
       </div>
