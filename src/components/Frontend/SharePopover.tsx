@@ -6,11 +6,13 @@ import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 
 import {
   RiCheckLine,
+  RiEyeLine,
   RiFileCopyLine,
   RiFilePdf2Line,
   RiGlobalLine,
   RiLinkM,
   RiLockLine,
+  RiPencilLine,
   type RemixiconComponentType,
   RiUpload2Line,
 } from '@remixicon/react'
@@ -22,12 +24,10 @@ import { Label } from '@/components/ui/label'
 import {
   Popover,
   PopoverContent,
-  PopoverDescription,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Separator } from '@/components/ui/separator'
 
 type Access = 'public' | 'private' | 'link'
@@ -35,9 +35,9 @@ type Access = 'public' | 'private' | 'link'
 type Permission = 'read' | 'write'
 
 /** What the people the note is shared with may do with it. */
-const PERMISSIONS: { label: string; value: Permission }[] = [
-  { label: 'Read', value: 'read' },
-  { label: 'Write', value: 'write' },
+const PERMISSIONS: { icon: RemixiconComponentType; label: string; value: Permission }[] = [
+  { icon: RiEyeLine, label: 'Read', value: 'read' },
+  { icon: RiPencilLine, label: 'Write', value: 'write' },
 ]
 
 /* Placeholder content: sharing is not built yet, so the choice is kept only while the page is open */
@@ -48,24 +48,63 @@ const ACCESS_OPTIONS: {
   value: Access
 }[] = [
   {
-    description: 'Anyone can find and open this note',
+    description: 'Anyone can find and open this note.',
     icon: RiGlobalLine,
     label: 'Public',
     value: 'public',
   },
   {
-    description: 'Only you can open this note',
+    description: 'Only you can open this note.',
     icon: RiLockLine,
     label: 'Private',
     value: 'private',
   },
   {
-    description: 'Anyone who has the link can open it',
+    description: 'Anyone who has the link can open it.',
     icon: RiLinkM,
-    label: 'Anyone with the link',
+    label: 'Anyone with link',
     value: 'link',
   },
 ]
+
+/**
+ * Joined buttons of which one is checked: a radio group (arrow keys move between them), filling the row.
+ * `labelledBy` is the id of the element that names the group.
+ */
+const Segmented = <T extends string>({
+  disabled,
+  labelledBy,
+  onChange,
+  options,
+  value,
+}: {
+  disabled?: boolean
+  labelledBy: string
+  onChange: (value: T) => void
+  options: { icon?: RemixiconComponentType; label: string; value: T }[]
+  value: T
+}) => (
+  <RadioGroupPrimitive
+    aria-labelledby={labelledBy}
+    className="flex w-full rounded-lg border border-input p-0.5 data-disabled:opacity-50"
+    disabled={disabled}
+    onValueChange={(next) => onChange(next as T)}
+    value={value}
+  >
+    {options.map(({ icon: Icon, label, value: option }) => (
+      <Radio.Root
+        className="flex h-7 flex-auto items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors not-data-disabled:hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-muted data-checked:text-foreground data-disabled:cursor-not-allowed dark:data-checked:bg-input/50 [&_svg]:size-3.5 [&_svg]:shrink-0"
+        key={option}
+        nativeButton
+        render={<button type="button" />}
+        value={option}
+      >
+        {Icon && <Icon />}
+        {label}
+      </Radio.Root>
+    ))}
+  </RadioGroupPrimitive>
+)
 
 const DUMMY_LINK = 'https://ink.example.com/n/getting-started-7f3a2c'
 
@@ -101,58 +140,39 @@ export const SharePopover = () => {
         <RiUpload2Line />
         Share
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 gap-4 p-4">
+      <PopoverContent align="end" className="w-96 gap-4 p-4">
         <PopoverHeader>
           <PopoverTitle>Share this note</PopoverTitle>
-          <PopoverDescription>Choose who can see it.</PopoverDescription>
         </PopoverHeader>
 
-        <RadioGroup
-          aria-label="Who can see this note"
-          className="gap-1"
-          onValueChange={(value) => setAccess(value as Access)}
-          value={access}
-        >
-          {ACCESS_OPTIONS.map(({ description, icon: Icon, label, value }) => (
-            <Label
-              className="cursor-pointer items-start gap-3 rounded-md p-2 font-normal hover:bg-muted has-data-checked:bg-muted"
-              key={value}
-            >
-              <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-              <span className="flex flex-1 flex-col gap-1">
-                <span className="font-medium">{label}</span>
-                <span className="text-xs leading-snug text-muted-foreground">{description}</span>
-              </span>
-              <RadioGroupItem className="mt-0.5" value={value} />
-            </Label>
-          ))}
-        </RadioGroup>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium" id="share-access-label">
+            Who can see
+          </span>
+          <Segmented
+            labelledBy="share-access-label"
+            onChange={setAccess}
+            options={ACCESS_OPTIONS}
+            value={access}
+          />
+          {/* Only the checked option's description, so the popup stays short */}
+          <p aria-live="polite" className="text-xs text-muted-foreground">
+            {ACCESS_OPTIONS.find((option) => option.value === access)?.description}
+          </p>
+        </div>
 
         {/* A private note is shared with no one, so there is no access to give */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col gap-2">
           <span className="text-sm font-medium" id="share-permission-label">
             Access
           </span>
-          {/* Two joined buttons, one checked: a radio group (arrow keys move between them) */}
-          <RadioGroupPrimitive
-            aria-labelledby="share-permission-label"
-            className="inline-flex rounded-lg border border-input p-0.5 data-disabled:opacity-50"
+          <Segmented
             disabled={access === 'private'}
-            onValueChange={(value) => setPermission(value as Permission)}
+            labelledBy="share-permission-label"
+            onChange={setPermission}
+            options={PERMISSIONS}
             value={permission}
-          >
-            {PERMISSIONS.map(({ label, value }) => (
-              <Radio.Root
-                className="h-7 rounded-md px-2.5 text-xs font-medium text-muted-foreground outline-none transition-colors not-data-disabled:hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-muted data-checked:text-foreground data-disabled:cursor-not-allowed dark:data-checked:bg-input/50"
-                key={value}
-                nativeButton
-                render={<button type="button" />}
-                value={value}
-              >
-                {label}
-              </Radio.Root>
-            ))}
-          </RadioGroupPrimitive>
+          />
         </div>
 
         <div className="flex flex-col gap-2">
