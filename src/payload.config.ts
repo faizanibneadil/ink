@@ -107,7 +107,7 @@ export default buildConfig({
             count: { access: ({ req }) => isAdminUser(req.user) },
             create: {
               access: ({ req }) => isAdminUser(req.user),
-              description: 'Create notes. Send a `slug` (cleaned up by the app, see src/collections/note-slug.ts).',
+              description: 'Create notes. Send a `slug` (cleaned up by the app, see src/utilities/note-slug.ts).',
             },
             delete: false,
             duplicate: { access: ({ req }) => isAdminUser(req.user) },

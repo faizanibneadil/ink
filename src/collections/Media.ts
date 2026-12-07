@@ -2,7 +2,16 @@ import type { CollectionAfterDeleteHook, CollectionBeforeOperationHook, Collecti
 
 import { createFolderField, createTagField, ValidationError } from 'payload'
 
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, TOO_LARGE_MESSAGE } from './media-rules'
+/*
+ * Images only: no SVG (it can carry scripts and is served from this site), no other files. This applies to everyone,
+ * admins included, and to every way in (REST, the admin UI, the local API, the Worker).
+ */
+const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'] as const
+
+/** Largest file the Media collection accepts: 10 MB. */
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
+
+const TOO_LARGE_MESSAGE = 'This image is too large. The maximum is 10 MB.'
 
 /** Note fields that point to a media file (the page header, src/collections/notes.ts). */
 const NOTE_MEDIA_FIELDS = ['cover', 'icon'] as const
@@ -58,7 +67,7 @@ export const Media: CollectionConfig = {
   ],
   upload: {
     // Images only, for everyone (admins too). Payload checks the file's content, not only its name / declared type,
-    // so a renamed file is refused as well. SVG is not allowed (it can carry scripts). See ./media-rules.ts
+    // so a renamed file is refused as well. SVG is not allowed (it can carry scripts). See ACCEPTED_IMAGE_TYPES above
     mimeTypes: [...ACCEPTED_IMAGE_TYPES],
   },
 }

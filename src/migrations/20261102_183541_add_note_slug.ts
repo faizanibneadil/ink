@@ -1,6 +1,6 @@
 import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-d1-sqlite'
 
-import { slugifyNote, slugifyText } from '../collections/note-slug'
+import { slugifyNote, slugifyText } from '../utilities/note-slug'
 
 /**
  * Adds the native slug field to `notes` (unique + indexed).

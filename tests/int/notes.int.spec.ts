@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   COVER_POSITION_DEFAULT,
   normalizeCoverPosition,
-} from '@/collections/note-header'
+} from '@/utilities/note-header'
 import config from '@/payload.config'
 import type { Media, Note, User } from '@/payload-types'
 
@@ -43,7 +43,7 @@ const createNote = async (
 ): Promise<Note> => {
   const doc = await payload.create({
     collection: 'notes',
-    // The slug field cleans up the text (src/collections/note-slug.ts)
+    // The slug field cleans up the text (src/utilities/note-slug.ts)
     data: { slug: text, ...data } as RequiredDataFromCollectionSlug<'notes'>,
     overrideAccess: true,
   })

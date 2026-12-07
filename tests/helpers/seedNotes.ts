@@ -66,7 +66,7 @@ export const createNoteSeeder = () => {
     ): Promise<Note> {
       const doc = await (await getClient()).create({
         collection: 'notes',
-        // The slug field cleans up the title (src/collections/note-slug.ts)
+        // The slug field cleans up the title (src/utilities/note-slug.ts)
         data: { slug: title, ...data } as RequiredDataFromCollectionSlug<'notes'>,
         overrideAccess: true,
       })

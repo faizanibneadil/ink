@@ -5,9 +5,12 @@ import { fileURLToPath } from 'node:url'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES } from '@/collections/media-rules'
 import type { Media, User } from '@/payload-types'
 import config from '@/payload.config'
+
+/** What the Media collection accepts (src/collections/Media.ts). */
+const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'] as const
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 /*
  * The Media collection accepts images only (PNG, JPEG, GIF, WebP, AVIF up to 10 MB), for everyone — admins and the

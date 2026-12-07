@@ -5,7 +5,7 @@ import type { SanitizedConfig } from 'payload'
  *
  * Notes used to be shown at `/<slug>`, next to the Payload admin, which then lived at `/`. The admin now lives at
  * `/payload` (src/app/(payload)) and the website has its own route group (src/app/(frontend)), but slugs keep
- * avoiding these names: src/collections/note-slug.ts and the `add_user_role` migration use this list.
+ * avoiding these names: src/utilities/note-slug.ts and the `add_user_role` migration use this list.
  * Everything is read from the Payload config, so `admin.routes` overrides and custom views are picked up on their own.
  */
 
