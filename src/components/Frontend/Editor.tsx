@@ -1,6 +1,8 @@
 'use client'
 import '@blocknote/shadcn/style.css'
 
+import { useSyncExternalStore } from 'react'
+
 import type { PartialBlock } from '@blocknote/core'
 import { useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
@@ -22,13 +24,27 @@ const DUMMY_CONTENT: PartialBlock[] = [
 ]
 
 /**
+ * Whether the site is dark: the `dark` class on <html>, set from the theme toggle or the device's setting
+ * (src/app/(frontend)/layout.tsx, ThemeToggle.tsx). Follows it as it changes.
+ */
+const subscribeToTheme = (onChange: () => void) => {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributeFilter: ['class'], attributes: true })
+  return () => observer.disconnect()
+}
+const isSiteDark = () => document.documentElement.classList.contains('dark')
+
+/**
  * The note editor (BlockNote, with its shadcn UI so it takes the site's theme, light and dark). Static for now:
  * it starts from placeholder content and nothing is saved. Browser-only: load it through NoteEditor.
  */
 const Editor = () => {
   const editor = useCreateBlockNote({ initialContent: DUMMY_CONTENT })
+  // The site's theme, not the device's: BlockNote would otherwise follow the device, so a light page on a dark
+  // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
+  const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
 
-  return <BlockNoteView className="note-editor" editor={editor} />
+  return <BlockNoteView className="note-editor" editor={editor} theme={dark ? 'dark' : 'light'} />
 }
 
 export default Editor
