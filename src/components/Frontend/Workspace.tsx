@@ -277,7 +277,7 @@ export const Workspace = ({
             never in the page twice. */}
         {peeking && !sidebarOpen && (
           <div
-            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-2xl animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
+            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
             onPointerEnter={onPeekEnter}
             onPointerLeave={onPeekLeave}
             id="sidebar-peek"
