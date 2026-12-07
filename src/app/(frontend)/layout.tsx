@@ -6,17 +6,30 @@ import '@fontsource-variable/geist-mono'
 import '@fontsource-variable/instrument-sans'
 import './styles.css'
 
+import { THEME_STORAGE_KEY } from '@/constants'
+
 export const metadata: Metadata = {
   title: 'Ink',
 }
 
 /*
- * Follows the device's light / dark setting: the shadcn theme reads the `dark` class (styles.css). Runs before the
- * page paints, so a dark device never flashes the light theme.
+ * The theme: the one picked with the top bar's toggle (ThemeToggle, saved under THEME_STORAGE_KEY), otherwise the
+ * device's light / dark setting, which it then keeps following. The shadcn theme reads the `dark` class (styles.css).
+ * Runs before the page paints, so a dark page never flashes the light theme.
  */
 const colorSchemeScript = `(() => {
   const dark = window.matchMedia('(prefers-color-scheme: dark)')
-  const apply = () => document.documentElement.classList.toggle('dark', dark.matches)
+  const saved = () => {
+    try {
+      return localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})
+    } catch {
+      return null
+    }
+  }
+  const apply = () => {
+    const theme = saved()
+    document.documentElement.classList.toggle('dark', theme ? theme === 'dark' : dark.matches)
+  }
   apply()
   dark.addEventListener('change', apply)
 })()`

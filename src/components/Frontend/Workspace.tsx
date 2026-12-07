@@ -4,6 +4,7 @@ import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
 import { RiSideBarLine } from '@remixicon/react'
 
+import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -189,6 +190,7 @@ export const Workspace = ({
                 <GoogleLogo />
                 Sign in with Google
               </Button>
+              <ThemeToggle />
             </header>
             <div className="flex-1 overflow-auto">{children}</div>
           </Panel>
