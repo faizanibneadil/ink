@@ -2,9 +2,11 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
-import { MOBILE_BREAKPOINT } from '@/constants'
+import { SidebarLeftIcon } from '@hugeicons/core-free-icons'
+import { HugeiconsIcon } from '@hugeicons/react'
 
-import { SidebarIcon } from './icons'
+import { Button } from '@/components/ui/button'
+import { MOBILE_BREAKPOINT } from '@/constants'
 
 /**
  * The website's two resizable panels: the sidebar (left) and the note (right).
@@ -38,7 +40,7 @@ export const Workspace = ({ children, sidebar, title }: { children: ReactNode; s
   return (
     <Group className="workspace" elementRef={groupRef} orientation="horizontal">
       <Panel
-        className="sidebar"
+        className="bg-sidebar text-sidebar-foreground"
         collapsible
         defaultSize={260}
         groupResizeBehavior="preserve-pixel-size"
@@ -51,22 +53,22 @@ export const Workspace = ({ children, sidebar, title }: { children: ReactNode; s
         {sidebar}
       </Panel>
       <Separator className="workspace__separator" id="sidebar-separator" />
-      <Panel className="note-panel" id="note-panel" minSize={120}>
-        <header className="note-panel__topbar">
-          <button
+      <Panel className="flex h-full flex-col bg-background" id="note-panel" minSize={120}>
+        <header className="flex h-11 shrink-0 items-center gap-2 px-2">
+          <Button
             aria-controls="sidebar"
             aria-expanded={sidebarOpen}
             aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            className="icon-button"
             onClick={toggleSidebar}
+            size="icon-sm"
             title={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            type="button"
+            variant="ghost"
           >
-            <SidebarIcon />
-          </button>
-          <span className="note-panel__breadcrumb">{title}</span>
+            <HugeiconsIcon icon={SidebarLeftIcon} />
+          </Button>
+          <span className="truncate text-sm">{title}</span>
         </header>
-        <div className="note-panel__scroll">{children}</div>
+        <div className="flex-1 overflow-auto">{children}</div>
       </Panel>
     </Group>
   )
