@@ -4,6 +4,7 @@ import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
 import { RiSideBarLine } from '@remixicon/react'
 
+import { SharePopover } from '@/components/Frontend/SharePopover'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -191,6 +192,7 @@ export const Workspace = ({
                 Sign in with Google
               </Button>
               <ThemeToggle />
+              <SharePopover />
             </header>
             <div className="flex-1 overflow-auto">{children}</div>
           </Panel>
