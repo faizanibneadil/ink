@@ -25,6 +25,9 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@blocknote/core": "0.57.1",
+    "@blocknote/react": "0.57.1",
+    "@blocknote/shadcn": "0.57.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@opennextjs/cloudflare": "^1.20.15",

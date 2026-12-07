@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* The note editor's UI (BlockNote's shadcn components) is built from Tailwind classes in its package */
+@source "../../../node_modules/@blocknote/shadcn";
+
 @custom-variant dark (&:is(.dark *));
 
 /* shadcn theme (preset b7kBsBkh7b: Nova, zinc, green, Remix Icon). Fonts: src/app/(frontend)/layout.tsx */
@@ -194,4 +197,26 @@ body > main {
 .peek__resizer:active::after,
 .peek__resizer:focus-visible::after {
   background: var(--primary);
+}
+
+/* ---------------------------------------------------------------- Note editor (BlockNote, Editor.tsx) */
+
+/* The site's fonts and colours instead of BlockNote's own (Inter, its own background). `.bn-container` raises the
+   specificity above BlockNote's stylesheet, which loads after this one */
+.note-editor.bn-container {
+  --bn-font-family: var(--font-mono);
+}
+
+.note-editor.bn-container .bn-editor {
+  font-family: var(--font-mono);
+  background: transparent;
+  color: var(--foreground);
+}
+
+.note-editor.bn-container [data-content-type='heading'] {
+  font-family: var(--font-heading);
+}
+
+.note-editor.bn-container input[type='checkbox'] {
+  accent-color: var(--primary);
 }

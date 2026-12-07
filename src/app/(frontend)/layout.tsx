@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import React from 'react'
 
 // Preset fonts (self-hosted, no request to Google at build or run time): Geist Mono for text, Instrument Sans for headings
@@ -10,6 +10,13 @@ import { THEME_STORAGE_KEY } from '@/constants'
 
 export const metadata: Metadata = {
   title: 'Ink',
+}
+
+// `resizes-content`: on phones the on-screen keyboard shrinks the page, so the note editor's menus stay above it
+export const viewport: Viewport = {
+  initialScale: 1,
+  interactiveWidget: 'resizes-content',
+  width: 'device-width',
 }
 
 /*
