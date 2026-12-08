@@ -20,7 +20,10 @@ test.describe('Frontend', () => {
 
     expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle('Ink')
-    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
+    // The note editor (browser-only) with its placeholder note
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
+    // The sidebar starts closed; its admin link shows once it is opened
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
     await expect(page.getByRole('link', { name: 'Admin panel' })).toHaveAttribute('href', '/payload')
   })
 
@@ -55,21 +58,24 @@ test.describe('Frontend', () => {
 
     await page.goto(BASE)
     await expect(page).toHaveURL(`${BASE}/`)
-    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
 
     await deleteAccount(member.username)
   })
 
-  test('desktop: the sidebar is open next to the note and can be resized', async ({ page }) => {
+  test('desktop: the sidebar starts closed, opens next to the note and can be resized', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(BASE)
 
     const sidebar = page.locator('#sidebar')
-    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
-    expect((await sidebar.boundingBox())?.width).toBeGreaterThan(150)
+    // Closed at first, on every screen
+    expect((await sidebar.boundingBox())?.width ?? 0).toBe(0)
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(150)
     // Only two panels: the sidebar and the note
     await expect(page.locator('[data-panel]')).toHaveCount(2)
-    await expect(page.locator('#note-panel').getByRole('article', { name: 'Note' })).toHaveText('Note')
+    await expect(page.locator('#note-panel').getByRole('article', { name: 'Note' })).toContainText('Getting started')
 
     // Drag the sidebar's edge 100px to the right
     const separator = (await page.locator('#sidebar-separator').boundingBox())!
@@ -81,22 +87,22 @@ test.describe('Frontend', () => {
     expect((await sidebar.boundingBox())!.width).toBeGreaterThan(before + 50)
 
     // The button closes it
-    await page.getByRole('button', { name: 'Close sidebar' }).click()
-    await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
-    expect((await sidebar.boundingBox())?.width ?? 0).toBe(0)
+    await page.getByRole('button', { name: 'Hide sidebar' }).click()
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBe(0)
   })
 
   test('mobile: the sidebar starts closed and opens with the button', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(BASE)
 
-    await expect(page.getByRole('button', { name: 'Open sidebar' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
     expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
 
-    await page.getByRole('button', { name: 'Open sidebar' }).click()
-    await expect(page.getByRole('button', { name: 'Close sidebar' })).toBeVisible()
-    expect((await page.locator('#sidebar').boundingBox())!.width).toBeGreaterThan(150)
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
+    await expect.poll(async () => (await page.locator('#sidebar').boundingBox())?.width ?? 0).toBeGreaterThan(150)
   })
 
   test('an unknown URL is a 404', async ({ page }) => {
