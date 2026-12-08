@@ -211,3 +211,19 @@ body > main {
 .note-editor.bn-container input[type='checkbox'] {
   accent-color: var(--primary);
 }
+
+/* The code block is shadcn's Code Block (CodeBlock.tsx), so drop BlockNote's own dark box around it */
+.note-editor.bn-container .bn-block-content[data-content-type='codeBlock'] {
+  background-color: transparent;
+  border-radius: 0;
+  color: inherit;
+}
+
+/* Syntax colours: Shiki gives each token both themes' colours, pick the site's (as shadcn's Code Block does) */
+.note-editor.bn-container .note-code-block .shiki {
+  color: var(--shiki-light);
+}
+
+.dark .note-editor.bn-container .note-code-block .shiki {
+  color: var(--shiki-dark);
+}

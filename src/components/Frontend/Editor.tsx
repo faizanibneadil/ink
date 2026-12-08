@@ -3,23 +3,41 @@ import '@blocknote/shadcn/style.css'
 
 import { useSyncExternalStore } from 'react'
 
-import type { PartialBlock } from '@blocknote/core'
+import { BlockNoteSchema, defaultBlockSpecs, type PartialBlock } from '@blocknote/core'
 import { useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 
+import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+
+/* BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx) */
+const schema = BlockNoteSchema.create({
+  blockSpecs: { ...defaultBlockSpecs, codeBlock: createShadcnCodeBlock() },
+})
+
 /* Placeholder content: notes are not loaded or saved yet, so every visit starts from this and edits are not kept */
-const DUMMY_CONTENT: PartialBlock[] = [
+const DUMMY_CONTENT: PartialBlock<typeof schema.blockSchema>[] = [
   { type: 'heading', props: { level: 1 }, content: 'Getting started' },
   {
     type: 'paragraph',
-    content: 'Welcome to Ink. This is a block editor: every paragraph, heading or list item is a block.',
+    content:
+      'Welcome to Ink. This is a block editor: every paragraph, heading or list item is a block.',
   },
   { type: 'heading', props: { level: 2 }, content: 'Try it' },
-  { type: 'bulletListItem', content: 'Type "/" for the block menu: headings, lists, quotes, code, tables...' },
+  {
+    type: 'bulletListItem',
+    content: 'Type "/" for the block menu: headings, lists, quotes, code, tables...',
+  },
   { type: 'bulletListItem', content: 'Select text to bold, italicize, color or link it' },
   { type: 'bulletListItem', content: 'Drag a block by the handle on its left to move it' },
   { type: 'checkListItem', props: { checked: true }, content: 'Open a note' },
   { type: 'checkListItem', content: 'Write something' },
+  { type: 'heading', props: { level: 2 }, content: 'Code' },
+  {
+    type: 'codeBlock',
+    props: { language: 'typescript' },
+    content:
+      "const greet = (name: string) => {\n  return `Hello, ${name}!`\n}\n\nconsole.log(greet('Ink'))",
+  },
   { type: 'paragraph' },
 ]
 
@@ -39,7 +57,11 @@ const isSiteDark = () => document.documentElement.classList.contains('dark')
  * it starts from placeholder content and nothing is saved. Browser-only: load it through NoteEditor.
  */
 const Editor = () => {
-  const editor = useCreateBlockNote({ initialContent: DUMMY_CONTENT })
+  const editor = useCreateBlockNote({
+    extensions: [codeHighlightingExtension],
+    initialContent: DUMMY_CONTENT,
+    schema,
+  })
   // The site's theme, not the device's: BlockNote would otherwise follow the device, so a light page on a dark
   // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
   const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
