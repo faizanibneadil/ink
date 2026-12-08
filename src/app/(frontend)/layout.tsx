@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next'
 import React from 'react'
 
-// Preset fonts (self-hosted, no request to Google at build or run time): Geist Mono for text, Instrument Sans for headings
+// Preset fonts (self-hosted, no request to Google at build or run time): IBM Plex Sans for text, Source Sans 3 for
+// headings, Geist Mono for code
 import '@fontsource-variable/geist-mono'
-import '@fontsource-variable/instrument-sans'
+import '@fontsource-variable/ibm-plex-sans'
+import '@fontsource-variable/source-sans-3'
 import './styles.css'
 
 import { THEME_STORAGE_KEY } from '@/constants'

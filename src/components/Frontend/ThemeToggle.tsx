@@ -1,5 +1,5 @@
 'use client'
-import { RiMoonLine, RiSunLine } from '@remixicon/react'
+import { MoonIcon, SunIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -34,8 +34,8 @@ export const ThemeToggle = () => {
           />
         }
       >
-        <RiMoonLine className="dark:hidden" />
-        <RiSunLine className="hidden dark:block" />
+        <MoonIcon className="dark:hidden" />
+        <SunIcon className="hidden dark:block" />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         <span className="dark:hidden">Dark theme</span>

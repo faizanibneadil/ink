@@ -5,17 +5,17 @@ import { Radio } from '@base-ui/react/radio'
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 
 import {
-  RiCheckLine,
-  RiEyeLine,
-  RiFileCopyLine,
-  RiFilePdf2Line,
-  RiGlobalLine,
-  RiLinkM,
-  RiLockLine,
-  RiPencilLine,
-  type RemixiconComponentType,
-  RiUpload2Line,
-} from '@remixicon/react'
+  CheckIcon,
+  EyeIcon,
+  CopyIcon,
+  FilePdfIcon,
+  GlobeIcon,
+  LinkIcon,
+  LockIcon,
+  PencilSimpleIcon,
+  type Icon,
+  ExportIcon,
+} from '@phosphor-icons/react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -35,33 +35,33 @@ type Access = 'public' | 'private' | 'link'
 type Permission = 'read' | 'write'
 
 /** What the people the note is shared with may do with it. */
-const PERMISSIONS: { icon: RemixiconComponentType; label: string; value: Permission }[] = [
-  { icon: RiEyeLine, label: 'Read', value: 'read' },
-  { icon: RiPencilLine, label: 'Write', value: 'write' },
+const PERMISSIONS: { icon: Icon; label: string; value: Permission }[] = [
+  { icon: EyeIcon, label: 'Read', value: 'read' },
+  { icon: PencilSimpleIcon, label: 'Write', value: 'write' },
 ]
 
 /* Placeholder content: sharing is not built yet, so the choice is kept only while the page is open */
 const ACCESS_OPTIONS: {
   description: string
-  icon: RemixiconComponentType
+  icon: Icon
   label: string
   value: Access
 }[] = [
   {
     description: 'Anyone can find and open this note.',
-    icon: RiGlobalLine,
+    icon: GlobeIcon,
     label: 'Public',
     value: 'public',
   },
   {
     description: 'Only you can open this note.',
-    icon: RiLockLine,
+    icon: LockIcon,
     label: 'Private',
     value: 'private',
   },
   {
     description: 'Anyone who has the link can open it.',
-    icon: RiLinkM,
+    icon: LinkIcon,
     label: 'Anyone',
     value: 'link',
   },
@@ -81,7 +81,7 @@ const Segmented = <T extends string>({
   disabled?: boolean
   labelledBy: string
   onChange: (value: T) => void
-  options: { icon?: RemixiconComponentType; label: string; value: T }[]
+  options: { icon?: Icon; label: string; value: T }[]
   value: T
 }) => (
   <RadioGroupPrimitive
@@ -137,7 +137,7 @@ export const SharePopover = () => {
   return (
     <Popover>
       <PopoverTrigger render={<Button className="text-sm font-normal" size="sm" variant="ghost" />}>
-        <RiUpload2Line />
+        <ExportIcon />
         Share
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 gap-4 p-4">
@@ -192,7 +192,7 @@ export const SharePopover = () => {
               className="h-8"
               variant="outline"
             >
-              {copied ? <RiCheckLine /> : <RiFileCopyLine />}
+              {copied ? <CheckIcon /> : <CopyIcon />}
               {copied ? 'Copied' : 'Copy link'}
             </Button>
           </div>
@@ -202,7 +202,7 @@ export const SharePopover = () => {
 
         {/* Not built yet: disabled, with a "Coming soon" badge */}
         <Button className="w-full justify-start" disabled variant="outline">
-          <RiFilePdf2Line />
+          <FilePdfIcon />
           Download as PDF
           <Badge className="ml-auto" variant="secondary">
             Coming soon

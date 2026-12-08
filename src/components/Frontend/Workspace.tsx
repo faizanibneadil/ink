@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
-import { RiSideBarLine } from '@remixicon/react'
+import { SidebarIcon } from '@phosphor-icons/react'
 
 import { SharePopover } from '@/components/Frontend/SharePopover'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
@@ -204,7 +204,7 @@ export const Workspace = ({
           />
         }
       >
-        <RiSideBarLine />
+        <SidebarIcon />
       </TooltipTrigger>
       <TooltipContent side="bottom">
         {sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { createCodeBlockSpec, plainContentToString } from '@blocknote/core'
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions'
 import { createReactBlockSpec, type ReactCustomBlockRenderProps } from '@blocknote/react'
-import { RiCodeBoxLine, RiDownload2Line, RiTextWrap } from '@remixicon/react'
+import { CodeIcon, DownloadSimpleIcon, TextAlignLeftIcon } from '@phosphor-icons/react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -98,7 +98,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
 
   const title = (
     <>
-      <RiCodeBoxLine className="size-4" />
+      <CodeIcon className="size-4" />
       {languageOf(language).name}
     </>
   )
@@ -149,7 +149,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
             size="icon-xs"
             variant="ghost"
           >
-            <RiTextWrap className="size-3.5" />
+            <TextAlignLeftIcon className="size-3.5" />
           </Button>
           <Button
             aria-label="Download"
@@ -158,7 +158,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
             size="icon-xs"
             variant="ghost"
           >
-            <RiDownload2Line className="size-3.5" />
+            <DownloadSimpleIcon className="size-3.5" />
           </Button>
           <CodeBlockCopyButton className="text-muted-foreground" value={code} />
         </CodeBlockActions>

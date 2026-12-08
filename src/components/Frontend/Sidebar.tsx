@@ -2,14 +2,14 @@
 import { type MouseEvent, useState } from 'react'
 
 import {
-  RiArrowDownSLine,
-  RiEditBoxLine,
-  RiFolderLine,
-  RiMoreLine,
-  type RemixiconComponentType,
-  RiSearchLine,
-  RiSettings3Line,
-} from '@remixicon/react'
+  CaretDownIcon,
+  NotePencilIcon,
+  FolderIcon,
+  DotsThreeIcon,
+  type Icon,
+  MagnifyingGlassIcon,
+  GearSixIcon,
+} from '@phosphor-icons/react'
 import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
@@ -18,10 +18,10 @@ import type { SiteImage } from '@/utilities/getSiteSettings'
 export type Brand = { icon: SiteImage | null; logo: SiteImage | null; name: string }
 
 /* Placeholders until these features exist: the links go nowhere (`#`) and a click does nothing */
-const MENU: { icon: RemixiconComponentType; label: string }[] = [
-  { icon: RiEditBoxLine, label: 'New' },
-  { icon: RiSearchLine, label: 'Search' },
-  { icon: RiFolderLine, label: 'Folders' },
+const MENU: { icon: Icon; label: string }[] = [
+  { icon: NotePencilIcon, label: 'New' },
+  { icon: MagnifyingGlassIcon, label: 'Search' },
+  { icon: FolderIcon, label: 'Folders' },
 ]
 
 const DUMMY_NOTES = [
@@ -87,7 +87,7 @@ export const Sidebar = () => {
           type="button"
         >
           Notes
-          <RiArrowDownSLine className={cn('size-3.5 transition-transform', !notesOpen && '-rotate-90')} />
+          <CaretDownIcon className={cn('size-3.5 transition-transform', !notesOpen && '-rotate-90')} />
         </button>
         {notesOpen && (
           <ul className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3" id="sidebar-notes">
@@ -103,7 +103,7 @@ export const Sidebar = () => {
                   onClick={ignoreClick}
                   type="button"
                 >
-                  <RiMoreLine className="size-4" />
+                  <DotsThreeIcon className="size-4" />
                 </button>
               </li>
             ))}
@@ -113,7 +113,7 @@ export const Sidebar = () => {
 
       <div className="border-t border-sidebar-border p-2">
         <Link className={itemClass} href="/payload">
-          <RiSettings3Line />
+          <GearSixIcon />
           Admin panel
         </Link>
       </div>
