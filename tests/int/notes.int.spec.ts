@@ -5,6 +5,7 @@ import { COVER_POSITION_DEFAULT } from '@/constants'
 import { normalizeCoverPosition } from '@/utilities/note-header'
 import config from '@/payload.config'
 import type { Media, Note, User } from '@/payload-types'
+import { idOf } from '../helpers/ids'
 
 /*
  * Notes: cover photo, icon and cover position (page header), and how they show up in the admin.
@@ -49,8 +50,6 @@ const createNote = async (
   return doc
 }
 
-const idOf = (value: unknown): unknown =>
-  value && typeof value === 'object' && 'id' in value ? (value as { id: unknown }).id : value
 
 describe('Notes: cover, icon, cover position', () => {
   let image: Media

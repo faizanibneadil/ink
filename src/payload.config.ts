@@ -35,6 +35,9 @@ const NO_MCP_COLLECTION_TOOLS = {
   update: false,
 } as const
 
+/** An MCP tool only admins get. */
+const adminOnlyTool = { access: ({ req }: { req: { user?: unknown } }) => isAdminUser(req.user) }
+
 const cloudflareLogger = createCloudflareLogger() as any // eslint-disable-line @typescript-eslint/no-explicit-any -- PayloadLogger type isn't exported
 
 // Public URL of this deployment, used as Payload's `serverURL` and as the only allowed origin for
@@ -67,10 +70,10 @@ export default buildConfig({
     meta: { titleSuffix: ' - Ink' },
     components: {
       graphics: {
-        Logo: "@/graphics/logo/logo.tsx#Logo",
-        Icon: "@/graphics/icon/icon.tsx#Icon"
-      }
-    }
+        Logo: '@/graphics/logo/logo.tsx#Logo',
+        Icon: '@/graphics/icon/icon.tsx#Icon',
+      },
+    },
   },
   // Cloudflare Workers' node:crypto caps PBKDF2 at 100,000 iterations (Payload default is 600,000).
   auth: {
@@ -112,17 +115,17 @@ export default buildConfig({
       collections: {
         notes: {
           tools: {
-            count: { access: ({ req }) => isAdminUser(req.user) },
+            count: adminOnlyTool,
             create: {
-              access: ({ req }) => isAdminUser(req.user),
+              ...adminOnlyTool,
               description: 'Create notes. Send a `slug` (cleaned up by the app, see src/utilities/note-slug.ts).',
             },
             delete: false,
-            duplicate: { access: ({ req }) => isAdminUser(req.user) },
-            find: { access: ({ req }) => isAdminUser(req.user) },
-            findDistinct: { access: ({ req }) => isAdminUser(req.user) },
-            getCollectionSchema: { access: ({ req }) => isAdminUser(req.user) },
-            update: { access: ({ req }) => isAdminUser(req.user) },
+            duplicate: adminOnlyTool,
+            find: adminOnlyTool,
+            findDistinct: adminOnlyTool,
+            getCollectionSchema: adminOnlyTool,
+            update: adminOnlyTool,
           },
         },
         // Not available over MCP

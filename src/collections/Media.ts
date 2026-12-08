@@ -7,7 +7,7 @@ import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, NOTE_MEDIA_FIELDS, TOO_LARGE_MES
 /**
  * A deleted file is no longer a note's cover / icon. On D1 the foreign key (`ON DELETE set null`) already does this;
  * local SQLite does not enforce foreign keys, so without this hook a note would keep the id of a file that is gone.
- * The fields are independent, so they are cleared in parallel (one round trip to D1 instead of one per field).
+ * The fields are independent, so their updates run concurrently instead of one after the other.
  */
 const clearNoteReferences: CollectionAfterDeleteHook = async ({ id, req }) => {
   await Promise.all(

@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 
 import config from '../../src/payload.config.js'
 import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
+import { idOf } from '../helpers/ids'
 
 /*
  * The site logo and icon from the Settings global (src/utilities/getSiteSettings.ts) show in the Payload admin
@@ -16,8 +17,6 @@ const seed = createNoteSeeder()
 let previous: { icon: number | null; logo: number | null }
 let logoUrl: string
 
-const idOf = (value: unknown): number | null =>
-  value && typeof value === 'object' ? (value as { id: number }).id : ((value as number | null) ?? null)
 
 test.describe.configure({ mode: 'serial' })
 

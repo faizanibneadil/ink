@@ -7,6 +7,7 @@ import { Logo } from '@/graphics/logo/logo'
 import config from '@/payload.config'
 import type { Media } from '@/payload-types'
 import { getSiteSettings } from '@/utilities/getSiteSettings'
+import { idOf } from '../helpers/ids'
 
 /*
  * The site logo and icon from the Settings global, as getSiteSettings returns them and as the admin's Logo and Icon
@@ -24,8 +25,6 @@ let payload: Payload
 let previous: { icon: number | null; logo: number | null }
 const media: Media[] = []
 
-const idOf = (value: unknown): number | null =>
-  value && typeof value === 'object' ? (value as { id: number }).id : ((value as number | null) ?? null)
 
 const setBrand = (data: { icon: number | null; logo: number | null }) =>
   payload.updateGlobal({ data, overrideAccess: true, slug: 'settings' })

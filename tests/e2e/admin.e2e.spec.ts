@@ -83,7 +83,7 @@ test.describe('Admin Panel', () => {
 
   test('the website (`/`) is separate from the admin', async () => {
     await page.goto(BASE)
-    await expect(page.getByRole('heading', { name: 'Note' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
     await expect(page.locator('.dashboard')).toHaveCount(0)
   })
 
