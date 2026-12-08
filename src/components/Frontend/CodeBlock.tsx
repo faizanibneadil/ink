@@ -1,43 +1,58 @@
 'use client'
+import { useState } from 'react'
+
 import { createCodeBlockSpec, plainContentToString } from '@blocknote/core'
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions'
-import { createReactBlockSpec } from '@blocknote/react'
+import { createReactBlockSpec, type ReactCustomBlockRenderProps } from '@blocknote/react'
+import { RiArrowDownSLine, RiCodeBoxLine, RiDownload2Line, RiTextWrap } from '@remixicon/react'
 
+import { Button } from '@/components/ui/button'
 import {
   CodeBlock,
   CodeBlockActions,
   CodeBlockContent,
   CodeBlockCopyButton,
   CodeBlockHeader,
+  CodeBlockTitle,
 } from '@/components/ui/code-block'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 /**
  * The languages the code block offers, keyed by Shiki language id (Shiki's web bundle, loaded in
- * createHighlighter). The aliases are what "```" plus a name accepts, e.g. "```ts ".
+ * createHighlighter). The aliases are what "```" plus a name accepts, e.g. "```ts "; `extension` names the
+ * downloaded file.
  */
 const SUPPORTED_LANGUAGES = {
-  text: { name: 'Plain text', aliases: ['txt', 'plaintext'] },
-  shellscript: { name: 'Bash', aliases: ['bash', 'sh', 'shell', 'zsh'] },
-  c: { name: 'C' },
-  cpp: { name: 'C++', aliases: ['c++'] },
-  css: { name: 'CSS' },
-  graphql: { name: 'GraphQL', aliases: ['gql'] },
-  html: { name: 'HTML' },
-  java: { name: 'Java' },
-  javascript: { name: 'JavaScript', aliases: ['js'] },
-  json: { name: 'JSON' },
-  jsx: { name: 'JSX' },
-  markdown: { name: 'Markdown', aliases: ['md'] },
-  php: { name: 'PHP' },
-  python: { name: 'Python', aliases: ['py'] },
-  scss: { name: 'SCSS' },
-  sql: { name: 'SQL' },
-  tsx: { name: 'TSX' },
-  typescript: { name: 'TypeScript', aliases: ['ts'] },
-  xml: { name: 'XML' },
-  yaml: { name: 'YAML', aliases: ['yml'] },
+  text: { name: 'Plain text', aliases: ['txt', 'plaintext'], extension: 'txt' },
+  shellscript: { name: 'Bash', aliases: ['bash', 'sh', 'shell', 'zsh'], extension: 'sh' },
+  c: { name: 'C', extension: 'c' },
+  cpp: { name: 'C++', aliases: ['c++'], extension: 'cpp' },
+  css: { name: 'CSS', extension: 'css' },
+  graphql: { name: 'GraphQL', aliases: ['gql'], extension: 'graphql' },
+  html: { name: 'HTML', extension: 'html' },
+  java: { name: 'Java', extension: 'java' },
+  javascript: { name: 'JavaScript', aliases: ['js'], extension: 'js' },
+  json: { name: 'JSON', extension: 'json' },
+  jsx: { name: 'JSX', extension: 'jsx' },
+  markdown: { name: 'Markdown', aliases: ['md'], extension: 'md' },
+  php: { name: 'PHP', extension: 'php' },
+  python: { name: 'Python', aliases: ['py'], extension: 'py' },
+  scss: { name: 'SCSS', extension: 'scss' },
+  sql: { name: 'SQL', extension: 'sql' },
+  tsx: { name: 'TSX', extension: 'tsx' },
+  typescript: { name: 'TypeScript', aliases: ['ts'], extension: 'ts' },
+  xml: { name: 'XML', extension: 'xml' },
+  yaml: { name: 'YAML', aliases: ['yml'], extension: 'yaml' },
 }
+type LanguageId = keyof typeof SUPPORTED_LANGUAGES
+
+const languageOf = (id: string) => SUPPORTED_LANGUAGES[id as LanguageId] ?? SUPPORTED_LANGUAGES.text
 
 /**
  * BlockNote's own code block: its schema, "```" shortcut, Tab / Enter keys and HTML parsing. Only its look is
@@ -48,10 +63,118 @@ const baseCodeBlock = createCodeBlockSpec({
   supportedLanguages: SUPPORTED_LANGUAGES,
 })
 
+const downloadCode = (code: string, language: string) => {
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/plain' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `code.${languageOf(language).extension}`
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+type CodeBlockViewProps = ReactCustomBlockRenderProps<typeof baseCodeBlock.config>
+
 /**
- * The note editor's code block, drawn with shadcn's Code Block (src/components/ui/code-block.tsx): a bordered card
- * with the language picker and a copy button above the code. The code itself stays BlockNote's editable content
- * (contentRef); the colours come from SyntaxHighlightingExtension, in the site's light or dark theme (styles.css).
+ * shadcn's Code Block (src/components/ui/code-block.tsx) around BlockNote's editable code: the language (a menu to
+ * change it) as the title, wrap / download / copy buttons, and line numbers. Only the title and buttons are React's;
+ * BlockNote fills the <code> (contentRef).
+ */
+const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
+  const [wrap, setWrap] = useState(false)
+  const code = plainContentToString(block.content)
+  const language = block.props.language
+  const lineCount = code.split('\n').length
+
+  const title = (
+    <>
+      <RiCodeBoxLine />
+      {languageOf(language).name}
+    </>
+  )
+
+  return (
+    <CodeBlock className="note-code-block">
+      <CodeBlockHeader contentEditable={false}>
+        <CodeBlockTitle>
+          {editor.isEditable ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Change the language"
+                className="-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 aria-expanded:bg-foreground/5 dark:hover:bg-foreground/10 dark:focus-visible:bg-foreground/10 dark:aria-expanded:bg-foreground/10 [&_svg]:me-0!"
+              >
+                {title}
+                <RiArrowDownSLine className="size-3.5! text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="max-h-72 w-44">
+                <DropdownMenuRadioGroup
+                  onValueChange={(value: string) =>
+                    editor.updateBlock(block, { props: { language: value } })
+                  }
+                  value={language}
+                >
+                  {Object.entries(SUPPORTED_LANGUAGES).map(([id, { name }]) => (
+                    <DropdownMenuRadioItem closeOnClick key={id} value={id}>
+                      {name}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            title
+          )}
+        </CodeBlockTitle>
+        <CodeBlockActions>
+          <Button
+            aria-label="Wrap lines"
+            aria-pressed={wrap}
+            className="text-muted-foreground aria-pressed:text-foreground"
+            onClick={() => setWrap(!wrap)}
+            size="icon-xs"
+            variant="ghost"
+          >
+            <RiTextWrap />
+          </Button>
+          <Button
+            aria-label="Download"
+            className="text-muted-foreground"
+            onClick={() => downloadCode(code, language)}
+            size="icon-xs"
+            variant="ghost"
+          >
+            <RiDownload2Line />
+          </Button>
+          <CodeBlockCopyButton className="text-muted-foreground" value={code} />
+        </CodeBlockActions>
+      </CodeBlockHeader>
+      <CodeBlockContent
+        className="flex"
+        codeRef={contentRef}
+        gutter={
+          // Wrapped lines take more than one row each, so the numbers would not line up: none while wrapping
+          !wrap && (
+            <span
+              aria-hidden="true"
+              className="sticky -start-4 z-1 -ms-4 flex shrink-0 flex-col bg-muted ps-4 pe-4 text-end text-muted-foreground tabular-nums select-none"
+              contentEditable={false}
+            >
+              {Array.from({ length: lineCount }, (_, index) => (
+                <span className="min-w-4" key={index}>
+                  {index + 1}
+                </span>
+              ))}
+            </span>
+          )
+        }
+        wrap={wrap}
+      />
+    </CodeBlock>
+  )
+}
+
+/**
+ * The note editor's code block: BlockNote's code block (baseCodeBlock) drawn with shadcn's Code Block. The colours
+ * come from codeHighlightingExtension, in the site's light or dark theme (styles.css).
  */
 export const createShadcnCodeBlock = createReactBlockSpec(
   baseCodeBlock.config,
@@ -59,31 +182,7 @@ export const createShadcnCodeBlock = createReactBlockSpec(
     meta: baseCodeBlock.implementation.meta,
     parse: baseCodeBlock.implementation.parse,
     parseContent: baseCodeBlock.implementation.parseContent,
-    render: ({ block, contentRef, editor }) => (
-      <CodeBlock className="note-code-block">
-        <CodeBlockHeader contentEditable={false}>
-          <NativeSelect
-            aria-label="Language"
-            disabled={!editor.isEditable}
-            onChange={(event) =>
-              editor.updateBlock(block, { props: { language: event.target.value } })
-            }
-            size="sm"
-            value={block.props.language}
-          >
-            {Object.entries(SUPPORTED_LANGUAGES).map(([id, { name }]) => (
-              <NativeSelectOption key={id} value={id}>
-                {name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          <CodeBlockActions>
-            <CodeBlockCopyButton value={plainContentToString(block.content)} />
-          </CodeBlockActions>
-        </CodeBlockHeader>
-        <CodeBlockContent codeRef={contentRef} />
-      </CodeBlock>
-    ),
+    render: CodeBlockView,
     // Copy / paste and export: a plain <pre><code>, which is also what `parse` reads back
     toExternalHTML: ({ block, contentRef }) => (
       <pre>
