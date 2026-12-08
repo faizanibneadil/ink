@@ -1,22 +1,42 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import React from 'react'
 
-// Preset fonts (self-hosted, no request to Google at build or run time): Outfit for text, Oxanium for headings
-import '@fontsource-variable/outfit'
-import '@fontsource-variable/oxanium'
+// Preset fonts (self-hosted, no request to Google at build or run time): Geist Mono for text, Instrument Sans for headings
+import '@fontsource-variable/geist-mono'
+import '@fontsource-variable/instrument-sans'
 import './styles.css'
+
+import { THEME_STORAGE_KEY } from '@/constants'
 
 export const metadata: Metadata = {
   title: 'Ink',
 }
 
+// `resizes-content`: on phones the on-screen keyboard shrinks the page, so the note editor's menus stay above it
+export const viewport: Viewport = {
+  initialScale: 1,
+  interactiveWidget: 'resizes-content',
+  width: 'device-width',
+}
+
 /*
- * Follows the device's light / dark setting: the shadcn theme reads the `dark` class (styles.css). Runs before the
- * page paints, so a dark device never flashes the light theme.
+ * The theme: the one picked with the top bar's toggle (ThemeToggle, saved under THEME_STORAGE_KEY), otherwise the
+ * device's light / dark setting, which it then keeps following. The shadcn theme reads the `dark` class (styles.css).
+ * Runs before the page paints, so a dark page never flashes the light theme.
  */
 const colorSchemeScript = `(() => {
   const dark = window.matchMedia('(prefers-color-scheme: dark)')
-  const apply = () => document.documentElement.classList.toggle('dark', dark.matches)
+  const saved = () => {
+    try {
+      return localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)})
+    } catch {
+      return null
+    }
+  }
+  const apply = () => {
+    const theme = saved()
+    document.documentElement.classList.toggle('dark', theme ? theme === 'dark' : dark.matches)
+  }
   apply()
   dark.addEventListener('change', apply)
 })()`

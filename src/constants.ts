@@ -45,3 +45,6 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] a
 
 /** Screens narrower than this (in px) are "mobile": the website's side panels start closed there. */
 export const MOBILE_BREAKPOINT = 768
+
+/** localStorage key of the theme the visitor picked with the top bar's toggle ('light' | 'dark'); unset = the device's. */
+export const THEME_STORAGE_KEY = 'ink-theme'
