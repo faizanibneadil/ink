@@ -125,9 +125,9 @@ function CodeBlockCopyButton({
         {...props}
       >
         {copied ? (
-          <RiCheckLine />
+          <RiCheckLine className="size-3.5" />
         ) : (
-          <RiFileCopyLine />
+          <RiFileCopyLine className="size-3.5" />
         )}
       </Button>
       <span aria-live="polite" className="sr-only">

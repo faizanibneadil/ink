@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { createCodeBlockSpec, plainContentToString } from '@blocknote/core'
 import { SyntaxHighlightingExtension } from '@blocknote/core/extensions'
 import { createReactBlockSpec, type ReactCustomBlockRenderProps } from '@blocknote/react'
-import { RiArrowDownSLine, RiCodeBoxLine, RiDownload2Line, RiTextWrap } from '@remixicon/react'
+import { RiCodeBoxLine, RiDownload2Line, RiTextWrap } from '@remixicon/react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -16,12 +16,14 @@ import {
   CodeBlockTitle,
 } from '@/components/ui/code-block'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from '@/components/ui/combobox'
 
 /**
  * The languages the code block offers, keyed by Shiki language id (Shiki's web bundle, loaded in
@@ -54,6 +56,15 @@ type LanguageId = keyof typeof SUPPORTED_LANGUAGES
 
 const languageOf = (id: string) => SUPPORTED_LANGUAGES[id as LanguageId] ?? SUPPORTED_LANGUAGES.text
 
+/* The language picker's options, searchable by name */
+type LanguageItem = { label: string; value: string }
+const LANGUAGE_ITEMS: LanguageItem[] = Object.entries(SUPPORTED_LANGUAGES).map(
+  ([value, { name }]) => ({
+    label: name,
+    value,
+  }),
+)
+
 /**
  * BlockNote's own code block: its schema, "```" shortcut, Tab / Enter keys and HTML parsing. Only its look is
  * replaced below.
@@ -75,8 +86,8 @@ const downloadCode = (code: string, language: string) => {
 type CodeBlockViewProps = ReactCustomBlockRenderProps<typeof baseCodeBlock.config>
 
 /**
- * shadcn's Code Block (src/components/ui/code-block.tsx) around BlockNote's editable code: the language (a menu to
- * change it) as the title, wrap / download / copy buttons, and line numbers. Only the title and buttons are React's;
+ * shadcn's Code Block (src/components/ui/code-block.tsx) around BlockNote's editable code: the language (a searchable
+ * combobox to change it) as the title, wrap / download / copy buttons, and line numbers. Only the title and buttons are React's;
  * BlockNote fills the <code> (contentRef).
  */
 const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
@@ -87,7 +98,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
 
   const title = (
     <>
-      <RiCodeBoxLine />
+      <RiCodeBoxLine className="size-4" />
       {languageOf(language).name}
     </>
   )
@@ -97,29 +108,34 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
       <CodeBlockHeader contentEditable={false}>
         <CodeBlockTitle>
           {editor.isEditable ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger
+            // shadcn's Combobox: the title opens a popup with a search box and the languages
+            <Combobox
+              autoHighlight
+              items={LANGUAGE_ITEMS}
+              onValueChange={(item: LanguageItem | null) => {
+                if (item) editor.updateBlock(block, { props: { language: item.value } })
+              }}
+              value={LANGUAGE_ITEMS.find((item) => item.value === language) ?? LANGUAGE_ITEMS[0]}
+            >
+              <ComboboxTrigger
                 aria-label="Change the language"
-                className="-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 aria-expanded:bg-foreground/5 dark:hover:bg-foreground/10 dark:focus-visible:bg-foreground/10 dark:aria-expanded:bg-foreground/10 [&_svg]:me-0!"
+                className="-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 aria-expanded:bg-foreground/5 dark:hover:bg-foreground/10 dark:focus-visible:bg-foreground/10 dark:aria-expanded:bg-foreground/10 [&_svg]:me-0! [&>svg:last-child]:size-3.5!"
               >
                 {title}
-                <RiArrowDownSLine className="size-3.5! text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="max-h-72 w-44">
-                <DropdownMenuRadioGroup
-                  onValueChange={(value: string) =>
-                    editor.updateBlock(block, { props: { language: value } })
-                  }
-                  value={language}
-                >
-                  {Object.entries(SUPPORTED_LANGUAGES).map(([id, { name }]) => (
-                    <DropdownMenuRadioItem closeOnClick key={id} value={id}>
-                      {name}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              </ComboboxTrigger>
+              {/* Opaque: the preset's see-through menu let the note show through, most of all once scrolled */}
+              <ComboboxContent className="w-52 bg-popover before:hidden">
+                <ComboboxInput placeholder="Search language..." showTrigger={false} />
+                <ComboboxEmpty>No language found.</ComboboxEmpty>
+                <ComboboxList>
+                  {(item: LanguageItem) => (
+                    <ComboboxItem key={item.value} value={item}>
+                      {item.label}
+                    </ComboboxItem>
+                  )}
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           ) : (
             title
           )}
@@ -133,7 +149,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
             size="icon-xs"
             variant="ghost"
           >
-            <RiTextWrap />
+            <RiTextWrap className="size-3.5" />
           </Button>
           <Button
             aria-label="Download"
@@ -142,7 +158,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
             size="icon-xs"
             variant="ghost"
           >
-            <RiDownload2Line />
+            <RiDownload2Line className="size-3.5" />
           </Button>
           <CodeBlockCopyButton className="text-muted-foreground" value={code} />
         </CodeBlockActions>
