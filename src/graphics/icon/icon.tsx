@@ -1,14 +1,9 @@
-import { ServerComponentProps } from "payload"
+import { getSiteSettings } from '@/utilities/getSiteSettings'
 
-export const Icon: React.FC<ServerComponentProps> = async (props) => {
-    const icon = await props.payload.findGlobal({
-        slug: "settings",
-        select: {
-            icon: true
-        }
-    })
-
-    const url = typeof icon?.icon === "object" && icon?.icon?.url && icon?.icon?.url
-    const alt = typeof icon?.icon === "object" && icon?.icon?.alt && icon?.icon?.alt
-    return url ? <img src={url} alt={alt || "Site Icon"} style={{ width: "20px", height: "20px" }} /> : null
+/** The admin's icon (top of the nav): the site icon from the Settings global, if one is set. */
+export const Icon = async () => {
+  const { icon } = await getSiteSettings()
+  if (!icon) return null
+  // eslint-disable-next-line @next/next/no-img-element -- an uploaded file of any size; next/image needs its size
+  return <img alt={icon.alt || 'Site Icon'} src={icon.url} style={{ height: 20, width: 20 }} />
 }
