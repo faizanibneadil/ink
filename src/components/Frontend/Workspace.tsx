@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react'
@@ -118,23 +119,25 @@ export const Workspace = ({
     } else sidebarRef.current?.collapse()
   }, [closePeek, sidebarRef, sidebarWidth])
 
-  // ⌘B / Ctrl+B toggles the sidebar; Escape closes the floating one
-  useEffect(() => {
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape' && peeking) closePeek()
-      if (
-        event.key.toLowerCase() === 'b' &&
-        (event.metaKey || event.ctrlKey) &&
-        !event.altKey &&
-        !event.shiftKey
-      ) {
-        event.preventDefault()
-        toggleSidebar()
-      }
+  // ⌘B / Ctrl+B toggles the sidebar; Escape closes the floating one. An effect event reads the latest state, so the
+  // listener is added once, not again on every change of the sidebar's width (each frame of a resize)
+  const onKeyDown = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (event.key === 'Escape' && peeking) closePeek()
+    if (
+      event.key.toLowerCase() === 'b' &&
+      (event.metaKey || event.ctrlKey) &&
+      !event.altKey &&
+      !event.shiftKey
+    ) {
+      event.preventDefault()
+      toggleSidebar()
     }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [peeking, closePeek, toggleSidebar])
+  })
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => onKeyDown(event)
+    document.addEventListener('keydown', listener)
+    return () => document.removeEventListener('keydown', listener)
+  }, [])
 
   useEffect(() => cancelClose, [cancelClose])
 
