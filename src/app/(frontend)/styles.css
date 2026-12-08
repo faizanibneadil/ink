@@ -163,15 +163,6 @@ body > main {
   background: var(--primary);
 }
 
-/* Mobile (MOBILE_BREAKPOINT in src/constants.ts, minus 1px), before the page is interactive: sidebar closed
-   (Workspace closes it for real once mounted) */
-@media (max-width: 767px) {
-  .workspace:not([data-ready]) > :is(#sidebar, #sidebar-separator) {
-    /* !important: the panels set `display` inline */
-    display: none !important;
-  }
-}
-
 /* Right edge of the floating sidebar (Workspace.tsx): a wide grab area, and a line like the docked sidebar's edge */
 .peek__resizer {
   position: absolute;

@@ -68,8 +68,8 @@ const GoogleLogo = () => (
  *   under the mouse, now in the floating sidebar's top bar); it goes away when the mouse leaves it, or on Escape.
  *   A click on the button opens the sidebar for good. The floating sidebar can be resized by its right edge too; both
  *   share one width, so it opens docked at the width it had floating, and the other way round.
- * - On desktop it starts open; on mobile (narrower than MOBILE_BREAKPOINT) it starts closed, and it closes / opens
- *   again when the screen crosses that width (e.g. a tablet is turned).
+ * - It starts closed, on every screen (the server renders it closed too, so it never flashes open). If the screen
+ *   becomes narrower than MOBILE_BREAKPOINT while it is open (e.g. a tablet is turned), it closes.
  */
 export const Workspace = ({
   brand,
@@ -83,8 +83,7 @@ export const Workspace = ({
   title: string
 }) => {
   const sidebarRef = usePanelRef()
-  const groupRef = useRef<HTMLDivElement>(null)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [peeking, setPeeking] = useState(false)
   // The sidebar's width, shared by the docked panel and the floating one: resizing either one resizes both
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH)
@@ -99,11 +98,7 @@ export const Workspace = ({
     const mobile = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
     const apply = () => {
       if (mobile.matches) sidebarRef.current?.collapse()
-      else sidebarRef.current?.expand()
     }
-    apply()
-    // Until this is set, CSS keeps the sidebar hidden on mobile, so the server-rendered page never shows it there
-    groupRef.current?.setAttribute('data-ready', '')
     mobile.addEventListener('change', apply)
     return () => mobile.removeEventListener('change', apply)
   }, [sidebarRef])
@@ -229,11 +224,12 @@ export const Workspace = ({
   return (
     <TooltipProvider delay={400}>
       <div className="relative h-full">
-        <Group className="workspace" elementRef={groupRef} orientation="horizontal">
+        <Group className="workspace" orientation="horizontal">
           <Panel
             className="bg-sidebar text-sidebar-foreground"
             collapsible
-            defaultSize={SIDEBAR_WIDTH}
+            // Closed at first; it opens at sidebarWidth (toggleSidebar)
+            defaultSize={0}
             groupResizeBehavior="preserve-pixel-size"
             id="sidebar"
             maxSize={SIDEBAR_MAX_WIDTH}
