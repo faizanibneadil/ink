@@ -92,17 +92,33 @@ test.describe('Frontend', () => {
     await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBe(0)
   })
 
-  test('mobile: the sidebar starts closed and opens with the button', async ({ page }) => {
+  test('mobile: the sidebar floats over the note and a link closes it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto(BASE)
 
     await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
     expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
+    const noteWidth = (await page.locator('#note-panel').boundingBox())!.width
 
+    // It floats: the docked panel stays shut and the note keeps its width
     await page.getByRole('button', { name: 'Show sidebar' }).click()
+    const floating = page.locator('#sidebar-peek')
+    await expect(floating).toBeVisible()
     await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
-    await expect.poll(async () => (await page.locator('#sidebar').boundingBox())?.width ?? 0).toBeGreaterThan(150)
+    expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
+    expect((await page.locator('#note-panel').boundingBox())!.width).toBe(noteWidth)
+
+    // A tap on one of its links closes it
+    await floating.getByRole('link', { name: 'Search' }).click()
+    await expect(floating).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+
+    // So does a tap outside it
+    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await expect(floating).toBeVisible()
+    await page.mouse.click(370, 400)
+    await expect(floating).toBeHidden()
   })
 
   test('an unknown URL is a 404', async ({ page }) => {

@@ -71,6 +71,8 @@ const GoogleLogo = () => (
  *   share one width, so it opens docked at the width it had floating, and the other way round.
  * - It starts closed, on every screen (the server renders it closed too, so it never flashes open). If the screen
  *   becomes narrower than MOBILE_BREAKPOINT while it is open (e.g. a tablet is turned), it closes.
+ * - On a phone (narrower than MOBILE_BREAKPOINT) it never takes the note's width: the button opens it floating over
+ *   the note, with a backdrop. A tap on any of its links, on the backdrop, or Escape closes it.
  */
 export const Workspace = ({
   brand,
@@ -86,6 +88,9 @@ export const Workspace = ({
   const sidebarRef = usePanelRef()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [peeking, setPeeking] = useState(false)
+  // Phones: the sidebar floats over the note (mobileOpen) instead of docking next to it
+  const [isMobile, setIsMobile] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
   // The sidebar's width, shared by the docked panel and the floating one: resizing either one resizes both
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_WIDTH)
   const peekRef = useRef<HTMLDivElement>(null)
@@ -98,8 +103,11 @@ export const Workspace = ({
   useEffect(() => {
     const mobile = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`)
     const apply = () => {
+      setIsMobile(mobile.matches)
       if (mobile.matches) sidebarRef.current?.collapse()
+      else setMobileOpen(false)
     }
+    apply()
     mobile.addEventListener('change', apply)
     return () => mobile.removeEventListener('change', apply)
   }, [sidebarRef])
@@ -112,17 +120,22 @@ export const Workspace = ({
 
   const toggleSidebar = useCallback(() => {
     closePeek()
+    if (isMobile) {
+      setMobileOpen((open) => !open)
+      return
+    }
     if (sidebarRef.current?.isCollapsed()) {
       sidebarRef.current.expand()
       // Opens at the width it last had, docked or floating
       sidebarRef.current.resize(sidebarWidth)
     } else sidebarRef.current?.collapse()
-  }, [closePeek, sidebarRef, sidebarWidth])
+  }, [closePeek, isMobile, sidebarRef, sidebarWidth])
 
   // ⌘B / Ctrl+B toggles the sidebar; Escape closes the floating one. An effect event reads the latest state, so the
   // listener is added once, not again on every change of the sidebar's width (each frame of a resize)
   const onKeyDown = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.key === 'Escape' && peeking) closePeek()
+    if (event.key === 'Escape' && mobileOpen) setMobileOpen(false)
     if (
       event.key.toLowerCase() === 'b' &&
       (event.metaKey || event.ctrlKey) &&
@@ -148,12 +161,12 @@ export const Workspace = ({
 
   // Mouse only: a touch "hover" is a tap, which the button's click already handles
   const onPeekEnter = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || sidebarOpen) return
+    if (event.pointerType !== 'mouse' || sidebarOpen || isMobile) return
     cancelClose()
     setPeeking(true)
   }
   const onPeekLeave = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse' || peekResize.current) return
+    if (event.pointerType !== 'mouse' || peekResize.current || mobileOpen) return
     cancelClose()
     closeTimer.current = setTimeout(() => setPeeking(false), PEEK_CLOSE_DELAY)
   }
@@ -187,14 +200,15 @@ export const Workspace = ({
 
   // `peek`: only the note's top bar has the hover handlers; inside the floating sidebar, the sidebar's own handlers
   // keep it open (the button's would start closing it when the mouse moves off the button)
+  const open = sidebarOpen || mobileOpen
   const renderToggle = (peek: boolean) => (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
-            aria-controls="sidebar"
-            aria-expanded={sidebarOpen}
-            aria-label={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+            aria-controls={isMobile ? 'sidebar-peek' : 'sidebar'}
+            aria-expanded={open}
+            aria-label={open ? 'Hide sidebar' : 'Show sidebar'}
             className="text-muted-foreground hover:text-foreground aria-expanded:bg-transparent aria-expanded:text-muted-foreground aria-expanded:hover:bg-sidebar-accent aria-expanded:hover:text-foreground"
             onClick={toggleSidebar}
             onPointerEnter={peek ? onPeekEnter : undefined}
@@ -207,7 +221,7 @@ export const Workspace = ({
         <SidebarIcon />
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        {sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+        {open ? 'Hide sidebar' : 'Show sidebar'}
         <Kbd>{shortcut}</Kbd>
       </TooltipContent>
     </Tooltip>
@@ -248,11 +262,12 @@ export const Workspace = ({
             {/* Only while open: a closed panel keeps its content in the page (and its links reachable by Tab) */}
             {sidebarOpen && sidebarContent}
           </Panel>
-          <Separator className="workspace__separator" id="sidebar-separator" />
+          {/* Phones: no dragging the docked sidebar open, it would take the note's width */}
+          <Separator className="workspace__separator" disabled={isMobile} id="sidebar-separator" />
           <Panel className="flex h-full flex-col bg-background" id="note-panel" minSize={120}>
             <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
               {/* While the sidebar floats, its own toggle covers this spot */}
-              {!sidebarOpen && !peeking && renderToggle(true)}
+              {!sidebarOpen && !peeking && !mobileOpen && renderToggle(true)}
               <span className="truncate px-1 text-sm">{title}</span>
               {/* Placeholder: signing in is not built yet, so a click does nothing */}
               <Button
@@ -274,9 +289,21 @@ export const Workspace = ({
         {/* The floating sidebar, while hovering the toggle of a closed sidebar. It covers the note's top bar from the
             same corner, so its own toggle lands under the mouse. Not rendered otherwise, so the sidebar's links are
             never in the page twice. */}
-        {peeking && !sidebarOpen && (
+        {/* Phones: a tap outside the floating sidebar closes it */}
+        {mobileOpen && (
           <div
-            className="absolute inset-y-0 left-0 z-50 rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
+            aria-hidden="true"
+            className="absolute inset-0 z-40 bg-black/10 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs [animation-duration:150ms]"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
+        {(peeking || mobileOpen) && !sidebarOpen && (
+          <div
+            className="absolute inset-y-0 left-0 z-50 max-w-[85vw] rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
+            // Phones: following any of its links closes it, so the note shows without another tap on the button
+            onClickCapture={(event) => {
+              if (mobileOpen && (event.target as Element).closest('a')) setMobileOpen(false)
+            }}
             onPointerEnter={onPeekEnter}
             onPointerLeave={onPeekLeave}
             id="sidebar-peek"
