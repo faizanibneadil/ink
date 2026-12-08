@@ -38,7 +38,7 @@ const DUMMY_NOTES = [
 const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
 const itemClass =
-  'flex h-8 items-center gap-2.5 px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
+  'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
 
 /**
  * The brand, from the Settings global: the site logo if one is set, otherwise the site icon with the site name,
@@ -82,7 +82,7 @@ export const Sidebar = () => {
         <button
           aria-controls="sidebar-notes"
           aria-expanded={notesOpen}
-          className="group/notes mx-2 flex h-7 items-center gap-1 px-2 text-xs font-medium text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
+          className="group/notes mx-2 flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring"
           onClick={() => setNotesOpen((open) => !open)}
           type="button"
         >
@@ -99,7 +99,7 @@ export const Sidebar = () => {
                 {/* Placeholder: the note's menu will open from here; shown on hover / focus, like the item's actions */}
                 <button
                   aria-label={`More options for ${title}`}
-                  className="absolute top-1/2 right-1 grid size-6 -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring"
+                  className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring"
                   onClick={ignoreClick}
                   type="button"
                 >
