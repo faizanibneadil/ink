@@ -301,7 +301,7 @@ export const Workspace = ({
         )}
         {(peeking || mobileOpen) && !sidebarOpen && (
           <div
-            className="absolute inset-y-0 left-0 z-50 max-w-[85vw] rounded-r-xl border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
+            className="absolute inset-y-0 left-0 z-50 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
             // Phones: following any of its links closes it, so the note shows without another tap on the button
             onClickCapture={(event) => {
               if (mobileOpen && (event.target as Element).closest('a')) setMobileOpen(false)
