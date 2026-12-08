@@ -206,6 +206,14 @@ body > main {
   color: var(--foreground);
 }
 
+/* BlockNote keeps 54px on each side for the block handles (+ and drag), shown on hover. Phones have no hover and
+   no room for them, so the text gets the width instead (below Tailwind's md breakpoint) */
+@media (width < 48rem) {
+  .note-editor.bn-container .bn-editor {
+    padding-inline: 1rem;
+  }
+}
+
 .note-editor.bn-container [data-content-type='heading'] {
   font-family: var(--font-heading);
 }
