@@ -67,4 +67,18 @@ describe('Cloudflare logger', () => {
 
     expect(lines(warn)).toEqual([{ a: 1, b: 2, level: 'warn', msg: '[a] [b] x' }])
   })
+
+  it('child(): an unknown level writes every message', () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {})
+    const child = createCloudflareLogger().child()
+    child.level = 'verbose'
+
+    child.trace('t')
+    child.debug('d')
+
+    expect(lines(debug)).toEqual([
+      { level: 'trace', msg: 't' },
+      { level: 'debug', msg: 'd' },
+    ])
+  })
 })

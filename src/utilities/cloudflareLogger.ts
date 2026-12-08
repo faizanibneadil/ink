@@ -1,5 +1,13 @@
 import { LOG_LEVELS } from '@/constants'
 
+type LogLevel = (typeof LOG_LEVELS)[number]
+
+/** Each level's rank (pino's order, lowest first), looked up on every log call. */
+const LEVEL_RANK: ReadonlyMap<string, number> = new Map(LOG_LEVELS.map((level, rank) => [level, rank]))
+
+/** A level's rank; an unknown level ranks below every level, so a child set to one writes everything. */
+const rankOf = (level: string) => LEVEL_RANK.get(level) ?? -1
+
 /**
  * JSON logger for the Worker. Supports pino's `child(bindings, { msgPrefix })`, which plugins use (the MCP plugin
  * calls `payload.logger.child(...)` and then sets the child's `level`). A child only writes messages at or above its
@@ -21,12 +29,8 @@ export const createCloudflareLogger = ({
     silent: () => { },
   }
   const createLog =
-    (level: (typeof LOG_LEVELS)[number], fn: typeof console.log) => (objOrMsg: object | string, msg?: string) => {
-      if (
-        respectLevel &&
-        (logger.level === 'silent' ||
-          LOG_LEVELS.indexOf(level) < LOG_LEVELS.indexOf(logger.level as (typeof LOG_LEVELS)[number]))
-      ) {
+    (level: LogLevel, fn: typeof console.log) => (objOrMsg: object | string, msg?: string) => {
+      if (respectLevel && (logger.level === 'silent' || rankOf(level) < rankOf(logger.level))) {
         return
       }
       const fields =
