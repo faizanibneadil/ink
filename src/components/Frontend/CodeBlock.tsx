@@ -119,12 +119,11 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
             >
               <ComboboxTrigger
                 aria-label="Change the language"
-                className="-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 outline-none hover:bg-foreground/5 focus-visible:bg-foreground/5 aria-expanded:bg-foreground/5 dark:hover:bg-foreground/10 dark:focus-visible:bg-foreground/10 dark:aria-expanded:bg-foreground/10 [&_svg]:me-0! [&>svg:last-child]:size-3.5!"
+                className="-mx-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 outline-none hover:bg-muted focus-visible:bg-muted aria-expanded:bg-muted dark:hover:bg-muted/50 dark:focus-visible:bg-muted/50 dark:aria-expanded:bg-muted/50 [&_svg]:me-0! [&>svg:last-child]:size-3.5!"
               >
                 {title}
               </ComboboxTrigger>
-              {/* Opaque: the preset's see-through menu let the note show through, most of all once scrolled */}
-              <ComboboxContent className="w-52 bg-popover before:hidden">
+              <ComboboxContent className="w-52">
                 <ComboboxInput placeholder="Search language..." showTrigger={false} />
                 <ComboboxEmpty>No language found.</ComboboxEmpty>
                 <ComboboxList>
@@ -144,7 +143,7 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
           <Button
             aria-label="Wrap lines"
             aria-pressed={wrap}
-            className="text-muted-foreground aria-pressed:text-foreground"
+            className="aria-pressed:text-foreground"
             onClick={() => setWrap(!wrap)}
             size="icon-xs"
             variant="ghost"
@@ -153,14 +152,13 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
           </Button>
           <Button
             aria-label="Download"
-            className="text-muted-foreground"
             onClick={() => downloadCode(code, language)}
             size="icon-xs"
             variant="ghost"
           >
             <DownloadSimpleIcon className="size-3.5" />
           </Button>
-          <CodeBlockCopyButton className="text-muted-foreground" value={code} />
+          <CodeBlockCopyButton value={code} />
         </CodeBlockActions>
       </CodeBlockHeader>
       <CodeBlockContent
@@ -171,11 +169,11 @@ const CodeBlockView = ({ block, contentRef, editor }: CodeBlockViewProps) => {
           !wrap && (
             <span
               aria-hidden="true"
-              className="sticky -start-4 z-1 -ms-4 flex shrink-0 flex-col bg-muted ps-4 pe-4 text-end text-muted-foreground tabular-nums select-none"
+              className="flex shrink-0 flex-col pe-3 text-end text-muted-foreground tabular-nums select-none"
               contentEditable={false}
             >
               {Array.from({ length: lineCount }, (_, index) => (
-                <span className="min-w-4" key={index}>
+                <span className="min-w-6" key={index}>
                   {index + 1}
                 </span>
               ))}
