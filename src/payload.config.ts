@@ -23,6 +23,18 @@ const dirname = path.dirname(filename)
 // everywhere else. See getCloudflareEnv() below.
 const { env: cloudflare, local } = await getCloudflareEnv()
 
+/** Every collection tool of the MCP plugin, turned off: for the collections that are not available over MCP. */
+const NO_MCP_COLLECTION_TOOLS = {
+  count: false,
+  create: false,
+  delete: false,
+  duplicate: false,
+  find: false,
+  findDistinct: false,
+  getCollectionSchema: false,
+  update: false,
+} as const
+
 const cloudflareLogger = createCloudflareLogger() as any // eslint-disable-line @typescript-eslint/no-explicit-any -- PayloadLogger type isn't exported
 
 // Public URL of this deployment, used as Payload's `serverURL` and as the only allowed origin for
@@ -66,11 +78,7 @@ export default buildConfig({
   },
   collections: [Users, Media, Folders, Tags, Notes],
   globals: [Settings],
-  editor: lexicalEditor({
-    features: ({ defaultFeatures }) => {
-      return [...defaultFeatures]
-    }
-  }),
+  editor: lexicalEditor(),
   // On the Worker, read the secret from the `env` binding: depending on how the bundle is chunked this
   // module can be evaluated before `process.env` is populated.
   secret: (cloudflare as { PAYLOAD_SECRET?: string }).PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
@@ -118,55 +126,10 @@ export default buildConfig({
           },
         },
         // Not available over MCP
-        folders: {
-          tools: {
-            count: false,
-            create: false,
-            delete: false,
-            duplicate: false,
-            find: false,
-            findDistinct: false,
-            getCollectionSchema: false,
-            update: false,
-          },
-        },
-        media: {
-          tools: {
-            count: false,
-            create: false,
-            delete: false,
-            duplicate: false,
-            find: false,
-            findDistinct: false,
-            getCollectionSchema: false,
-            getUploadInstructions: false,
-            update: false,
-          },
-        },
-        tags: {
-          tools: {
-            count: false,
-            create: false,
-            delete: false,
-            duplicate: false,
-            find: false,
-            findDistinct: false,
-            getCollectionSchema: false,
-            update: false,
-          },
-        },
-        users: {
-          tools: {
-            count: false,
-            create: false,
-            delete: false,
-            duplicate: false,
-            find: false,
-            findDistinct: false,
-            getCollectionSchema: false,
-            update: false,
-          },
-        },
+        folders: { tools: NO_MCP_COLLECTION_TOOLS },
+        media: { tools: { ...NO_MCP_COLLECTION_TOOLS, getUploadInstructions: false } },
+        tags: { tools: NO_MCP_COLLECTION_TOOLS },
+        users: { tools: NO_MCP_COLLECTION_TOOLS },
       },
       globals: {
         settings: { tools: { find: false, getGlobalSchema: false, update: false } },

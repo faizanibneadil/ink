@@ -2,7 +2,7 @@ import type { OxfmtConfig } from 'oxfmt'
 
 export default {
   ignorePatterns: [
-    'src/app/(payload)/admin/importMap.js',
+    'src/app/(payload)/payload/importMap.js',
     'src/payload-types.ts',
     'cloudflare-env.d.ts',
     'tsconfig.json',
