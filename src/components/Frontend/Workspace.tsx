@@ -269,18 +269,20 @@ export const Workspace = ({
               {/* While the sidebar floats, its own toggle covers this spot */}
               {!sidebarOpen && !peeking && !mobileOpen && renderToggle(true)}
               <span className="truncate px-1 text-sm">{title}</span>
-              {/* Placeholder: signing in is not built yet, so a click does nothing */}
-              <Button
-                className="ml-auto gap-2 text-sm font-normal"
-                onClick={ignoreClick}
-                size="sm"
-                variant="outline"
-              >
-                <GoogleLogo />
-                Sign In
-              </Button>
-              <ThemeToggle />
-              <SharePopover />
+              <div className="ml-auto flex items-center gap-1">
+                <ThemeToggle />
+                <SharePopover />
+                {/* Placeholder: signing in is not built yet, so a click does nothing */}
+                <Button
+                  className="gap-2 text-sm font-normal"
+                  onClick={ignoreClick}
+                  size="sm"
+                  variant="outline"
+                >
+                  <GoogleLogo />
+                  Sign In
+                </Button>
+              </div>
             </header>
             <div className="flex-1 overflow-auto">{children}</div>
           </Panel>
