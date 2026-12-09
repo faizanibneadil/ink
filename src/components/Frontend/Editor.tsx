@@ -4,10 +4,11 @@ import '@blocknote/shadcn/style.css'
 import { useSyncExternalStore } from 'react'
 
 import { BlockNoteSchema, defaultBlockSpecs, type PartialBlock } from '@blocknote/core'
-import { useCreateBlockNote } from '@blocknote/react'
+import { TableHandlesController, useCreateBlockNote } from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
 
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+import { TableExtendButton } from './TableExtendButton'
 
 /* BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx) */
 const schema = BlockNoteSchema.create({
@@ -66,7 +67,17 @@ const Editor = () => {
   // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
   const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
 
-  return <BlockNoteView className="note-editor" editor={editor} theme={dark ? 'dark' : 'light'} />
+  // BlockNote's table handles, but with add-row / add-column bars cut to the table's scroll box (TableExtendButton.tsx)
+  return (
+    <BlockNoteView
+      className="note-editor"
+      editor={editor}
+      tableHandles={false}
+      theme={dark ? 'dark' : 'light'}
+    >
+      <TableHandlesController extendButton={TableExtendButton} />
+    </BlockNoteView>
+  )
 }
 
 export default Editor

@@ -238,34 +238,53 @@ body > main {
   color: var(--shiki-dark);
 }
 
-/* ---- Tables. BlockNote sizes a table to its columns and pads the wrapper 9px on the left for the
-   row handles, so tables sat off the text's left edge, ended short of its right edge, and ran off a phone's screen
-   with a scrollbar. Here a table starts where the text starts and fills the note's width; only columns the user
-   widened past the note's width scroll, sideways, inside the table's own box */
+/* ---- Tables, laid out as Notion's: every column has its own width (120px until it is dragged wider or narrower by
+   its right border), text wraps inside its cell instead of widening the column, and a table wider than the note
+   scrolls sideways in its own box rather than spilling over the page. The table starts at the text's left edge
+   (BlockNote pads it 9px in, for the row handles), and its scroll box runs on into the page's right margin, so a
+   wide table gets the room there is */
 .note-editor.bn-container [data-content-type='table'] .tableWrapper {
-  width: calc(100% + var(--bn-table-handle-size));
+  --note-table-overhang: 1rem; /* phones' side padding (see .bn-editor above) */
+  width: calc(100% + var(--bn-table-handle-size) + var(--note-table-overhang));
   margin-inline-start: calc(-1 * var(--bn-table-handle-size));
   flex-shrink: 0; /* its block is a flex row, which would squeeze it back into the text's width */
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* The scrollbar shows only while the pointer is over the table, as in Notion */
+.note-editor.bn-container [data-content-type='table'] .tableWrapper:hover {
   scrollbar-color: var(--border) transparent;
 }
 
-/* With room for it (BlockNote's 54px side padding, not phones' 1rem), the add-column button goes in the margin too,
-   so the table's right edge meets the text's */
+/* BlockNote's 54px side padding, beside the handles */
 @media (width >= 48rem) {
   .note-editor.bn-container [data-content-type='table'] .tableWrapper {
-    width: calc(100% + var(--bn-table-handle-size) + var(--bn-table-widget-size));
+    --note-table-overhang: 54px;
   }
 }
 
+/* The table's own box, as wide as the table, plus room after the last column for the add-column button. It was the
+   scroll box's width, which the table overflowed: scrolled to its end, the button had no room and was cut off */
+.note-editor.bn-container [data-content-type='table'] .tableWrapper-inner {
+  width: max-content;
+  padding-inline-end: var(--bn-table-widget-size);
+}
+
+/* Fixed layout: a column is as wide as its <col> says, whatever its text. A table no wider than 1px under that
+   layout grows to exactly the sum of its columns (BlockNote's `auto` sized columns to their text instead) */
 .note-editor.bn-container [data-content-type='table'] table {
-  width: 100% !important;
-  min-width: 0 !important;
+  width: 1px !important;
   table-layout: fixed;
   border-collapse: collapse;
   overflow: visible;
+}
+
+/* Columns never resized have no width of their own: give them the default */
+.note-editor.bn-container [data-content-type='table'] col:not([style*='width']) {
+  width: 120px;
 }
 
 .note-editor.bn-container [data-content-type='table'] th,
