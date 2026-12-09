@@ -15,32 +15,8 @@ const schema = BlockNoteSchema.create({
   blockSpecs: { ...defaultBlockSpecs, codeBlock: createShadcnCodeBlock() },
 })
 
-/* Placeholder content: notes are not loaded or saved yet, so every visit starts from this and edits are not kept */
-const DUMMY_CONTENT: PartialBlock<typeof schema.blockSchema>[] = [
-  { type: 'heading', props: { level: 1 }, content: 'Getting started' },
-  {
-    type: 'paragraph',
-    content:
-      'Welcome to Ink. This is a block editor: every paragraph, heading or list item is a block.',
-  },
-  { type: 'heading', props: { level: 2 }, content: 'Try it' },
-  {
-    type: 'bulletListItem',
-    content: 'Type "/" for the block menu: headings, lists, quotes, code, tables...',
-  },
-  { type: 'bulletListItem', content: 'Select text to bold, italicize, color or link it' },
-  { type: 'bulletListItem', content: 'Drag a block by the handle on its left to move it' },
-  { type: 'checkListItem', props: { checked: true }, content: 'Open a note' },
-  { type: 'checkListItem', content: 'Write something' },
-  { type: 'heading', props: { level: 2 }, content: 'Code' },
-  {
-    type: 'codeBlock',
-    props: { language: 'typescript' },
-    content:
-      "const greet = (name: string) => {\n  return `Hello, ${name}!`\n}\n\nconsole.log(greet('Ink'))",
-  },
-  { type: 'paragraph' },
-]
+/** A block of a note, as the editor takes it in `initialContent` (and as `editor.document` gives it back). */
+export type NoteBlock = PartialBlock<typeof schema.blockSchema>
 
 /**
  * Whether the site is dark: the `dark` class on <html>, set from the theme toggle or the device's setting
@@ -53,14 +29,26 @@ const subscribeToTheme = (onChange: () => void) => {
 }
 const isSiteDark = () => document.documentElement.classList.contains('dark')
 
+export type EditorProps = {
+  /** False: the note can be read, not changed. */
+  editable?: boolean
+  /**
+   * The note's blocks. Read once, when the editor is created: remount the editor (a `key`) to show another note.
+   * Empty or missing: one empty paragraph (BlockNote refuses an empty list).
+   */
+  initialContent?: NoteBlock[] | null
+  /** Called with the whole document (`editor.document`) after every change. */
+  onChange?: (document: unknown[]) => void
+}
+
 /**
- * The note editor (BlockNote, with its shadcn UI so it takes the site's theme, light and dark). Static for now:
- * it starts from placeholder content and nothing is saved. Browser-only: load it through NoteEditor.
+ * The note editor (BlockNote, with its shadcn UI so it takes the site's theme, light and dark). Saving is up to the
+ * caller (`onChange`). Browser-only: load it through NoteEditor.
  */
-const Editor = () => {
+const Editor = ({ editable = true, initialContent, onChange }: EditorProps) => {
   const editor = useCreateBlockNote({
     extensions: [codeHighlightingExtension],
-    initialContent: DUMMY_CONTENT,
+    initialContent: initialContent?.length ? initialContent : undefined,
     schema,
   })
   // The site's theme, not the device's: BlockNote would otherwise follow the device, so a light page on a dark
@@ -71,7 +59,9 @@ const Editor = () => {
   return (
     <BlockNoteView
       className="note-editor"
+      editable={editable}
       editor={editor}
+      onChange={() => onChange?.(editor.document)}
       tableHandles={false}
       theme={dark ? 'dark' : 'light'}
     >

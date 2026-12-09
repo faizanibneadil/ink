@@ -8,6 +8,7 @@ import '@fontsource-variable/ibm-plex-sans'
 import '@fontsource-variable/source-sans-3'
 import './styles.css'
 
+import { SessionProvider } from '@/components/Frontend/SessionProvider'
 import { THEME_STORAGE_KEY } from '@/constants'
 
 export const metadata: Metadata = {
@@ -55,7 +56,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: colorSchemeScript }} />
       </head>
       <body className="antialiased">
-        <main>{children}</main>
+        <main>
+          <SessionProvider>{children}</SessionProvider>
+        </main>
       </body>
     </html>
   )

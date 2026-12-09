@@ -1,9 +1,11 @@
 'use client'
 import {
+  createContext,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useRef,
@@ -12,13 +14,16 @@ import {
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
 import { SidebarIcon } from '@phosphor-icons/react'
+import Link from 'next/link'
 
+import { useSession } from '@/components/Frontend/SessionProvider'
 import { SharePopover } from '@/components/Frontend/SharePopover'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { MOBILE_BREAKPOINT } from '@/constants'
+import { logout } from '@/utilities/notes-api'
 
 /** How long the floating sidebar stays after the mouse leaves it, so it can cross a gap without closing. */
 const PEEK_CLOSE_DELAY = 200
@@ -36,29 +41,83 @@ const KEYBOARD_RESIZE_STEP = 10
 const clampWidth = (width: number) =>
   Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)))
 
-const ignoreClick = () => {}
+/** Where a note's changes stand: shown in the top bar, next to the title. */
+export type SaveStatus = 'error' | 'saved' | 'saving'
 
-/** Google's "G" in its own colours, as Google's sign-in button guidelines ask. */
-const GoogleLogo = () => (
-  <svg aria-hidden="true" className="size-4" viewBox="0 0 48 48">
-    <path
-      d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
-      fill="#FFC107"
-    />
-    <path
-      d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
-      fill="#FF3D00"
-    />
-    <path
-      d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"
-      fill="#4CAF50"
-    />
-    <path
-      d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
-      fill="#1976D2"
-    />
-  </svg>
-)
+/** What the page shows in the top bar. Set with <WorkspaceTopBar>. */
+export type TopBar = {
+  /** Set on a guest note's page: the top bar shows the "saved in this browser only" notice and Share is locked. */
+  guestNoteId?: number
+  /** Retry after a failed save ("Couldn't save"). Keep it the same function between renders. */
+  onRetry?: () => void
+  saveStatus?: SaveStatus | null
+  title: string
+}
+
+const TopBarContext = createContext<(bar: TopBar | null) => void>(() => {})
+
+/**
+ * Sets the top bar of the Workspace around it (title, save status, guest notice) while it is mounted. Renders nothing.
+ */
+export const WorkspaceTopBar = ({ guestNoteId, onRetry, saveStatus, title }: TopBar) => {
+  const setTopBar = useContext(TopBarContext)
+  useEffect(() => {
+    setTopBar({ guestNoteId, onRetry, saveStatus, title })
+  }, [guestNoteId, onRetry, saveStatus, setTopBar, title])
+  useEffect(() => () => setTopBar(null), [setTopBar])
+  return null
+}
+
+const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+  error: "Couldn't save",
+  saved: 'Saved',
+  saving: 'Saving…',
+}
+
+/** "Sign In" for a guest; the username and "Log out" for a logged-in user. Nothing while the visitor is not known. */
+const Account = () => {
+  const { loading, user } = useSession()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  if (loading) return <span aria-hidden="true" className="w-[4.5rem]" />
+  if (!user) {
+    return (
+      <Link
+        className={buttonVariants({
+          className: 'text-sm font-normal',
+          size: 'sm',
+          variant: 'outline',
+        })}
+        href="/login"
+      >
+        Sign In
+      </Link>
+    )
+  }
+  return (
+    <div className="flex items-center gap-1">
+      <span
+        className="hidden max-w-32 truncate px-1 text-sm text-muted-foreground sm:inline"
+        title={user.username}
+      >
+        {user.username}
+      </span>
+      <Button
+        className="text-sm font-normal"
+        disabled={loggingOut}
+        onClick={async () => {
+          setLoggingOut(true)
+          await logout().catch(() => {})
+          window.location.reload()
+        }}
+        size="sm"
+        variant="outline"
+      >
+        Log out
+      </Button>
+    </div>
+  )
+}
 
 /**
  * The website's two resizable panels: the sidebar (left) and the note (right), each with a top bar of the same height.
@@ -78,13 +137,13 @@ export const Workspace = ({
   brand,
   children,
   sidebar,
-  title,
 }: {
   brand: ReactNode
   children: ReactNode
   sidebar: ReactNode
-  title: string
 }) => {
+  const [topBar, setTopBar] = useState<TopBar | null>(null)
+  const title = topBar?.title ?? ''
   const sidebarRef = usePanelRef()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [peeking, setPeeking] = useState(false)
@@ -239,100 +298,130 @@ export const Workspace = ({
   )
 
   return (
-    <TooltipProvider delay={400}>
-      <div className="relative h-full">
-        <Group className="workspace" orientation="horizontal">
-          <Panel
-            className="bg-sidebar text-sidebar-foreground"
-            collapsible
-            // Closed at first; it opens at sidebarWidth (toggleSidebar)
-            defaultSize={0}
-            groupResizeBehavior="preserve-pixel-size"
-            id="sidebar"
-            maxSize={SIDEBAR_MAX_WIDTH}
-            minSize={SIDEBAR_MIN_WIDTH}
-            onResize={(size) => {
-              const open = size.inPixels > 0
-              setSidebarOpen(open)
-              if (open) setSidebarWidth(clampWidth(size.inPixels))
-              if (open) closePeek()
-            }}
-            panelRef={sidebarRef}
-          >
-            {/* Only while open: a closed panel keeps its content in the page (and its links reachable by Tab) */}
-            {sidebarOpen && sidebarContent}
-          </Panel>
-          {/* Phones: no dragging the docked sidebar open, it would take the note's width */}
-          <Separator className="workspace__separator" disabled={isMobile} id="sidebar-separator" />
-          <Panel className="flex h-full flex-col bg-background" id="note-panel" minSize={120}>
-            <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
-              {/* While the sidebar floats, its own toggle covers this spot */}
-              {!sidebarOpen && !peeking && !mobileOpen && renderToggle(true)}
-              <span className="truncate px-1 text-sm">{title}</span>
-              <div className="ml-auto flex items-center gap-1">
-                <ThemeToggle />
-                <SharePopover />
-                {/* Placeholder: signing in is not built yet, so a click does nothing */}
-                <Button
-                  className="gap-2 text-sm font-normal"
-                  onClick={ignoreClick}
-                  size="sm"
-                  variant="outline"
-                >
-                  <GoogleLogo />
-                  Sign In
-                </Button>
-              </div>
-            </header>
-            <div className="flex-1 overflow-auto">{children}</div>
-          </Panel>
-        </Group>
+    <TopBarContext.Provider value={setTopBar}>
+      <TooltipProvider delay={400}>
+        <div className="relative h-full">
+          <Group className="workspace" orientation="horizontal">
+            <Panel
+              className="bg-sidebar text-sidebar-foreground"
+              collapsible
+              // Closed at first; it opens at sidebarWidth (toggleSidebar)
+              defaultSize={0}
+              groupResizeBehavior="preserve-pixel-size"
+              id="sidebar"
+              maxSize={SIDEBAR_MAX_WIDTH}
+              minSize={SIDEBAR_MIN_WIDTH}
+              onResize={(size) => {
+                const open = size.inPixels > 0
+                setSidebarOpen(open)
+                if (open) setSidebarWidth(clampWidth(size.inPixels))
+                if (open) closePeek()
+              }}
+              panelRef={sidebarRef}
+            >
+              {/* Only while open: a closed panel keeps its content in the page (and its links reachable by Tab) */}
+              {sidebarOpen && sidebarContent}
+            </Panel>
+            {/* Phones: no dragging the docked sidebar open, it would take the note's width */}
+            <Separator
+              className="workspace__separator"
+              disabled={isMobile}
+              id="sidebar-separator"
+            />
+            <Panel className="flex h-full flex-col bg-background" id="note-panel" minSize={120}>
+              <header className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-2">
+                {/* While the sidebar floats, its own toggle covers this spot */}
+                {!sidebarOpen && !peeking && !mobileOpen && renderToggle(true)}
+                <span className="truncate px-1 text-sm">{title}</span>
+                {topBar?.saveStatus && (
+                  <span
+                    aria-live="polite"
+                    className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+                    role="status"
+                  >
+                    {SAVE_STATUS_TEXT[topBar.saveStatus]}
+                    {topBar.saveStatus === 'error' && topBar.onRetry && (
+                      <Button
+                        className="h-6 px-1.5 text-xs"
+                        onClick={topBar.onRetry}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        Retry
+                      </Button>
+                    )}
+                  </span>
+                )}
+                <div className="ml-auto flex items-center gap-1">
+                  <ThemeToggle />
+                  <SharePopover locked={topBar?.guestNoteId !== undefined} />
+                  <Account />
+                </div>
+              </header>
+              {topBar?.guestNoteId !== undefined && (
+                <p className="shrink-0 border-b border-border bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
+                  This note is saved in this browser only.{' '}
+                  <Link
+                    className="font-medium text-foreground underline underline-offset-2"
+                    href={`/login?next=${encodeURIComponent(`/n/${topBar.guestNoteId}`)}`}
+                  >
+                    Log in
+                  </Link>{' '}
+                  to keep it.
+                </p>
+              )}
+              <div className="flex-1 overflow-auto">{children}</div>
+            </Panel>
+          </Group>
 
-        {/* The floating sidebar, while hovering the toggle of a closed sidebar. It covers the note's top bar from the
+          {/* The floating sidebar, while hovering the toggle of a closed sidebar. It covers the note's top bar from the
             same corner, so its own toggle lands under the mouse. Not rendered otherwise, so the sidebar's links are
             never in the page twice. */}
-        {/* Phones: a tap outside the floating sidebar closes it */}
-        {mobileOpen && (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-40 bg-black/10 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs [animation-duration:150ms]"
-            onClick={() => setMobileOpen(false)}
-          />
-        )}
-        {(peeking || mobileOpen) && !sidebarOpen && (
-          <div
-            className="absolute inset-y-0 left-0 z-50 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
-            // Phones: following any of its links closes it, so the note shows without another tap on the button
-            onClickCapture={(event) => {
-              if (mobileOpen && (event.target as Element).closest('a')) setMobileOpen(false)
-            }}
-            onPointerEnter={onPeekEnter}
-            onPointerLeave={onPeekLeave}
-            id="sidebar-peek"
-            ref={peekRef}
-            style={{ width: sidebarWidth }}
-          >
-            {sidebarContent}
-            {/* Its right edge: drag (or focus it and use the arrow keys) to resize, like the docked sidebar's edge */}
+          {/* Phones: a tap outside the floating sidebar closes it */}
+          {mobileOpen && (
             <div
-              aria-controls="sidebar-peek"
-              aria-label="Resize sidebar"
-              aria-orientation="vertical"
-              aria-valuemax={SIDEBAR_MAX_WIDTH}
-              aria-valuemin={SIDEBAR_MIN_WIDTH}
-              aria-valuenow={sidebarWidth}
-              className="peek__resizer"
-              onKeyDown={onResizeKey}
-              onLostPointerCapture={onResizeEnd}
-              onPointerDown={onResizeStart}
-              onPointerMove={onResizeMove}
-              onPointerUp={onResizeEnd}
-              role="separator"
-              tabIndex={0}
+              aria-hidden="true"
+              className="absolute inset-0 z-40 bg-black/10 animate-in fade-in-0 supports-backdrop-filter:backdrop-blur-xs [animation-duration:150ms]"
+              onClick={() => setMobileOpen(false)}
             />
-          </div>
-        )}
-      </div>
-    </TooltipProvider>
+          )}
+          {(peeking || mobileOpen) && !sidebarOpen && (
+            <div
+              className="absolute inset-y-0 left-0 z-50 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
+              // Phones: following any of its links (or "New") closes it, so the note shows without another tap on the button
+              onClickCapture={(event) => {
+                if (mobileOpen && (event.target as Element).closest('a, [data-closes-sidebar]')) {
+                  setMobileOpen(false)
+                }
+              }}
+              onPointerEnter={onPeekEnter}
+              onPointerLeave={onPeekLeave}
+              id="sidebar-peek"
+              ref={peekRef}
+              style={{ width: sidebarWidth }}
+            >
+              {sidebarContent}
+              {/* Its right edge: drag (or focus it and use the arrow keys) to resize, like the docked sidebar's edge */}
+              <div
+                aria-controls="sidebar-peek"
+                aria-label="Resize sidebar"
+                aria-orientation="vertical"
+                aria-valuemax={SIDEBAR_MAX_WIDTH}
+                aria-valuemin={SIDEBAR_MIN_WIDTH}
+                aria-valuenow={sidebarWidth}
+                className="peek__resizer"
+                onKeyDown={onResizeKey}
+                onLostPointerCapture={onResizeEnd}
+                onPointerDown={onResizeStart}
+                onPointerMove={onResizeMove}
+                onPointerUp={onResizeEnd}
+                role="separator"
+                tabIndex={0}
+              />
+            </div>
+          )}
+        </div>
+      </TooltipProvider>
+    </TopBarContext.Provider>
   )
 }

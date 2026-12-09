@@ -114,9 +114,13 @@ const COPIED_FOR = 2000
 /**
  * The top bar's Share button and its popup: who can see the note, what they may do with it (read / write), the note's
  * link with a copy button, and Download as PDF (coming soon).
+ *
+ * `locked`: a guest note, which only this browser can open until it is claimed. It shows as Private, and nothing can
+ * be changed until the guest logs in.
  */
-export const SharePopover = () => {
-  const [access, setAccess] = useState<Access>('private')
+export const SharePopover = ({ locked = false }: { locked?: boolean }) => {
+  const [chosenAccess, setAccess] = useState<Access>('private')
+  const access = locked ? 'private' : chosenAccess
   const [permission, setPermission] = useState<Permission>('read')
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -150,6 +154,7 @@ export const SharePopover = () => {
             Who can see
           </span>
           <Segmented
+            disabled={locked}
             labelledBy="share-access-label"
             onChange={setAccess}
             options={ACCESS_OPTIONS}
@@ -157,7 +162,9 @@ export const SharePopover = () => {
           />
           {/* Only the checked option's description, so the popup stays short */}
           <p aria-live="polite" className="text-xs text-muted-foreground">
-            {ACCESS_OPTIONS.find((option) => option.value === access)?.description}
+            {locked
+              ? 'Log in to share this note.'
+              : ACCESS_OPTIONS.find((option) => option.value === access)?.description}
           </p>
         </div>
 
