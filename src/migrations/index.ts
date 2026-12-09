@@ -9,6 +9,7 @@ import * as migration_20261111_094442_add_user_api_key from './20261111_094442_a
 import * as migration_20261111_181656_payload_beta_8 from './20261111_181656_payload_beta_8';
 import * as migration_20261206_191933_payload_beta_12 from './20261206_191933_payload_beta_12';
 import * as migration_20261206_194622_note_ui_field from './20261206_194622_note_ui_field';
+import * as migration_20261209_195117_note_owner_secret from './20261209_195117_note_owner_secret';
 
 export const migrations = [
   {
@@ -64,6 +65,11 @@ export const migrations = [
   {
     up: migration_20261206_194622_note_ui_field.up,
     down: migration_20261206_194622_note_ui_field.down,
-    name: '20261206_194622_note_ui_field'
+    name: '20261206_194622_note_ui_field',
+  },
+  {
+    up: migration_20261209_195117_note_owner_secret.up,
+    down: migration_20261209_195117_note_owner_secret.down,
+    name: '20261209_195117_note_owner_secret',
   },
 ];

@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionBeforeChangeHook, CollectionConfig, FieldAccess } from 'payload'
 
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -8,11 +8,24 @@ import {
 } from '@/constants'
 import { slugifyNote } from '@/utilities/note-slug'
 
+import { isAdmin, isOwner, or } from './note-access'
+import { isAdminUser } from './Users'
+
 /**
  * Only images the Media collection accepts can be a note's cover or icon (checked by Payload on the server too, not
  * only in the picker). An exact list, not "image/*": an SVG uploaded before Media was limited to images stays refused.
  */
 const imagesOnly = { mimeType: { in: [...ACCEPTED_IMAGE_TYPES] } }
+
+const adminOnlyField: FieldAccess = ({ req }) => isAdminUser(req.user)
+
+/** A note created by a logged-in user belongs to that user (an admin may pick another owner in the admin). */
+const setOwner: CollectionBeforeChangeHook = ({ data, operation, req }) => {
+  if (operation === 'create' && req.user) {
+    data.owner ??= req.user.id
+  }
+  return data
+}
 
 export const Notes: CollectionConfig = {
   slug: 'notes',
@@ -23,11 +36,15 @@ export const Notes: CollectionConfig = {
     useAsThumbnail: 'icon',
   },
   access: {
-    // Anyone can read a note (`/<slug>` shows it to guests). Changing notes needs a login.
+    // Anyone can read a note (`/<slug>` shows it to guests). Creating one needs a login; a user changes and deletes
+    // only their own notes, an admin every note (a note with no owner: admins only). Rules in ./note-access.ts.
     create: ({ req }) => Boolean(req.user),
-    delete: ({ req }) => Boolean(req.user),
+    delete: or(isAdmin, isOwner),
     read: () => true,
-    update: ({ req }) => Boolean(req.user),
+    update: or(isAdmin, isOwner),
+  },
+  hooks: {
+    beforeChange: [setOwner],
   },
   versions: false,
   fields: [
@@ -75,6 +92,31 @@ export const Notes: CollectionConfig = {
       relationTo: 'media',
       filterOptions: imagesOnly,
       admin: { position: 'sidebar' },
+    },
+    {
+      // Set on the server only (src/collections/note-access.ts); only an admin may change it.
+      name: 'owner',
+      type: 'relationship',
+      relationTo: 'users',
+      index: true,
+      access: {
+        create: adminOnlyField,
+        update: adminOnlyField,
+      },
+      admin: { position: 'sidebar' },
+    },
+    {
+      // A guest note's secret (like Payload's guest cart secret): set on the server, sent back once in the create
+      // response, never readable or writable through any API, the admin or MCP.
+      name: 'secret',
+      type: 'text',
+      index: true,
+      access: {
+        create: () => false,
+        read: () => false,
+        update: () => false,
+      },
+      admin: { hidden: true },
     },
   ],
 }
