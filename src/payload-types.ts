@@ -364,6 +364,16 @@ export interface Tag {
  */
 export interface Note {
   id: number;
+  title?: string | null;
+  content?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   slug: string;
   cover?: (number | null) | Media;
   /**
@@ -599,6 +609,8 @@ export interface TagsSelect<T extends boolean = true> {
  * via the `definition` "notes_select".
  */
 export interface NotesSelect<T extends boolean = true> {
+  title?: T;
+  content?: T;
   slug?: T;
   cover?: T;
   coverPosition?: T;

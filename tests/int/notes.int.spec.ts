@@ -88,9 +88,9 @@ describe('Notes: cover, icon, cover position', () => {
     }
   })
 
-  it('admin: slug is the title, icon is the thumbnail', () => {
+  it('admin: title is the title, icon is the thumbnail', () => {
     const notes = payload.collections.notes.config
-    expect(notes.admin.useAsTitle).toBe('slug')
+    expect(notes.admin.useAsTitle).toBe('title')
     expect(notes.admin.useAsThumbnail).toBe('icon')
   })
 

@@ -11,6 +11,9 @@ import {
   COVER_POSITION_DEFAULT,
   COVER_POSITION_MAX,
   COVER_POSITION_MIN,
+  NOTE_CONTENT_MAX_BYTES,
+  NOTE_CONTENT_TOO_LARGE_MESSAGE,
+  NOTE_TITLE_MAX_LENGTH,
 } from '@/constants'
 import { slugifyNote, slugifyText } from '@/utilities/note-slug'
 
@@ -33,6 +36,23 @@ import { isAdminUser } from './Users'
  */
 const imagesOnly = { mimeType: { in: [...ACCEPTED_IMAGE_TYPES] } }
 
+/**
+ * A note's content is BlockNote's document (`editor.document`): an array of blocks, at most NOTE_CONTENT_MAX_BYTES of
+ * JSON. Empty is allowed (a note that was never written in).
+ */
+const validateContent = (value: unknown): string | true => {
+  if (value === null || value === undefined) {
+    return true
+  }
+  if (!Array.isArray(value)) {
+    return 'The note content must be a list of blocks.'
+  }
+  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > NOTE_CONTENT_MAX_BYTES) {
+    return NOTE_CONTENT_TOO_LARGE_MESSAGE
+  }
+  return true
+}
+
 const adminOnlyField: FieldAccess = ({ req }) => isAdminUser(req.user)
 
 /**
@@ -41,7 +61,12 @@ const adminOnlyField: FieldAccess = ({ req }) => isAdminUser(req.user)
  * sent back once in the create response (`returnNewSecret`). Local API calls with no user are trusted server code
  * (seeds, tests, migrations), not guests: their notes are ordinary notes with no owner.
  */
-const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({ collection, data, operation, req }) => {
+const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({
+  collection,
+  data,
+  operation,
+  req,
+}) => {
   if (operation !== 'create') {
     return data
   }
@@ -57,7 +82,10 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({ collection, data
   // A note with no usable slug gets Payload's fallback (`note-1`, `note-2`, ...). Payload dedupes the fallback with
   // the caller's access, so a guest or user cannot see other guests' notes and would be handed a slug that is already
   // taken: pick it here, against every note.
-  const typed = typeof data.slug === 'string' ? await slugifyNote({ data, req, valueToSlugify: data.slug }) : undefined
+  const typed =
+    typeof data.slug === 'string'
+      ? await slugifyNote({ data, req, valueToSlugify: data.slug })
+      : undefined
   if (!typed) {
     const singular = collection.labels?.singular
     data.slug = await getUniqueFieldValue({
@@ -66,7 +94,8 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({ collection, data
       overrideAccess: true,
       req,
       startIndex: 1,
-      value: slugifyText(typeof singular === 'string' ? singular : collection.slug) || collection.slug,
+      value:
+        slugifyText(typeof singular === 'string' ? singular : collection.slug) || collection.slug,
     })
   }
   return data
@@ -89,8 +118,9 @@ const returnNewSecret: CollectionAfterChangeHook = ({ doc, operation, req }) => 
 export const Notes: CollectionConfig = {
   slug: 'notes',
   admin: {
-    // Notes have no title field: the slug names them in the admin
-    useAsTitle: 'slug',
+    // The title comes from the note's first block (set by the website on every save); notes without one show their id
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'slug', 'owner', 'updatedAt'],
     // Grid / card views show the note's icon
     useAsThumbnail: 'icon',
   },
@@ -113,6 +143,21 @@ export const Notes: CollectionConfig = {
   },
   versions: false,
   fields: [
+    {
+      // Set by the website from the note's first block on every save ("Untitled" when it is empty). The slug keeps
+      // the value it was created with.
+      name: 'title',
+      type: 'text',
+      maxLength: NOTE_TITLE_MAX_LENGTH,
+    },
+    {
+      // BlockNote's document (the array from `editor.document`), written by the website's note page. Hidden from the
+      // admin's edit view, which shows the `note` placeholder below instead.
+      name: 'content',
+      type: 'json',
+      validate: validateContent,
+      admin: { hidden: true },
+    },
     {
       // UI field: shows a component in the admin, stores nothing (src/components/PayloadComponents/NoteField.tsx)
       type: 'ui',

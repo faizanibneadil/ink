@@ -9,7 +9,13 @@
  * Images only: no SVG (it can carry scripts and is served from this site), no other files. This applies to everyone,
  * admins included, and to every way in (REST, the admin UI, the local API, the Worker).
  */
-export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'] as const
+export const ACCEPTED_IMAGE_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+] as const
 
 /** Largest file the Media collection accepts: 10 MB. */
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -46,6 +52,21 @@ export const NOTE_SECRET_BYTES = 20
 /** Most guest notes one `POST /api/notes/claim` request may claim. */
 export const NOTE_CLAIM_MAX = 50
 
+/** Longest note title (`notes.title`). The website sets it from the note's first block on every save. */
+export const NOTE_TITLE_MAX_LENGTH = 200
+
+/** Title the website gives a note whose first block is empty. */
+export const NOTE_UNTITLED = 'Untitled'
+
+/**
+ * Largest note content (`notes.content`, BlockNote's document as JSON): 512 KB of UTF-8, well under D1's 2 MB per
+ * row, so one note cannot fill a row.
+ */
+export const NOTE_CONTENT_MAX_BYTES = 512 * 1024
+
+export const NOTE_CONTENT_TOO_LARGE_MESSAGE =
+  'This note is too large to save. The maximum is 512 KB.'
+
 /* ---------------------------------------------------------------- Users */
 
 export const USER_ROLES = ['admin', 'user'] as const
@@ -62,3 +83,9 @@ export const MOBILE_BREAKPOINT = 768
 
 /** localStorage key of the theme the visitor picked with the top bar's toggle ('light' | 'dark'); unset = the device's. */
 export const THEME_STORAGE_KEY = 'ink-theme'
+
+/**
+ * localStorage key of the guest notes made in this browser: `[{ id, secret, title, createdAt }]`
+ * (src/utilities/guest-notes.ts). Cleared as the notes are claimed after a login.
+ */
+export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
