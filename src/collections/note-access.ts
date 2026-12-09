@@ -1,5 +1,9 @@
+import { randomBytes } from 'node:crypto'
+
 import type { Access, Where } from 'payload'
 import { combineWhereConstraints } from 'payload/shared'
+
+import { NOTE_SECRET_BYTES, NOTE_SECRET_HEADER } from '@/constants'
 
 import { isAdminUser } from './Users'
 
@@ -39,3 +43,29 @@ export const isLoggedIn: Access = ({ req }) => Boolean(req.user)
 
 /** The notes of the logged-in user. */
 export const isOwner: Access = ({ req }) => (req.user ? { owner: { equals: req.user.id } } : false)
+
+/** A visitor who is not logged in. */
+export const isGuest: Access = ({ req }) => !req.user
+
+/** A guest note's secret, as minted by `newNoteSecret()`: anything else matches no note without a database query. */
+const SECRET_PATTERN = new RegExp(`^[0-9a-f]{${NOTE_SECRET_BYTES * 2}}$`)
+
+/**
+ * The guest note whose secret the request holds: Payload's `hasCartSecretAccess`, for notes. The secret comes from
+ * `req.context.noteSecret` (set by server code) or the `x-ink-note-secret` header. Payload's `?secret=` query
+ * parameter is not accepted: Workers Logs keep full request URLs (`redact_query_string: false` in wrangler.jsonc).
+ * Always a Where query or `false`, never `true`.
+ */
+export const hasNoteSecretAccess: Access = ({ req }) => {
+  const secret = req.context?.noteSecret ?? req.headers?.get(NOTE_SECRET_HEADER)
+  if (typeof secret !== 'string' || !SECRET_PATTERN.test(secret)) {
+    return false
+  }
+  return { secret: { equals: secret } }
+}
+
+/** Every note that is not a guest note (no secret: notes of users, claimed notes, notes with no owner). */
+export const isNotGuestNote: Access = () => ({ secret: { exists: false } })
+
+/** A new guest note's secret: 20 random bytes as hex (Payload's carts use `crypto.randomBytes(20)` the same way). */
+export const newNoteSecret = (): string => randomBytes(NOTE_SECRET_BYTES).toString('hex')

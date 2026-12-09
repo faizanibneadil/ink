@@ -1,7 +1,8 @@
-import { REST_DELETE, REST_GET, REST_PATCH, REST_POST } from '@payloadcms/next/routes'
+import { GRAPHQL_POST, REST_DELETE, REST_GET, REST_PATCH, REST_POST } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { NOTE_SECRET_HEADER } from '@/constants'
 import config from '@/payload.config'
 import type { Note, User } from '@/payload-types'
 import { idOf } from '../helpers/ids'
@@ -45,6 +46,19 @@ const api = async (method: Method, path: string, { body, headers = {}, token }: 
   const res = await handlers[method](request, { params: Promise.resolve({ slug }) })
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return { body: (await res.json().catch(() => null)) as any, status: res.status }
+}
+
+const graphqlPost = GRAPHQL_POST(config)
+
+/** Calls Payload's GraphQL route handler (`/api/graphql`). */
+const graphql = async (query: string, headers: Record<string, string> = {}) => {
+  const request = new Request(new URL('/api/graphql', ORIGIN), {
+    body: JSON.stringify({ query }),
+    headers: { 'Content-Type': 'application/json', ...headers },
+    method: 'POST',
+  })
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (await (await graphqlPost(request)).json()) as any
 }
 
 const createUser = async (name: string, role: User['role']) => {
@@ -150,5 +164,139 @@ describe('Note owners', () => {
     const note = await seedNote(`${RUN} owned by carol`, { owner: carol.user.id })
     await payload.delete({ collection: 'users', id: carol.user.id, overrideAccess: true })
     expect((await stored(note.id)).owner ?? null).toBeNull()
+  })
+})
+
+describe('Guest notes', () => {
+  const asGuest = (secret: string) => ({ [NOTE_SECRET_HEADER]: secret })
+  const WRONG = 'f'.repeat(40)
+
+  /** Creates a guest note over REST, with no login. */
+  const createGuestNote = async (body: Record<string, unknown> = {}) => {
+    const res = await api('POST', '/notes', { body })
+    expect(res.status).toBe(201)
+    noteIds.push(res.body.doc.id)
+    return { id: res.body.doc.id as number, secret: res.body.doc.secret as string, doc: res.body.doc }
+  }
+
+  it('a visitor who is not logged in creates a note and gets its secret once', async () => {
+    const { doc, id, secret } = await createGuestNote({ slug: `${RUN} guest 1` })
+    expect(secret).toMatch(/^[0-9a-f]{40}$/)
+    expect(doc.owner ?? null).toBeNull()
+    const note = await stored(id)
+    expect(note.secret).toBe(secret)
+    expect(note.owner ?? null).toBeNull()
+  })
+
+  it('a guest cannot set the owner or the secret', async () => {
+    const { doc, id, secret } = await createGuestNote({ owner: alice.user.id, secret: WRONG, slug: `${RUN} guest sets` })
+    expect(doc.owner ?? null).toBeNull()
+    expect(secret).not.toBe(WRONG)
+    expect((await stored(id)).secret).toBe(secret)
+  })
+
+  it('with the secret header the guest reads, changes and deletes the note', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest crud` })
+
+    const read = await api('GET', `/notes/${id}`, { headers: asGuest(secret) })
+    expect(read.status).toBe(200)
+    expect(read.body.secret).toBeUndefined()
+
+    const changed = await api('PATCH', `/notes/${id}`, { body: { coverPosition: 15 }, headers: asGuest(secret) })
+    expect(changed.status).toBe(200)
+    expect(changed.body.doc.coverPosition).toBe(15)
+    expect(changed.body.doc.secret).toBeUndefined()
+
+    // Still a guest note: the secret cannot be changed or cleared through the API
+    await api('PATCH', `/notes/${id}`, { body: { owner: alice.user.id, secret: null }, headers: asGuest(secret) })
+    const after = await stored(id)
+    expect(after.secret).toBe(secret)
+    expect(after.owner ?? null).toBeNull()
+
+    expect((await api('DELETE', `/notes/${id}`, { headers: asGuest(secret) })).status).toBe(200)
+    expect((await payload.find({ collection: 'notes', overrideAccess: true, where: { id: { equals: id } } })).totalDocs).toBe(0)
+  })
+
+  it('a wrong or missing secret finds nothing, and does not tell whether the note exists', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest private` })
+    const missing = 2 ** 31 - 1
+    // Reads: 404. Changes: 403 (Payload's answer when access allows only some notes), the same for a note that exists
+    // and one that does not.
+    for (const headers of [{}, asGuest(WRONG), asGuest('not-a-secret'), asGuest(secret.toUpperCase())]) {
+      for (const target of [id, missing]) {
+        expect((await api('GET', `/notes/${target}`, { headers })).status).toBe(404)
+        expect((await api('PATCH', `/notes/${target}`, { body: { coverPosition: 1 }, headers })).status).toBe(403)
+        expect((await api('DELETE', `/notes/${target}`, { headers })).status).toBe(403)
+      }
+    }
+    // Logged in is not enough either
+    expect((await api('GET', `/notes/${id}`, { token: alice.token })).status).toBe(404)
+    expect((await api('PATCH', `/notes/${id}`, { body: { coverPosition: 1 }, token: alice.token })).status).toBe(403)
+    expect((await stored(id)).coverPosition).not.toBe(1)
+  })
+
+  it('the secret is not accepted as a ?secret= query parameter (it would end up in Workers Logs)', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest query` })
+    expect((await api('GET', `/notes/${id}?secret=${secret}`)).status).toBe(404)
+  })
+
+  it('guest notes are not listed, except to admins and to the holder of the secret', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest listed` })
+    const publicNote = await seedNote(`${RUN} listed public`)
+    const where = `where[id][in]=${id},${publicNote.id}`
+    const ids = async (call: Call) => ((await api('GET', `/notes?${where}`, call)).body.docs as Note[]).map((d) => d.id).sort()
+
+    expect(await ids({})).toEqual([publicNote.id])
+    expect(await ids({ token: alice.token })).toEqual([publicNote.id])
+    expect(await ids({ headers: asGuest(WRONG) })).toEqual([publicNote.id])
+    expect(await ids({ headers: asGuest(secret) })).toEqual([id, publicNote.id].sort())
+    expect(await ids({ token: admin.token })).toEqual([id, publicNote.id].sort())
+  })
+
+  it('nobody can query or read the secret field, admins included', async () => {
+    const { secret } = await createGuestNote({ slug: `${RUN} guest probe` })
+    for (const call of [{}, { token: admin.token }] as Call[]) {
+      const res = await api('GET', `/notes?where[secret][equals]=${secret}`, call)
+      expect(res.status).toBe(400)
+      const prefix = await api('GET', `/notes?where[secret][like]=${secret.slice(0, 4)}`, call)
+      expect(prefix.status).toBe(400)
+    }
+    const list = await api('GET', '/notes?limit=100', { token: admin.token })
+    expect(list.status).toBe(200)
+    expect((list.body.docs as Note[]).every((doc) => doc.secret === undefined)).toBe(true)
+  })
+
+  it('GraphQL: guest notes stay private and the secret is never returned', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest graphql` })
+    const query = `{ Notes(where: { id: { equals: ${id} } }) { docs { id secret } } }`
+    expect((await graphql(query)).data.Notes.docs).toEqual([])
+    expect((await graphql(query, asGuest(secret))).data.Notes.docs).toEqual([{ id, secret: null }])
+  })
+
+  it('a logged-in user who holds a guest note\'s secret can change it', async () => {
+    const { id, secret } = await createGuestNote({ slug: `${RUN} guest then login` })
+    const res = await api('PATCH', `/notes/${id}`, { body: { coverPosition: 70 }, headers: asGuest(secret), token: bob.token })
+    expect(res.status).toBe(200)
+    expect((await stored(id)).owner ?? null).toBeNull()
+  })
+
+  it('guest notes with no slug still save, each with its own slug', async () => {
+    const a = await createGuestNote()
+    const b = await createGuestNote({ slug: '!!!' })
+    const [slugA, slugB] = [(await stored(a.id)).slug, (await stored(b.id)).slug]
+    expect(slugA).toMatch(/^note-\d+$/)
+    expect(slugB).toMatch(/^note-\d+$/)
+    expect(slugA).not.toBe(slugB)
+    // A logged-in user's note with no slug skips the guest notes' fallbacks too
+    const byAlice = await api('POST', '/notes', { body: {}, token: alice.token })
+    expect(byAlice.status).toBe(201)
+    noteIds.push(byAlice.body.doc.id)
+    expect([slugA, slugB]).not.toContain(byAlice.body.doc.slug)
+  })
+
+  it('notes created by server code with no user are ordinary notes, not guest notes', async () => {
+    const note = await seedNote(`${RUN} server note`)
+    expect((await stored(note.id)).secret ?? null).toBeNull()
+    expect((await api('GET', `/notes/${note.id}`)).status).toBe(200)
   })
 })
