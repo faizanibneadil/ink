@@ -38,6 +38,12 @@ export const NOTE_SLUG_MAX_LENGTH = 60
 /** Room kept in a note slug for Payload's dedupe suffix (`-1` ... `-50`). */
 export const NOTE_SLUG_SUFFIX_ROOM = 4
 
+/**
+ * Slugs a note cannot have: notes live at `/<slug>`, so a slug must not be a path the site already uses (the login
+ * page, Payload's admin and API, folders in public/).
+ */
+export const NOTE_SLUG_RESERVED: readonly string[] = ['api', 'excalidraw', 'login', 'payload']
+
 /* ---------------------------------------------------------------- Guest notes */
 
 /**

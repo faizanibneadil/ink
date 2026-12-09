@@ -15,6 +15,7 @@ import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
 import { SidebarIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { SharePopover } from '@/components/Frontend/SharePopover'
@@ -145,6 +146,8 @@ export const Workspace = ({
   const [topBar, setTopBar] = useState<TopBar | null>(null)
   const title = topBar?.title ?? ''
   const sidebarRef = usePanelRef()
+  // The note's address for the guest notice's login link (it follows the note's slug as the title changes)
+  const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [peeking, setPeeking] = useState(false)
   // Phones: the sidebar floats over the note (mobileOpen) instead of docking next to it
@@ -363,7 +366,7 @@ export const Workspace = ({
                   This note is saved in this browser only.{' '}
                   <Link
                     className="font-medium text-foreground underline underline-offset-2"
-                    href={`/login?next=${encodeURIComponent(`/n/${topBar.guestNoteId}`)}`}
+                    href={`/login?next=${encodeURIComponent(pathname)}`}
                   >
                     Log in
                   </Link>{' '}

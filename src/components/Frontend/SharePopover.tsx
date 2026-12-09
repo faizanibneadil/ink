@@ -106,7 +106,7 @@ const Segmented = <T extends string>({
   </RadioGroupPrimitive>
 )
 
-const DUMMY_LINK = 'https://ink.example.com/n/getting-started-7f3a2c'
+const DUMMY_LINK = 'https://ink.example.com/getting-started'
 
 /** How long the copy button shows "Copied". */
 const COPIED_FOR = 2000

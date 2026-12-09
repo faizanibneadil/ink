@@ -1,7 +1,13 @@
 import { NOTE_CLAIM_MAX, NOTE_SECRET_HEADER, NOTE_UNTITLED } from '@/constants'
 import type { Note, User } from '@/payload-types'
 
-import { addGuestNote, getGuestNote, listGuestNotes, removeGuestNotes } from './guest-notes'
+import {
+  addGuestNote,
+  getGuestNote,
+  getGuestNoteBySlug,
+  listGuestNotes,
+  removeGuestNotes,
+} from './guest-notes'
 
 /*
  * The website's calls to Payload's REST API (same origin, so the `payload-token` cookie goes along by itself).
@@ -13,10 +19,10 @@ import { addGuestNote, getGuestNote, listGuestNotes, removeGuestNotes } from './
 export type SessionUser = Pick<User, 'id' | 'role' | 'username'>
 
 /** A note as the note page uses it. */
-export type LoadedNote = Pick<Note, 'content' | 'id' | 'title'> & { owner: number | null }
+export type LoadedNote = Pick<Note, 'content' | 'id' | 'slug' | 'title'> & { owner: number | null }
 
 /** A note in the sidebar's list. */
-export type NoteListItem = { id: number; title: string }
+export type NoteListItem = { id: number; slug: string; title: string }
 
 /** A request the server refused or that did not reach it; `status` is 0 for a network error. */
 export class ApiError extends Error {
@@ -63,12 +69,14 @@ const idOf = (value: unknown): number | null =>
       : null
 
 /**
- * Creates a note. A guest's note is stored in this browser with its secret (the only time the server sends it); a
- * logged-in user's note belongs to them and nothing is stored.
+ * Creates a note with `title` (its slug is made from it on the server). A guest's note is stored in this browser with
+ * its secret (the only time the server sends it); a logged-in user's note belongs to them and nothing is stored.
  */
-export const createNote = async (): Promise<number> => {
+export const createNote = async (
+  title: string = NOTE_UNTITLED,
+): Promise<{ id: number; slug: string }> => {
   const res = await request('/api/notes?depth=0', {
-    body: JSON.stringify({ title: NOTE_UNTITLED }),
+    body: JSON.stringify({ title }),
     method: 'POST',
   })
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't create a note"), res.status)
@@ -78,24 +86,49 @@ export const createNote = async (): Promise<number> => {
       createdAt: doc.createdAt,
       id: doc.id,
       secret: doc.secret,
+      slug: doc.slug,
       title: doc.title || NOTE_UNTITLED,
     })
   }
-  return doc.id
+  return { id: doc.id, slug: doc.slug }
 }
+
+const loaded = (note: Note): LoadedNote => ({
+  content: note.content,
+  id: note.id,
+  owner: idOf(note.owner),
+  slug: note.slug,
+  title: note.title,
+})
 
 /** A note, or `null` when it does not exist or may not be read (a guest note without its secret). */
 export const getNote = async (id: number): Promise<LoadedNote | null> => {
   const res = await request(`/api/notes/${id}?depth=0`, { headers: noteHeaders(id) })
   if (res.status === 404 || res.status === 403) return null
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
-  const note = (await res.json()) as Note
-  return { content: note.content, id: note.id, owner: idOf(note.owner), title: note.title }
+  return loaded((await res.json()) as Note)
 }
 
 /**
- * Saves a note's content and title. `keepalive` lets the request finish after the tab closes (browsers cap such
- * bodies at 64 KB: check with `fitsKeepalive` first).
+ * The note at `/<slug>`, or `null` when there is none the visitor may read. One of this browser's guest notes is
+ * loaded by its id, with its secret; any other note is looked up by slug.
+ */
+export const getNoteBySlug = async (slug: string): Promise<LoadedNote | null> => {
+  const guest = getGuestNoteBySlug(slug)
+  if (guest) {
+    const note = await getNote(guest.id)
+    if (note) return note
+  }
+  const params = new URLSearchParams({ depth: '0', limit: '1', 'where[slug][equals]': slug })
+  const res = await request(`/api/notes?${params}`)
+  if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
+  const { docs } = (await res.json()) as { docs: Note[] }
+  return docs[0] ? loaded(docs[0]) : null
+}
+
+/**
+ * Saves a note's content and title; resolves to the note's slug, which follows the title. `keepalive` lets the request
+ * finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
  */
 export const saveNote = async (
   id: number,
@@ -109,6 +142,12 @@ export const saveNote = async (
     method: 'PATCH',
   })
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
+  try {
+    const { doc } = (await res.json()) as { doc?: Pick<Note, 'slug'> }
+    return typeof doc?.slug === 'string' ? doc.slug : null
+  } catch {
+    return null
+  }
 }
 
 /** Browsers refuse a `keepalive` request whose body is over 64 KB. */
@@ -122,14 +161,15 @@ export const listMyNotes = async (userId: number): Promise<NoteListItem[]> => {
   const params = new URLSearchParams({
     depth: '0',
     limit: '100',
+    'select[slug]': 'true',
     'select[title]': 'true',
     sort: '-updatedAt',
     'where[owner][equals]': String(userId),
   })
   const res = await request(`/api/notes?${params}`)
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load your notes"), res.status)
-  const { docs } = (await res.json()) as { docs: Pick<Note, 'id' | 'title'>[] }
-  return docs.map((doc) => ({ id: doc.id, title: doc.title || NOTE_UNTITLED }))
+  const { docs } = (await res.json()) as { docs: Pick<Note, 'id' | 'slug' | 'title'>[] }
+  return docs.map((doc) => ({ id: doc.id, slug: doc.slug, title: doc.title || NOTE_UNTITLED }))
 }
 
 /**

@@ -32,12 +32,30 @@ test.afterAll(async () => {
 
 const editor = (page: Page) => page.locator('.bn-editor')
 
+/** A note's address: `/<slug>` (any path but the home page and /login). */
+const isNotePath = (url: URL) => /^\/[a-z0-9][a-z0-9_-]*$/.test(url.pathname) && url.pathname !== '/login'
+
+/** The id of the note at the page's address. */
+const noteIdAt = async (page: Page) => {
+  const slug = new URL(page.url()).pathname.slice(1)
+  const payload = await getPayload({ config })
+  const { docs } = await payload.find({
+    collection: 'notes',
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: { slug: { equals: slug } },
+  })
+  expect(docs).toHaveLength(1)
+  return docs[0].id
+}
+
 /** Opens the sidebar and clicks New; resolves to the new note's id once its page is open. */
 const newNote = async (page: Page) => {
   await page.getByRole('button', { name: 'Show sidebar' }).click()
   await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.waitForURL(/\/n\/\d+$/)
-  const id = Number(new URL(page.url()).pathname.split('/').pop())
+  await page.waitForURL(isNotePath)
+  const id = await noteIdAt(page)
   noteIds.push(id)
   await expect(editor(page)).toBeVisible()
   return id
@@ -80,10 +98,13 @@ test.describe('Guest notes', () => {
     await write(page, ['Shopping list', 'Milk and bread'])
     await expect(page.locator('header')).toContainText('Shopping list')
 
-    // The secret is only in this browser, never in the URL
-    expect(page.url()).toBe(`${BASE}/n/${id}`)
+    // The note's address is its slug, made from the title; the secret is only in this browser, never in the URL
+    await expect(page).toHaveURL(/\/shopping-list(-[0-9a-z]+)?$/)
+    const path = new URL(page.url()).pathname
     const stored = JSON.parse((await guestNotes(page)) ?? '[]')
-    expect(stored).toEqual([expect.objectContaining({ id, title: 'Shopping list' })])
+    expect(stored).toEqual([
+      expect.objectContaining({ id, slug: path.slice(1), title: 'Shopping list' }),
+    ])
     expect(stored[0].secret).toMatch(/^[0-9a-f]{40}$/)
 
     // Reload: the note loads again, with the guest notice
@@ -106,15 +127,15 @@ test.describe('Guest notes', () => {
     // Another browser, without the secret, cannot open it
     const stranger: BrowserContext = await browser.newContext()
     const strangerPage = await stranger.newPage()
-    await strangerPage.goto(`${BASE}/n/${id}`)
+    await strangerPage.goto(`${BASE}${path}`)
     await expect(strangerPage.getByText("This note doesn't exist or is private.")).toBeVisible()
     await stranger.close()
 
     // Log in from the notice: the note is claimed into the account
     await page.getByRole('link', { name: 'Log in', exact: true }).click()
-    await expect(page).toHaveURL(`${BASE}/login?next=${encodeURIComponent(`/n/${id}`)}`)
+    await expect(page).toHaveURL(`${BASE}/login?next=${encodeURIComponent(path)}`)
     await login(page, member)
-    await page.waitForURL(`${BASE}/n/${id}`)
+    await page.waitForURL(`${BASE}${path}`)
     await expect(editor(page)).toContainText('Milk and bread')
     await expect(page.getByText('This note is saved in this browser only.')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
@@ -136,8 +157,10 @@ test.describe('Guest notes', () => {
     await login(page, member)
     await page.waitForURL(`${BASE}/`)
 
-    const id = await newNote(page)
+    await newNote(page)
     await write(page, ['Member note', 'Only mine'])
+    await expect(page).toHaveURL(/\/member-note(-[0-9a-z]+)?$/)
+    const path = new URL(page.url()).pathname
     expect(await guestNotes(page)).toBeNull()
     await page.reload()
     await expect(editor(page)).toContainText('Only mine')
@@ -145,9 +168,9 @@ test.describe('Guest notes', () => {
     // Another user: read-only, no save request
     const otherContext = await browser.newContext()
     const otherPage = await otherContext.newPage()
-    await otherPage.goto(`${BASE}/login?next=/n/${id}`)
+    await otherPage.goto(`${BASE}/login?next=${path}`)
     await login(otherPage, other)
-    await otherPage.waitForURL(`${BASE}/n/${id}`)
+    await otherPage.waitForURL(`${BASE}${path}`)
     await expect(editor(otherPage)).toContainText('Only mine')
     await expect(editor(otherPage)).toHaveAttribute('contenteditable', 'false')
     const patches: string[] = []
@@ -184,11 +207,27 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText('Keep me')
   })
 
-  test('a note id that does not exist', async ({ page }) => {
-    await page.goto(`${BASE}/n/999999999`)
-    await expect(page.getByText("This note doesn't exist or is private.")).toBeVisible()
-    await page.goto(`${BASE}/n/not-a-note`)
-    await expect(page.getByText("This note doesn't exist or is private.")).toBeVisible()
+  test('typing in the home page\'s Getting started note saves it as a new note', async ({ page }) => {
+    await page.goto(BASE)
+    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
+    await editor(page).getByRole('heading', { name: 'Getting started' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type(' today')
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible({
+      timeout: 10000,
+    })
+    // The address became the note's own, without reloading the editor
+    await expect(page).toHaveURL(/\/getting-started-today(-[0-9a-z]+)?$/)
+    noteIds.push(await noteIdAt(page))
+    await page.keyboard.type('!')
+    await page.reload()
+    await expect(editor(page)).toContainText('Getting started today')
+    await expect(page.getByText('This note is saved in this browser only.')).toBeVisible()
+  })
+
+  test('a note that does not exist is a 404', async ({ page }) => {
+    expect((await page.goto(`${BASE}/no-such-note-${RUN}`))?.status()).toBe(404)
+    expect((await page.goto(`${BASE}/Not_A_Slug`))?.status()).toBe(404)
   })
 
   test('/login only follows a path on this site', async ({ page }) => {

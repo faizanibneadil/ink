@@ -35,3 +35,9 @@ export const slugifyNote: Slugify = ({ valueToSlugify }) => {
   const slug = slugifyText(typeof valueToSlugify === 'string' ? valueToSlugify : '')
   return slug || undefined
 }
+
+/**
+ * A note's slug made from its title (the note's first line of text, see src/utilities/note-title.ts): `slugifyText`
+ * of the title, or `note` when nothing usable is left.
+ */
+export const slugFromTitle = (title: string): string => slugifyText(title) || 'note'

@@ -21,8 +21,9 @@ import {
   listGuestNotes,
   listGuestNotesOnServer,
   subscribeToGuestNotes,
+  updateGuestNote,
 } from '@/utilities/guest-notes'
-import { createNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
+import { createNote, getNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 export type Brand = { icon: SiteImage | null; logo: SiteImage | null; name: string }
 
@@ -33,13 +34,13 @@ const MENU: { icon: Icon; label: string }[] = [
 ]
 
 /**
- * Fired on `window` when the note page saves a logged-in user's note, with `{ id, title }` as `detail`, so the
+ * Fired on `window` when the note page saves a logged-in user's note, with `{ id, slug, title }` as `detail`, so the
  * sidebar's list shows the new title (and order) without asking the server again. Guest notes update through
  * src/utilities/guest-notes.ts instead.
  */
 export const NOTE_SAVED_EVENT = 'ink-note-saved'
 
-export type NoteSavedDetail = { id: number; title: string }
+export type NoteSavedDetail = { id: number; slug: string; title: string }
 
 const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
@@ -94,12 +95,12 @@ const useNoteList = (): NoteListItem[] | null => {
       .catch(() => !cancelled && setMyNotes({ notes: [], userId: user.id }))
     // A saved note moves to the top with its new title; a note not listed yet (just created) is added
     const onSaved = (event: Event) => {
-      const { id, title } = (event as CustomEvent<NoteSavedDetail>).detail
+      const { id, slug, title } = (event as CustomEvent<NoteSavedDetail>).detail
       setMyNotes(
         (current) =>
           current && {
             ...current,
-            notes: [{ id, title }, ...current.notes.filter((note) => note.id !== id)],
+            notes: [{ id, slug, title }, ...current.notes.filter((note) => note.id !== id)],
           },
       )
     }
@@ -110,11 +111,20 @@ const useNoteList = (): NoteListItem[] | null => {
     }
   }, [user])
 
+  // Guest notes stored before notes had slugs: look each one's slug up once, with its secret
+  useEffect(() => {
+    for (const { id } of guestNotes.filter((note) => note.slug === undefined)) {
+      getNote(id)
+        .then((note) => note && updateGuestNote(id, { slug: note.slug }))
+        .catch(() => {})
+    }
+  }, [guestNotes])
+
   const guestList = useMemo(
     () =>
       [...guestNotes]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map(({ id, title }) => ({ id, title })),
+        .map(({ id, slug, title }) => ({ id, slug: slug ?? '', title })),
     [guestNotes],
   )
 
@@ -139,15 +149,15 @@ export const Sidebar = () => {
     setCreating(true)
     setCreateError(false)
     try {
-      const id = await createNote()
+      const { id, slug } = await createNote()
       if (user) {
         window.dispatchEvent(
           new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
-            detail: { id, title: NOTE_UNTITLED },
+            detail: { id, slug, title: NOTE_UNTITLED },
           }),
         )
       }
-      router.push(`/n/${id}`)
+      router.push(`/${slug}`)
     } catch {
       setCreateError(true)
     } finally {
@@ -208,8 +218,8 @@ export const Sidebar = () => {
             {notes?.length === 0 && (
               <li className="px-2 py-1.5 text-sm text-muted-foreground">No notes yet</li>
             )}
-            {notes?.map(({ id, title }) => {
-              const href = `/n/${id}`
+            {notes?.map(({ id, slug, title }) => {
+              const href = `/${slug}`
               const current = pathname === href
               return (
                 <li className="group/note relative" key={id}>

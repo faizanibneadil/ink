@@ -7,11 +7,11 @@ import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Si
 import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspace'
 import { Button } from '@/components/ui/button'
 import { NOTE_UNTITLED } from '@/constants'
-import { getGuestNote, setGuestNoteTitle } from '@/utilities/guest-notes'
+import { getGuestNote, updateGuestNote } from '@/utilities/guest-notes'
 import {
   createNote,
   fitsKeepalive,
-  getNote,
+  getNoteBySlug,
   type LoadedNote,
   saveNote,
 } from '@/utilities/notes-api'
@@ -32,28 +32,29 @@ type State =
   | { editable: boolean; guest: boolean; kind: 'ready'; note: LoadedNote }
 
 /**
- * The note at `/n/<id>`, loaded in the browser: with its secret when it is one of this browser's guest notes
- * (src/utilities/notes-api.ts adds the header), with the login cookie otherwise. `id` is `null` for a URL that is not a
- * note id. Editable for the holder of a guest note's secret, the note's owner and admins; read-only for everyone else.
+ * The note at `/<slug>`, loaded in the browser: with its secret when it is one of this browser's guest notes
+ * (src/utilities/notes-api.ts adds the header), with the login cookie otherwise. `slug` is `null` for a path that
+ * cannot be a slug. Editable for the holder of a guest note's secret, the note's owner and admins; read-only for
+ * everyone else.
  */
-export const NotePage = ({ id }: { id: number | null }) => {
+export const NotePage = ({ slug }: { slug: string | null }) => {
   const { loading, user } = useSession()
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // Wait for the session: it tells who may edit, and claims this browser's guest notes after a login first
-    if (loading || id === null) return
+    if (loading || slug === null) return
     let cancelled = false
     const load = async () => {
       try {
-        const note = await getNote(id)
+        const note = await getNoteBySlug(slug)
         if (cancelled) return
         if (!note) {
           setState({ kind: 'missing' })
           return
         }
-        const guest = Boolean(getGuestNote(id)) && note.owner === null
+        const guest = Boolean(getGuestNote(note.id)) && note.owner === null
         const editable =
           guest || (user !== null && (user.role === 'admin' || note.owner === user.id))
         setState({ editable, guest, kind: 'ready', note })
@@ -65,9 +66,9 @@ export const NotePage = ({ id }: { id: number | null }) => {
     return () => {
       cancelled = true
     }
-  }, [attempt, id, loading, user])
+  }, [attempt, loading, slug, user])
 
-  if (id === null || state.kind === 'missing') {
+  if (slug === null || state.kind === 'missing') {
     return (
       <Message title="Not found">
         <p>This note doesn&apos;t exist or is private.</p>
@@ -125,13 +126,28 @@ const Message = ({ children, title }: { children: React.ReactNode; title: string
 )
 
 /**
+ * Shows `slug` as the address, `/<slug>`, in place (history.replaceState keeps the page and the editor as they are), so
+ * a refresh or a copied link opens the note. Only while the address is still this note's (`/` for the home page's note
+ * not created yet): a save that ends after the visitor moved to another page leaves that page's address alone.
+ */
+const showSlugIn = (slugRef: { current: string | null }, slug: string) => {
+  const ours = slugRef.current === null ? '/' : `/${slugRef.current}`
+  if (slugRef.current !== slug && window.location.pathname === ours) {
+    window.history.replaceState(null, '', `/${slug}`)
+  }
+  slugRef.current = slug
+}
+
+/**
  * A note in the editor, saved automatically: about SAVE_DELAY after the last change, one request at a time (a change
  * made while a save runs is sent when it ends), and once more when the tab is closed or hidden. A failed save keeps the
  * text and shows "Couldn't save" with Retry; the next change tries again too.
  *
  * With `note` null it is the home page's "Getting started" note: nothing is stored until the first change, which
- * creates a note (a guest's in this browser, a logged-in user's in their account) holding the edited document. The URL
- * becomes `/n/<id>` in place, without reloading the editor, so typing goes on and a refresh opens the saved note.
+ * creates a note (a guest's in this browser, a logged-in user's in their account) holding the edited document.
+ *
+ * The URL is the note's slug, `/<slug>`, which the server makes from the title: it changes in place (without reloading
+ * the editor, so typing goes on) when the note is created and whenever a save gives the note a new slug.
  */
 export const NoteDocument = ({
   editable,
@@ -150,6 +166,9 @@ export const NoteDocument = ({
   const idRef = useRef<number | null>(note?.id ?? null)
   const guestRef = useRef(guestAtStart)
   const creating = useRef<Promise<number> | null>(null)
+  // The slug in the address bar: `null` for the home page's note until it is created
+  const slugRef = useRef<string | null>(note?.slug ?? null)
+  const showSlug = useCallback((slug: string) => showSlugIn(slugRef, slug), [])
   // The newest document not sent yet; `null` when everything is saved or on its way
   const pending = useRef<unknown[] | null>(null)
   const saving = useRef(false)
@@ -158,14 +177,15 @@ export const NoteDocument = ({
   /** The note's id, creating the note first for the home page's note (once, however many changes ask). */
   const ensureId = useCallback(async (): Promise<number> => {
     if (idRef.current !== null) return idRef.current
-    creating.current ??= createNote().then(
-      (id) => {
+    creating.current ??= createNote(
+      pending.current ? noteTitleFrom(pending.current) : NOTE_UNTITLED,
+    ).then(
+      ({ id, slug }) => {
         idRef.current = id
         guestRef.current = Boolean(getGuestNote(id))
         setNoteId(id)
         setGuest(guestRef.current)
-        // The note's own URL, so a refresh opens it; the page (and the editor with the cursor in it) stays as it is
-        window.history.replaceState(null, '', `/n/${id}`)
+        showSlug(slug)
         return id
       },
       (error: unknown) => {
@@ -174,16 +194,20 @@ export const NoteDocument = ({
       },
     )
     return creating.current
-  }, [])
+  }, [showSlug])
 
-  const saved = useCallback((id: number, savedTitle: string) => {
-    if (guestRef.current) setGuestNoteTitle(id, savedTitle)
-    else {
+  const saved = useCallback((id: number, savedTitle: string, savedSlug: string | null) => {
+    const slug = savedSlug ?? slugRef.current
+    if (slug) showSlug(slug)
+    if (guestRef.current) updateGuestNote(id, { slug: slug ?? undefined, title: savedTitle })
+    else if (slug) {
       window.dispatchEvent(
-        new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, title: savedTitle } }),
+        new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
+          detail: { id, slug, title: savedTitle },
+        }),
       )
     }
-  }, [])
+  }, [showSlug])
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
@@ -196,16 +220,17 @@ export const NoteDocument = ({
         const nextTitle = noteTitleFrom(content)
         setStatus('saving')
         let id: number
+        let slug: string | null
         try {
           id = await ensureId()
-          await saveNote(id, { content, title: nextTitle })
+          slug = await saveNote(id, { content, title: nextTitle })
         } catch {
           // Keep the text: the newest document is sent on Retry or with the next change
           pending.current ??= content
           setStatus('error')
           return
         }
-        saved(id, nextTitle)
+        saved(id, nextTitle, slug)
       }
       setStatus('saved')
     } finally {
@@ -237,7 +262,7 @@ export const NoteDocument = ({
       pending.current = null
       clearTimeout(timer.current)
       saveNote(id, data, { keepalive: true }).then(
-        () => saved(id, data.title),
+        (slug) => saved(id, data.title, slug),
         () => {
           pending.current ??= content
         },

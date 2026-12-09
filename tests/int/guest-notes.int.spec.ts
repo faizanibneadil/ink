@@ -2,9 +2,10 @@ import { GRAPHQL_POST, REST_DELETE, REST_GET, REST_PATCH, REST_POST } from '@pay
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { NOTE_SECRET_HEADER } from '@/constants'
+import { NOTE_SECRET_HEADER, NOTE_SLUG_MAX_LENGTH } from '@/constants'
 import config from '@/payload.config'
 import type { Note, User } from '@/payload-types'
+import { slugifyText } from '@/utilities/note-slug'
 import { idOf } from '../helpers/ids'
 
 /*
@@ -354,8 +355,9 @@ describe('Guest notes', () => {
     const a = await createGuestNote()
     const b = await createGuestNote({ slug: '!!!' })
     const [slugA, slugB] = [(await stored(a.id)).slug, (await stored(b.id)).slug]
-    expect(slugA).toMatch(/^note-\d+$/)
-    expect(slugB).toMatch(/^note-\d+$/)
+    // No title and no usable slug: `note`, `note-2`, ... (src/collections/notes.ts, noteSlug)
+    expect(slugA).toMatch(/^note(-[0-9a-z]+)?$/)
+    expect(slugB).toMatch(/^note(-[0-9a-z]+)?$/)
     expect(slugA).not.toBe(slugB)
     // A logged-in user's note with no slug skips the guest notes' fallbacks too
     const byAlice = await api('POST', '/notes', { body: {}, token: alice.token })
@@ -368,6 +370,57 @@ describe('Guest notes', () => {
     const note = await seedNote(`${RUN} server note`)
     expect((await stored(note.id)).secret ?? null).toBeNull()
     expect((await api('GET', `/notes/${note.id}`)).status).toBe(200)
+  })
+})
+
+describe('Note slugs from titles', () => {
+  it('a note is created with a slug made from its title, unique across every note', async () => {
+    const title = `${RUN} Shopping list`
+    const first = await api('POST', '/notes', { body: { title } })
+    const second = await api('POST', '/notes', { body: { title } })
+    const third = await api('POST', '/notes', { body: { title }, token: alice.token })
+    noteIds.push(first.body.doc.id, second.body.doc.id, third.body.doc.id)
+    const base = slugifyText(title)
+    expect(first.body.doc.slug).toBe(base)
+    // A guest cannot read the first guest's note, yet never gets its slug
+    expect(second.body.doc.slug).toBe(`${base}-2`)
+    expect(third.body.doc.slug).toBe(`${base}-3`)
+  })
+
+  it('the slug follows the title, and stays when the title does not change', async () => {
+    const created = await api('POST', '/notes', { body: { title: `${RUN} Draft` } })
+    const { id, secret } = created.body.doc
+    noteIds.push(id)
+    const headers = { [NOTE_SECRET_HEADER]: secret }
+    const renamed = await api('PATCH', `/notes/${id}`, {
+      body: { title: `${RUN} Trip to Lahore` },
+      headers,
+    })
+    expect(renamed.status).toBe(200)
+    expect(renamed.body.doc.slug).toBe(slugifyText(`${RUN} Trip to Lahore`))
+    const same = await api('PATCH', `/notes/${id}`, {
+      body: { content: [], title: `${RUN} Trip to Lahore` },
+      headers,
+    })
+    expect(same.body.doc.slug).toBe(renamed.body.doc.slug)
+  })
+
+  it('a long title gives a slug within the limit; a reserved path is never a slug', async () => {
+    const long = await api('POST', '/notes', { body: { title: `${RUN} ${'word '.repeat(30)}` } })
+    const login = await api('POST', '/notes', { body: { title: 'Login' } })
+    noteIds.push(long.body.doc.id, login.body.doc.id)
+    expect(long.body.doc.slug.length).toBeLessThanOrEqual(NOTE_SLUG_MAX_LENGTH)
+    expect(login.body.doc.slug).not.toBe('login')
+    expect(login.body.doc.slug).toMatch(/^login-/)
+  })
+
+  it('a slug typed by hand wins over the title', async () => {
+    const res = await api('POST', '/notes', {
+      body: { slug: `${RUN} by hand`, title: `${RUN} Something else` },
+      token: alice.token,
+    })
+    noteIds.push(res.body.doc.id)
+    expect(res.body.doc.slug).toBe(slugifyText(`${RUN} by hand`))
   })
 })
 

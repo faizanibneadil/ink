@@ -1,9 +1,12 @@
+import { randomBytes } from 'node:crypto'
+
 import {
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
   type CollectionConfig,
   type FieldAccess,
-  getUniqueFieldValue,
+  type FieldHook,
+  type PayloadRequest,
 } from 'payload'
 
 import {
@@ -13,9 +16,11 @@ import {
   COVER_POSITION_MIN,
   NOTE_CONTENT_MAX_BYTES,
   NOTE_CONTENT_TOO_LARGE_MESSAGE,
+  NOTE_SLUG_MAX_LENGTH,
+  NOTE_SLUG_RESERVED,
   NOTE_TITLE_MAX_LENGTH,
 } from '@/constants'
-import { slugifyNote, slugifyText } from '@/utilities/note-slug'
+import { slugFromTitle, slugifyNote, slugifyText } from '@/utilities/note-slug'
 
 import {
   hasNoteSecretAccess,
@@ -61,8 +66,7 @@ const adminOnlyField: FieldAccess = ({ req }) => isAdminUser(req.user)
  * sent back once in the create response (`returnNewSecret`). Local API calls with no user are trusted server code
  * (seeds, tests, migrations), not guests: their notes are ordinary notes with no owner.
  */
-const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({
-  collection,
+const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
   data,
   operation,
   req,
@@ -79,26 +83,72 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = async ({
     req.context.newNoteSecret = secret
   }
 
-  // A note with no usable slug gets Payload's fallback (`note-1`, `note-2`, ...). Payload dedupes the fallback with
-  // the caller's access, so a guest or user cannot see other guests' notes and would be handed a slug that is already
-  // taken: pick it here, against every note.
-  const typed =
-    typeof data.slug === 'string'
-      ? await slugifyNote({ data, req, valueToSlugify: data.slug })
-      : undefined
-  if (!typed) {
-    const singular = collection.labels?.singular
-    data.slug = await getUniqueFieldValue({
-      collection: collection.slug,
-      field: 'slug',
-      overrideAccess: true,
-      req,
-      startIndex: 1,
-      value:
-        slugifyText(typeof singular === 'string' ? singular : collection.slug) || collection.slug,
-    })
-  }
   return data
+}
+
+/** Where `noteSlug` leaves the slug it picked for the slug field's own hook (`useNoteSlug`) to apply. */
+const NOTE_SLUG_CONTEXT = 'noteSlug'
+
+/** Whether `slug` is free: not reserved and not used by any other note (every note, whatever the caller may read). */
+const isSlugFree = async ({ id, req, slug }: { id?: number | string; req: PayloadRequest; slug: string }) => {
+  if (NOTE_SLUG_RESERVED.includes(slug)) return false
+  const { totalDocs } = await req.payload.count({
+    collection: 'notes',
+    overrideAccess: true,
+    req,
+    where:
+      id === undefined
+        ? { slug: { equals: slug } }
+        : { and: [{ slug: { equals: slug } }, { id: { not_equals: id } }] },
+  })
+  return totalDocs === 0
+}
+
+/**
+ * A free slug from `base`: `base`, then `base-2` and `base-3`, then `base` with a short random ending (cut so the
+ * whole slug stays within NOTE_SLUG_MAX_LENGTH), so any number of notes can share a title.
+ */
+const uniqueNoteSlug = async ({ base, id, req }: { base: string; id?: number | string; req: PayloadRequest }) => {
+  for (const slug of [base, `${base}-2`, `${base}-3`]) {
+    if (await isSlugFree({ id, req, slug })) return slug
+  }
+  const stem = base.slice(0, NOTE_SLUG_MAX_LENGTH - 5).replace(/[-_]+$/g, '') || 'note'
+  let slug = stem
+  for (let attempt = 0; attempt < 5; attempt++) {
+    slug = `${stem}-${randomBytes(4).readUInt32BE(0).toString(36).slice(-4).padStart(4, '0')}`
+    if (await isSlugFree({ id, req, slug })) return slug
+  }
+  return slug
+}
+
+/**
+ * A note's slug follows its title (the first line of text, sent by the website on every save): it is made from the
+ * title on create and again whenever the title changes, so the note lives at `/<slug>`. A slug typed by hand (admin,
+ * API, MCP) wins over the title: the slug field cleans it up and checks it is free. Picked against every note, not only
+ * the ones the caller may read, so a guest never gets a slug that another guest's note already has.
+ */
+const noteSlug: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
+  const stored = typeof originalDoc?.slug === 'string' ? originalDoc.slug : undefined
+  const typed = typeof data.slug === 'string' ? data.slug : undefined
+  if (typed && typed !== stored && slugifyText(typed)) {
+    return data
+  }
+  const title = typeof data.title === 'string' ? data.title : undefined
+  const titleChanged = title !== undefined && (operation === 'create' || title !== originalDoc?.title)
+  if (stored && !titleChanged) {
+    return data
+  }
+  const slug = await uniqueNoteSlug({ base: slugFromTitle(title ?? ''), id: originalDoc?.id, req })
+  req.context[NOTE_SLUG_CONTEXT] = slug
+  return data
+}
+
+/** The slug field's last `beforeChange` hook: applies the slug `noteSlug` picked, over Payload's own. */
+const useNoteSlug: FieldHook = ({ context, value }) => {
+  const slug = context[NOTE_SLUG_CONTEXT]
+  if (typeof slug !== 'string') return value
+  delete context[NOTE_SLUG_CONTEXT]
+  return slug
 }
 
 /**
@@ -139,7 +189,7 @@ export const Notes: CollectionConfig = {
   endpoints: [claimNotesEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
-    beforeChange: [ownerOrGuestSecret],
+    beforeChange: [ownerOrGuestSecret, noteSlug],
   },
   versions: false,
   fields: [
@@ -169,11 +219,12 @@ export const Notes: CollectionConfig = {
       },
     },
     {
-      // Native Payload slug field (unique + indexed), typed by hand and cleaned up by
-      // src/utilities/note-slug.ts.
+      // Native Payload slug field (unique + indexed). Made from the title (`noteSlug` above), or typed by hand and
+      // cleaned up by src/utilities/note-slug.ts. The note's page is `/<slug>`.
       name: 'slug',
       type: 'slug',
       slugify: slugifyNote,
+      hooks: { beforeChange: [useNoteSlug] },
     },
     {
       // Page header: wide cover photo + icon
