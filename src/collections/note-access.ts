@@ -47,8 +47,11 @@ export const isOwner: Access = ({ req }) => (req.user ? { owner: { equals: req.u
 /** A visitor who is not logged in. */
 export const isGuest: Access = ({ req }) => !req.user
 
-/** A guest note's secret, as minted by `newNoteSecret()`: anything else matches no note without a database query. */
 const SECRET_PATTERN = new RegExp(`^[0-9a-f]{${NOTE_SECRET_BYTES * 2}}$`)
+
+/** Whether `value` looks like a secret minted by `newNoteSecret()`; anything else matches no note, so no query runs. */
+export const isNoteSecret = (value: unknown): value is string =>
+  typeof value === 'string' && SECRET_PATTERN.test(value)
 
 /**
  * The guest note whose secret the request holds: Payload's `hasCartSecretAccess`, for notes. The secret comes from
@@ -58,7 +61,7 @@ const SECRET_PATTERN = new RegExp(`^[0-9a-f]{${NOTE_SECRET_BYTES * 2}}$`)
  */
 export const hasNoteSecretAccess: Access = ({ req }) => {
   const secret = req.context?.noteSecret ?? req.headers?.get(NOTE_SECRET_HEADER)
-  if (typeof secret !== 'string' || !SECRET_PATTERN.test(secret)) {
+  if (!isNoteSecret(secret)) {
     return false
   }
   return { secret: { equals: secret } }

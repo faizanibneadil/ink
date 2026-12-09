@@ -24,6 +24,7 @@ import {
   newNoteSecret,
   or,
 } from './note-access'
+import { claimNotesEndpoint } from './note-claim'
 import { isAdminUser } from './Users'
 
 /**
@@ -104,6 +105,8 @@ export const Notes: CollectionConfig = {
     read: or(isAdmin, isOwner, hasNoteSecretAccess, isNotGuestNote),
     update: or(isAdmin, isOwner, hasNoteSecretAccess),
   },
+  // POST /api/notes/claim: a logged-in user takes over the guest notes made in this browser (./note-claim.ts)
+  endpoints: [claimNotesEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
     beforeChange: [ownerOrGuestSecret],
