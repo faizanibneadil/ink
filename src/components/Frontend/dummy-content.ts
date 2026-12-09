@@ -1,6 +1,6 @@
 import type { NoteBlock } from './Editor'
 
-/* The home page's "Getting started" note: static, so every visit starts from this and edits are not kept */
+/* The home page's "Getting started" note: every visit starts from this; the first edit saves it as a new note */
 export const DUMMY_CONTENT: NoteBlock[] = [
   { type: 'heading', props: { level: 1 }, content: 'Getting started' },
   {
@@ -26,3 +26,6 @@ export const DUMMY_CONTENT: NoteBlock[] = [
   },
   { type: 'paragraph' },
 ]
+
+/** The home page note's title (its first heading). */
+export const DUMMY_TITLE = 'Getting started'

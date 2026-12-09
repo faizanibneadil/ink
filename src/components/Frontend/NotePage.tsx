@@ -8,9 +8,16 @@ import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspac
 import { Button } from '@/components/ui/button'
 import { NOTE_UNTITLED } from '@/constants'
 import { getGuestNote, setGuestNoteTitle } from '@/utilities/guest-notes'
-import { fitsKeepalive, getNote, type LoadedNote, saveNote } from '@/utilities/notes-api'
+import {
+  createNote,
+  fitsKeepalive,
+  getNote,
+  type LoadedNote,
+  saveNote,
+} from '@/utilities/notes-api'
 import { noteTitleFrom } from '@/utilities/note-title'
 
+import { DUMMY_CONTENT, DUMMY_TITLE } from './dummy-content'
 import type { NoteBlock } from './Editor'
 
 /** How long after the last change a note is saved (ms). */
@@ -118,39 +125,65 @@ const Message = ({ children, title }: { children: React.ReactNode; title: string
 )
 
 /**
- * A loaded note in the editor, saved automatically: about SAVE_DELAY after the last change, one request at a time (a
- * change made while a save runs is sent when it ends), and once more when the tab is closed or hidden. A failed save
- * keeps the text and shows "Couldn't save" with Retry; the next change tries again too.
+ * A note in the editor, saved automatically: about SAVE_DELAY after the last change, one request at a time (a change
+ * made while a save runs is sent when it ends), and once more when the tab is closed or hidden. A failed save keeps the
+ * text and shows "Couldn't save" with Retry; the next change tries again too.
+ *
+ * With `note` null it is the home page's "Getting started" note: nothing is stored until the first change, which
+ * creates a note (a guest's in this browser, a logged-in user's in their account) holding the edited document. The URL
+ * becomes `/n/<id>` in place, without reloading the editor, so typing goes on and a refresh opens the saved note.
  */
-const NoteDocument = ({
+export const NoteDocument = ({
   editable,
-  guest,
+  guest: guestAtStart,
   note,
 }: {
   editable: boolean
   guest: boolean
-  note: LoadedNote
+  note: LoadedNote | null
 }) => {
-  const [title, setTitle] = useState(note.title || NOTE_UNTITLED)
+  const [title, setTitle] = useState(note ? note.title || NOTE_UNTITLED : DUMMY_TITLE)
   const [status, setStatus] = useState<SaveStatus | null>(null)
+  // The note's id and whether it is one of this browser's guest notes: unknown for the home page's note until created
+  const [noteId, setNoteId] = useState<number | null>(note?.id ?? null)
+  const [guest, setGuest] = useState(guestAtStart)
+  const idRef = useRef<number | null>(note?.id ?? null)
+  const guestRef = useRef(guestAtStart)
+  const creating = useRef<Promise<number> | null>(null)
   // The newest document not sent yet; `null` when everything is saved or on its way
   const pending = useRef<unknown[] | null>(null)
   const saving = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const saved = useCallback(
-    (savedTitle: string) => {
-      if (guest) setGuestNoteTitle(note.id, savedTitle)
-      else {
-        window.dispatchEvent(
-          new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
-            detail: { id: note.id, title: savedTitle },
-          }),
-        )
-      }
-    },
-    [guest, note.id],
-  )
+  /** The note's id, creating the note first for the home page's note (once, however many changes ask). */
+  const ensureId = useCallback(async (): Promise<number> => {
+    if (idRef.current !== null) return idRef.current
+    creating.current ??= createNote().then(
+      (id) => {
+        idRef.current = id
+        guestRef.current = Boolean(getGuestNote(id))
+        setNoteId(id)
+        setGuest(guestRef.current)
+        // The note's own URL, so a refresh opens it; the page (and the editor with the cursor in it) stays as it is
+        window.history.replaceState(null, '', `/n/${id}`)
+        return id
+      },
+      (error: unknown) => {
+        creating.current = null
+        throw error
+      },
+    )
+    return creating.current
+  }, [])
+
+  const saved = useCallback((id: number, savedTitle: string) => {
+    if (guestRef.current) setGuestNoteTitle(id, savedTitle)
+    else {
+      window.dispatchEvent(
+        new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, title: savedTitle } }),
+      )
+    }
+  }, [])
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
@@ -162,44 +195,49 @@ const NoteDocument = ({
         pending.current = null
         const nextTitle = noteTitleFrom(content)
         setStatus('saving')
+        let id: number
         try {
-          await saveNote(note.id, { content, title: nextTitle })
+          id = await ensureId()
+          await saveNote(id, { content, title: nextTitle })
         } catch {
           // Keep the text: the newest document is sent on Retry or with the next change
           pending.current ??= content
           setStatus('error')
           return
         }
-        saved(nextTitle)
+        saved(id, nextTitle)
       }
       setStatus('saved')
     } finally {
       saving.current = false
     }
-  }, [note.id, saved])
+  }, [ensureId, saved])
 
   const onChange = useCallback(
     (document: unknown[]) => {
       pending.current = document
       setTitle(noteTitleFrom(document))
+      // The home page's note: create it now, not a second later, so a quick refresh finds it (the save still waits)
+      if (idRef.current === null) ensureId().catch(() => {})
       clearTimeout(timer.current)
       timer.current = setTimeout(() => void flush(), SAVE_DELAY)
     },
-    [flush],
+    [ensureId, flush],
   )
 
   // Closing or leaving the tab: send what is not saved yet, in a request that outlives the page. Browsers cap such
-  // requests at 64 KB; a larger note relies on its last debounced save
+  // requests at 64 KB; a larger note relies on its last debounced save. A note not created yet cannot be sent this way
   useEffect(() => {
     const sendNow = () => {
       const content = pending.current
-      if (!content) return
+      const id = idRef.current
+      if (!content || id === null) return
       const data = { content, title: noteTitleFrom(content) }
       if (!fitsKeepalive(data)) return
       pending.current = null
       clearTimeout(timer.current)
-      saveNote(note.id, data, { keepalive: true }).then(
-        () => saved(data.title),
+      saveNote(id, data, { keepalive: true }).then(
+        () => saved(id, data.title),
         () => {
           pending.current ??= content
         },
@@ -215,14 +253,14 @@ const NoteDocument = ({
       sendNow()
       clearTimeout(timer.current)
     }
-  }, [note.id, saved])
+  }, [saved])
 
   const retry = useCallback(() => void flush(), [flush])
 
   return (
     <>
       <WorkspaceTopBar
-        guestNoteId={guest ? note.id : undefined}
+        guestNoteId={guest && noteId !== null ? noteId : undefined}
         onRetry={retry}
         saveStatus={editable ? status : null}
         title={title}
@@ -230,7 +268,9 @@ const NoteDocument = ({
       <article aria-label="Note" className={articleClass}>
         <NoteEditor
           editable={editable}
-          initialContent={Array.isArray(note.content) ? (note.content as NoteBlock[]) : null}
+          initialContent={
+            note ? (Array.isArray(note.content) ? (note.content as NoteBlock[]) : null) : DUMMY_CONTENT
+          }
           onChange={editable ? onChange : undefined}
         />
       </article>
