@@ -371,6 +371,8 @@ export interface Note {
    */
   coverPosition?: number | null;
   icon?: (number | null) | Media;
+  owner?: (number | null) | User;
+  secret?: string | null;
   createdBy?: {
     relationTo: 'users';
     value: number | User;
@@ -601,6 +603,8 @@ export interface NotesSelect<T extends boolean = true> {
   cover?: T;
   coverPosition?: T;
   icon?: T;
+  owner?: T;
+  secret?: T;
   createdBy?: T;
   updatedBy?: T;
   updatedAt?: T;

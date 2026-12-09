@@ -32,6 +32,20 @@ export const NOTE_SLUG_MAX_LENGTH = 60
 /** Room kept in a note slug for Payload's dedupe suffix (`-1` ... `-50`). */
 export const NOTE_SLUG_SUFFIX_ROOM = 4
 
+/* ---------------------------------------------------------------- Guest notes */
+
+/**
+ * Request header carrying a guest note's secret (src/collections/note-access.ts). A header, not a `?secret=` query
+ * parameter: Workers Logs keep full URLs (`redact_query_string: false` in wrangler.jsonc), never request headers.
+ */
+export const NOTE_SECRET_HEADER = 'x-ink-note-secret'
+
+/** A guest note's secret: 20 random bytes as 40 lowercase hex characters. */
+export const NOTE_SECRET_BYTES = 20
+
+/** Most guest notes one `POST /api/notes/claim` request may claim. */
+export const NOTE_CLAIM_MAX = 50
+
 /* ---------------------------------------------------------------- Users */
 
 export const USER_ROLES = ['admin', 'user'] as const
