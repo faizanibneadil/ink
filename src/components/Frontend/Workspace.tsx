@@ -390,8 +390,9 @@ export const Workspace = ({
               className="absolute inset-y-0 left-0 z-50 max-w-[85vw] border-r border-sidebar-border bg-sidebar text-sidebar-foreground animate-in fade-in-0 slide-in-from-left-3 [animation-duration:150ms]"
               // Phones: following any of its links (or "New") closes it, so the note shows without another tap on the button
               onClickCapture={(event) => {
+                // After the click's own handlers have run: closing now would unmount the sidebar first
                 if (mobileOpen && (event.target as Element).closest('a, [data-closes-sidebar]')) {
-                  setMobileOpen(false)
+                  setTimeout(() => setMobileOpen(false))
                 }
               }}
               onPointerEnter={onPeekEnter}
