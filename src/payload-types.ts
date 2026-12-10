@@ -226,6 +226,11 @@ export interface UserAuthOperations {
  */
 export interface User {
   id: number;
+  name?: string | null;
+  /**
+   * Set when this user signs in with Google. Clear it to unlink the Google account.
+   */
+  googleId?: string | null;
   role: 'admin' | 'user';
   createdBy?: {
     relationTo: 'users';
@@ -507,6 +512,8 @@ export interface PayloadLlmInstruction {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  googleId?: T;
   role?: T;
   createdBy?: T;
   updatedBy?: T;

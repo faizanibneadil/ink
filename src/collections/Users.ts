@@ -3,6 +3,8 @@ import type { Access, CollectionConfig, FieldAccess } from 'payload'
 import { USER_ROLES } from '@/constants'
 import type { User } from '@/payload-types'
 
+import { googleAuthEndpoint, googleCallbackEndpoint } from './users/google-auth'
+
 export type UserRole = (typeof USER_ROLES)[number]
 
 export const isAdminUser = (user: unknown): boolean =>
@@ -66,8 +68,33 @@ export const Users: CollectionConfig = {
       requireUsername: true,
     },
   },
+  // Sign in with Google: GET /api/users/auth/google and /api/users/auth/google/callback (src/collections/users/google-auth.ts)
+  endpoints: [googleAuthEndpoint, googleCallbackEndpoint],
   fields: [
     // Email added by default
+    {
+      name: 'name',
+      type: 'text',
+      // Set from the Google account when a user signs in with Google for the first time
+    },
+    {
+      name: 'googleId',
+      type: 'text',
+      label: 'Google account ID',
+      unique: true,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description:
+          'Set when this user signs in with Google. Clear it to unlink the Google account.',
+      },
+      // Only Ink sets it (local API) or an admin clears it: a user who could set it could make someone else's Google
+      // account sign in to their own account
+      access: {
+        create: adminOnlyField,
+        update: adminOnlyField,
+      },
+    },
     {
       name: 'role',
       type: 'select',

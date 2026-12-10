@@ -11,6 +11,7 @@ import * as migration_20261206_191933_payload_beta_12 from './20261206_191933_pa
 import * as migration_20261206_194622_note_ui_field from './20261206_194622_note_ui_field';
 import * as migration_20261209_195117_note_owner_secret from './20261209_195117_note_owner_secret';
 import * as migration_20261209_205738_note_title_content from './20261209_205738_note_title_content';
+import * as migration_20261210_055013_google_sign_in from './20261210_055013_google_sign_in';
 
 export const migrations = [
   {
@@ -78,4 +79,9 @@ export const migrations = [
     down: migration_20261209_205738_note_title_content.down,
     name: '20261209_205738_note_title_content',
   },
-]
+  {
+    up: migration_20261210_055013_google_sign_in.up,
+    down: migration_20261210_055013_google_sign_in.down,
+    name: '20261210_055013_google_sign_in'
+  },
+];
