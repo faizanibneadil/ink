@@ -13,7 +13,7 @@ import {
 } from 'react'
 import { Group, Panel, Separator, usePanelRef } from 'react-resizable-panels'
 
-import { SidebarIcon } from '@phosphor-icons/react'
+import { SidebarIcon, SignInIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
@@ -23,7 +23,7 @@ import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { MOBILE_BREAKPOINT } from '@/constants'
+import { MOBILE_BREAKPOINT, NOTE_TOOLBAR_SLOT_ID } from '@/constants'
 import { logout } from '@/utilities/notes-api'
 
 /** How long the floating sidebar stays after the mouse leaves it, so it can cross a gap without closing. */
@@ -80,7 +80,7 @@ const Account = () => {
   const { loading, user } = useSession()
   const [loggingOut, setLoggingOut] = useState(false)
 
-  if (loading) return <span aria-hidden="true" className="w-[4.5rem]" />
+  if (loading) return <span aria-hidden="true" className="w-[5.5rem]" />
   if (!user) {
     return (
       <Link
@@ -91,6 +91,7 @@ const Account = () => {
         })}
         href="/login"
       >
+        <SignInIcon data-icon="inline-start" />
         Sign In
       </Link>
     )
@@ -373,7 +374,14 @@ export const Workspace = ({
                   to keep it.
                 </p>
               )}
-              <div className="flex-1 overflow-auto">{children}</div>
+              <div className="relative min-h-0 flex-1">
+                <div className="h-full overflow-auto">{children}</div>
+                {/* The note's floating toolbar (NoteToolbar.tsx) is drawn here, over the note, at the panel's bottom */}
+                <div
+                  className="pointer-events-none absolute inset-x-0 bottom-4 z-30 flex justify-center px-4"
+                  id={NOTE_TOOLBAR_SLOT_ID}
+                />
+              </div>
             </Panel>
           </Group>
 

@@ -3,17 +3,89 @@ import '@blocknote/shadcn/style.css'
 
 import { useSyncExternalStore } from 'react'
 
-import { BlockNoteSchema, defaultBlockSpecs, type PartialBlock } from '@blocknote/core'
-import { TableHandlesController, useCreateBlockNote } from '@blocknote/react'
+import {
+  BlockNoteSchema,
+  defaultBlockSpecs,
+  defaultStyleSpecs,
+  type PartialBlock,
+} from '@blocknote/core'
+import {
+  FormattingToolbar,
+  FormattingToolbarController,
+  getFormattingToolbarItems,
+  TableHandlesController,
+  useBlockNoteEditor,
+  useComponentsContext,
+  useCreateBlockNote,
+  useEditorState,
+  usePortalElement,
+} from '@blocknote/react'
 import { BlockNoteView } from '@blocknote/shadcn'
+import { TextTIcon } from '@phosphor-icons/react'
 
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+import { Font, NOTE_FONTS } from './editor-fonts'
+import { NoteToolbar, type NoteWidth } from './NoteToolbar'
 import { TableExtendButton } from './TableExtendButton'
 
-/* BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx) */
+/*
+ * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), and BlockNote's default
+ * styles plus the Font style (editor-fonts.tsx)
+ */
 const schema = BlockNoteSchema.create({
   blockSpecs: { ...defaultBlockSpecs, codeBlock: createShadcnCodeBlock() },
+  styleSpecs: { ...defaultStyleSpecs, font: Font },
 })
+
+/**
+ * The formatting toolbar's font select: sets BlockNote's `font` style on the selected text (`editor.addStyles`), as in
+ * BlockNote's Font style example, with the toolbar's own Select. "Default" removes it.
+ */
+const FontSelect = () => {
+  const editor = useBlockNoteEditor<
+    typeof schema.blockSchema,
+    typeof schema.inlineContentSchema,
+    typeof schema.styleSchema
+  >()
+  const Components = useComponentsContext()!
+  const portalElement = usePortalElement()
+  const font = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      const active: unknown = editor.getActiveStyles().font
+      return typeof active === 'string' ? active : undefined
+    },
+  })
+
+  if (!editor.isEditable) return null
+  const icon = <TextTIcon size={16} />
+  return (
+    <Components.FormattingToolbar.Select
+      className="bn-select"
+      items={[
+        {
+          icon,
+          isSelected: !font,
+          onClick: () => {
+            editor.focus()
+            if (font) editor.removeStyles({ font })
+          },
+          text: 'Default font',
+        },
+        ...NOTE_FONTS.map(({ family, label }) => ({
+          icon,
+          isSelected: font === family,
+          onClick: () => {
+            editor.focus()
+            editor.addStyles({ font: family })
+          },
+          text: label,
+        })),
+      ]}
+      portalElement={portalElement}
+    />
+  )
+}
 
 /** A block of a note, as the editor takes it in `initialContent` (and as `editor.document` gives it back). */
 export type NoteBlock = PartialBlock<typeof schema.blockSchema>
@@ -39,13 +111,23 @@ export type EditorProps = {
   initialContent?: NoteBlock[] | null
   /** Called with the whole document (`editor.document`) after every change. */
   onChange?: (document: unknown[]) => void
+  /** Called from the bottom toolbar's width buttons; without it, the toolbar has none. */
+  onWidthChange?: (width: NoteWidth) => void
+  /** The note's width, for the bottom toolbar's buttons. */
+  width?: NoteWidth
 }
 
 /**
  * The note editor (BlockNote, with its shadcn UI so it takes the site's theme, light and dark). Saving is up to the
  * caller (`onChange`). Browser-only: load it through NoteEditor.
  */
-const Editor = ({ editable = true, initialContent, onChange }: EditorProps) => {
+const Editor = ({
+  editable = true,
+  initialContent,
+  onChange,
+  onWidthChange,
+  width = 'default',
+}: EditorProps) => {
   const editor = useCreateBlockNote({
     extensions: [codeHighlightingExtension],
     initialContent: initialContent?.length ? initialContent : undefined,
@@ -55,17 +137,33 @@ const Editor = ({ editable = true, initialContent, onChange }: EditorProps) => {
   // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
   const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
 
-  // BlockNote's table handles, but with add-row / add-column bars cut to the table's scroll box (TableExtendButton.tsx)
+  // BlockNote's table handles, but with add-row / add-column bars cut to the table's scroll box (TableExtendButton.tsx);
+  // BlockNote's formatting toolbar with the font select added; the note's floating toolbar (NoteToolbar.tsx)
   return (
     <BlockNoteView
       className="note-editor"
       editable={editable}
       editor={editor}
+      formattingToolbar={false}
       onChange={() => onChange?.(editor.document)}
       tableHandles={false}
       theme={dark ? 'dark' : 'light'}
     >
       <TableHandlesController extendButton={TableExtendButton} />
+      <FormattingToolbarController
+        formattingToolbar={() => (
+          <FormattingToolbar>
+            {getFormattingToolbarItems()}
+            <FontSelect key="fontSelect" />
+          </FormattingToolbar>
+        )}
+      />
+      <NoteToolbar
+        editable={editable}
+        editor={editor}
+        onWidthChange={onWidthChange}
+        width={width}
+      />
     </BlockNoteView>
   )
 }

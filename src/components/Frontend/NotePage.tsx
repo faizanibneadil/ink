@@ -1,12 +1,12 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 import { NoteEditor } from '@/components/Frontend/NoteEditor'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Sidebar'
 import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspace'
 import { Button } from '@/components/ui/button'
-import { NOTE_UNTITLED } from '@/constants'
+import { NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
 import { getGuestNote, updateGuestNote } from '@/utilities/guest-notes'
 import {
   createNote,
@@ -19,11 +19,53 @@ import { noteTitleFrom } from '@/utilities/note-title'
 
 import { DUMMY_CONTENT, DUMMY_TITLE } from './dummy-content'
 import type { NoteBlock } from './Editor'
+import type { NoteWidth } from './NoteToolbar'
 
 /** How long after the last change a note is saved (ms). */
 const SAVE_DELAY = 1000
 
-const articleClass = 'mx-auto max-w-3xl px-2 pt-10 pb-16 md:px-6 md:pt-16 md:pb-24'
+// The bottom padding leaves room for the floating note toolbar over the end of the note
+const articleClass = 'mx-auto px-2 pt-10 pb-24 md:px-6 md:pt-16 md:pb-32'
+
+/** The article's widths: the site's usual column, or the wide page picked in the note toolbar. */
+const ARTICLE_WIDTH: Record<NoteWidth, string> = { default: 'max-w-3xl', wide: 'max-w-6xl' }
+
+/*
+ * The note width the visitor picked (note toolbar), kept in this browser for every note. Other tabs follow it through
+ * the `storage` event.
+ */
+const widthListeners = new Set<() => void>()
+const subscribeToWidth = (onChange: () => void) => {
+  widthListeners.add(onChange)
+  window.addEventListener('storage', onChange)
+  return () => {
+    widthListeners.delete(onChange)
+    window.removeEventListener('storage', onChange)
+  }
+}
+const readWidth = (): NoteWidth => {
+  try {
+    return localStorage.getItem(NOTE_WIDTH_STORAGE_KEY) === 'wide' ? 'wide' : 'default'
+  } catch {
+    return 'default'
+  }
+}
+const setNoteWidth = (width: NoteWidth) => {
+  try {
+    localStorage.setItem(NOTE_WIDTH_STORAGE_KEY, width)
+  } catch {
+    // Storage refused (private mode, full): the width still changes until the page is left
+    fallbackWidth = width
+  }
+  widthListeners.forEach((listener) => listener())
+}
+let fallbackWidth: NoteWidth | null = null
+const useNoteWidth = () =>
+  useSyncExternalStore(
+    subscribeToWidth,
+    () => fallbackWidth ?? readWidth(),
+    () => 'default' as NoteWidth,
+  )
 
 type State =
   | { kind: 'error' }
@@ -96,7 +138,11 @@ export const NotePage = ({ slug }: { slug: string | null }) => {
     return (
       <>
         <WorkspaceTopBar title="" />
-        <article aria-busy="true" aria-label="Loading the note" className={articleClass}>
+        <article
+          aria-busy="true"
+          aria-label="Loading the note"
+          className={`${articleClass} ${ARTICLE_WIDTH.default}`}
+        >
           <div className="min-h-80" />
         </article>
       </>
@@ -196,18 +242,21 @@ export const NoteDocument = ({
     return creating.current
   }, [showSlug])
 
-  const saved = useCallback((id: number, savedTitle: string, savedSlug: string | null) => {
-    const slug = savedSlug ?? slugRef.current
-    if (slug) showSlug(slug)
-    if (guestRef.current) updateGuestNote(id, { slug: slug ?? undefined, title: savedTitle })
-    else if (slug) {
-      window.dispatchEvent(
-        new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
-          detail: { id, slug, title: savedTitle },
-        }),
-      )
-    }
-  }, [showSlug])
+  const saved = useCallback(
+    (id: number, savedTitle: string, savedSlug: string | null) => {
+      const slug = savedSlug ?? slugRef.current
+      if (slug) showSlug(slug)
+      if (guestRef.current) updateGuestNote(id, { slug: slug ?? undefined, title: savedTitle })
+      else if (slug) {
+        window.dispatchEvent(
+          new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
+            detail: { id, slug, title: savedTitle },
+          }),
+        )
+      }
+    },
+    [showSlug],
+  )
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current)
@@ -281,6 +330,7 @@ export const NoteDocument = ({
   }, [saved])
 
   const retry = useCallback(() => void flush(), [flush])
+  const width = useNoteWidth()
 
   return (
     <>
@@ -290,11 +340,17 @@ export const NoteDocument = ({
         saveStatus={editable ? status : null}
         title={title}
       />
-      <article aria-label="Note" className={articleClass}>
+      <article aria-label="Note" className={`${articleClass} ${ARTICLE_WIDTH[width]}`}>
         <NoteEditor
           editable={editable}
+          onWidthChange={setNoteWidth}
+          width={width}
           initialContent={
-            note ? (Array.isArray(note.content) ? (note.content as NoteBlock[]) : null) : DUMMY_CONTENT
+            note
+              ? Array.isArray(note.content)
+                ? (note.content as NoteBlock[])
+                : null
+              : DUMMY_CONTENT
           }
           onChange={editable ? onChange : undefined}
         />

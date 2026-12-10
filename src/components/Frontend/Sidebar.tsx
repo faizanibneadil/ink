@@ -74,9 +74,70 @@ export const BrandMark = ({ brand }: { brand: Brand }) => (
   </div>
 )
 
+/*
+ * The logged-in user's notes, kept for the whole visit outside the sidebar: the sidebar is mounted again each time it
+ * opens (docked or floating on hover), and asking the server on every opening cost a request each time and made the
+ * list flash. They are loaded once per user; after that the list changes only with the visitor's own changes:
+ * a note created or saved (NOTE_SAVED_EVENT) updates it in place, and `refreshMyNotes()` loads it again (for changes
+ * the page can't describe, such as a delete).
+ */
+/** `failed`: the list couldn't be loaded; shown as empty, and the next opening of the sidebar tries again. */
+type MyNotes = { failed?: boolean; notes: NoteListItem[]; userId: number }
+let myNotes: MyNotes | null = null
+/** The user whose notes are being loaded, so a second mount doesn't ask again. */
+let loadingFor: number | null = null
+const myNotesListeners = new Set<() => void>()
+const emitMyNotes = () => myNotesListeners.forEach((listener) => listener())
+const subscribeToMyNotes = (onChange: () => void) => {
+  myNotesListeners.add(onChange)
+  return () => myNotesListeners.delete(onChange)
+}
+const getMyNotes = () => myNotes
+
+/** Loads `userId`'s notes, unless they are loaded (or loading) already; `force` loads them again. */
+const loadMyNotes = (userId: number, { force = false } = {}) => {
+  if (loadingFor === userId || (!force && myNotes?.userId === userId && !myNotes.failed)) return
+  loadingFor = userId
+  listMyNotes(userId).then(
+    (notes) => {
+      if (loadingFor !== userId) return
+      loadingFor = null
+      myNotes = { notes, userId }
+      emitMyNotes()
+    },
+    () => {
+      if (loadingFor !== userId) return
+      loadingFor = null
+      // A list loaded before stays; otherwise it shows as empty until a later try
+      if (myNotes?.userId !== userId) {
+        myNotes = { failed: true, notes: [], userId }
+        emitMyNotes()
+      }
+    },
+  )
+}
+
+/** Loads the logged-in user's notes again from the server (e.g. after a note was deleted). */
+export const refreshMyNotes = () => {
+  if (myNotes) loadMyNotes(myNotes.userId, { force: true })
+}
+
+// A saved note moves to the top with its new title; a note not listed yet (just created) is added. No request
+if (typeof window !== 'undefined') {
+  window.addEventListener(NOTE_SAVED_EVENT, (event) => {
+    if (!myNotes) return
+    const { id, slug, title } = (event as CustomEvent<NoteSavedDetail>).detail
+    myNotes = {
+      ...myNotes,
+      notes: [{ id, slug, title }, ...myNotes.notes.filter((note) => note.id !== id)],
+    }
+    emitMyNotes()
+  })
+}
+
 /**
  * The notes listed in the sidebar: a guest's from this browser's storage (newest first), a logged-in user's own notes
- * from the API (last changed first). `null` while they are loading.
+ * from the API (last changed first, loaded once: see `myNotes`). `null` while they are loading.
  */
 const useNoteList = (): NoteListItem[] | null => {
   const { loading, user } = useSession()
@@ -85,30 +146,10 @@ const useNoteList = (): NoteListItem[] | null => {
     listGuestNotes,
     listGuestNotesOnServer,
   )
-  const [myNotes, setMyNotes] = useState<{ notes: NoteListItem[]; userId: number } | null>(null)
+  const mine = useSyncExternalStore(subscribeToMyNotes, getMyNotes, () => null)
 
   useEffect(() => {
-    if (!user) return
-    let cancelled = false
-    listMyNotes(user.id)
-      .then((notes) => !cancelled && setMyNotes({ notes, userId: user.id }))
-      .catch(() => !cancelled && setMyNotes({ notes: [], userId: user.id }))
-    // A saved note moves to the top with its new title; a note not listed yet (just created) is added
-    const onSaved = (event: Event) => {
-      const { id, slug, title } = (event as CustomEvent<NoteSavedDetail>).detail
-      setMyNotes(
-        (current) =>
-          current && {
-            ...current,
-            notes: [{ id, slug, title }, ...current.notes.filter((note) => note.id !== id)],
-          },
-      )
-    }
-    window.addEventListener(NOTE_SAVED_EVENT, onSaved)
-    return () => {
-      cancelled = true
-      window.removeEventListener(NOTE_SAVED_EVENT, onSaved)
-    }
+    if (user) loadMyNotes(user.id)
   }, [user])
 
   // Guest notes stored before notes had slugs: look each one's slug up once, with its secret
@@ -130,7 +171,7 @@ const useNoteList = (): NoteListItem[] | null => {
 
   if (loading) return null
   if (!user) return guestList
-  return myNotes?.userId === user.id ? myNotes.notes : null
+  return mine?.userId === user.id ? mine.notes : null
 }
 
 /** The sidebar under its top bar: the main menu, the visitor's notes, and the admin link at the bottom. */

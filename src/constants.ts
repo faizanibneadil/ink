@@ -128,3 +128,9 @@ export const THEME_STORAGE_KEY = 'ink-theme'
  * (src/utilities/guest-notes.ts). Cleared as the notes are claimed after a login.
  */
 export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
+
+/** localStorage key of the width the visitor picked for notes in the note toolbar: `'default'` or `'wide'`. */
+export const NOTE_WIDTH_STORAGE_KEY = 'ink-note-width'
+
+/** Id of the element at the bottom of the note's panel (Workspace.tsx) that the note toolbar (NoteToolbar.tsx) fills. */
+export const NOTE_TOOLBAR_SLOT_ID = 'note-toolbar-slot'

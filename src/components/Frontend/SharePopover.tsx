@@ -29,6 +29,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 type Access = 'public' | 'private' | 'link'
 
@@ -140,10 +141,26 @@ export const SharePopover = ({ locked = false }: { locked?: boolean }) => {
 
   return (
     <Popover>
-      <PopoverTrigger render={<Button className="text-sm font-normal" size="sm" variant="ghost" />}>
-        <ExportIcon />
-        Share
-      </PopoverTrigger>
+      {/* Icon only, named by its tooltip, to leave room in the top bar */}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              render={
+                <Button
+                  aria-label="Share"
+                  className="text-muted-foreground hover:text-foreground data-popup-open:text-foreground"
+                  size="icon-sm"
+                  variant="ghost"
+                />
+              }
+            />
+          }
+        >
+          <ExportIcon />
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Share</TooltipContent>
+      </Tooltip>
       <PopoverContent align="end" className="w-96 gap-4 p-4">
         <PopoverHeader>
           <PopoverTitle>Share this note</PopoverTitle>
