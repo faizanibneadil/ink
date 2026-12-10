@@ -104,6 +104,20 @@ Previews do not use production data: the `previews` block in `wrangler.jsonc` bi
    `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PAYLOAD_SECRET`.
 5. Push to `main`. The Worker is deployed and attached to **https://ink.devslix.com**.
 
+### Sign in with Google
+
+The login page shows **Continue with Google** when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set
+(GitHub Actions secrets for production and Previews, `.env` locally). The flow is in
+`src/collections/users/google-auth.ts`; a new Google account gets a `user` with a username made from its email,
+and an existing user with the same email is linked to it.
+
+In Google Cloud Console → APIs & Services → Credentials, the "Web application" OAuth client must list every
+site's callback under **Authorized redirect URIs**:
+
+- `https://ink.devslix.com/api/users/auth/google/callback`
+- `https://<preview>-ink.faizanibneadil1.workers.dev/api/users/auth/google/callback` (one per Preview)
+- `http://localhost:3000/api/users/auth/google/callback`
+
 ### `serverURL`, CORS and CSRF
 
 `src/payload.config.ts` sets Payload's `serverURL` from `SERVER_URL` and allows only that origin for

@@ -13,6 +13,11 @@
 #   CLOUDFLARE_ACCOUNT_ID   Cloudflare account id
 #   PAYLOAD_SECRET          Payload secret, uploaded to the Worker (production and Previews) as a secret
 #
+# Optional GitHub secrets (Sign in with Google, src/collections/users/google-auth.ts). Without them the login page
+# shows no Google button:
+#   GOOGLE_CLIENT_ID        Google OAuth client ID ("Web application" client in Google Cloud Console)
+#   GOOGLE_CLIENT_SECRET    That client's secret
+#
 # Worker name, D1 databases, R2 buckets and the ink.devslix.com custom domain live in wrangler.jsonc.
 
 name: CI/CD
@@ -100,11 +105,19 @@ jobs:
 
       # Uploaded to the Worker with `--secrets-file` (available at runtime as process.env.PAYLOAD_SECRET).
       # Add more runtime secrets here.
+      # The Google ones only when they are set (optional).
       - name: Write Worker secrets file
         env:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
-          node -e "require('fs').writeFileSync(process.env.RUNNER_TEMP + '/secrets.json', JSON.stringify({ PAYLOAD_SECRET: process.env.PAYLOAD_SECRET }))"
+          node -e "
+            const names = ['PAYLOAD_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET']
+            const secrets = Object.fromEntries(names.filter((n) => process.env[n]).map((n) => [n, process.env[n]]))
+            require('fs').writeFileSync(process.env.RUNNER_TEMP + '/secrets.json', JSON.stringify(secrets))
+            console.log('Worker secrets:', Object.keys(secrets).join(', '))
+          "
 
       - name: Deploy to production
         id: production
