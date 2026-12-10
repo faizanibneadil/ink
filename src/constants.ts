@@ -77,6 +77,39 @@ export const NOTE_CONTENT_TOO_LARGE_MESSAGE =
 
 export const USER_ROLES = ['admin', 'user'] as const
 
+/** Longest username Ink makes for a new Google account (from the email address, src/utilities/google-oauth.ts). */
+export const USERNAME_MAX_LENGTH = 30
+
+/* ---------------------------------------------------------------- Sign in with Google */
+
+/** Where the login page's "Continue with Google" button goes (src/collections/users/google-auth.ts). */
+export const GOOGLE_START_PATH = '/api/users/auth/google'
+
+/** Google sends the browser back here. Add `<site URL>` + this path to the Google OAuth client's redirect URIs. */
+export const GOOGLE_CALLBACK_PATH = '/api/users/auth/google/callback'
+
+export const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
+export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+export const GOOGLE_ISSUERS: readonly string[] = [
+  'accounts.google.com',
+  'https://accounts.google.com',
+]
+
+/** How long (seconds) a sign-in may stay on Google's pages before the flow's cookies expire. */
+export const GOOGLE_OAUTH_COOKIE_MAX_AGE = 600
+
+/**
+ * `?error=` values the Google endpoints send back to the login page, and what the page says for each
+ * (src/components/Frontend/LoginForm.tsx).
+ */
+export const GOOGLE_LOGIN_ERRORS = {
+  google_cancelled: 'Google sign-in was cancelled.',
+  google_failed: "Couldn't sign in with Google. Try again.",
+  google_not_configured: 'Sign in with Google is not set up yet.',
+  google_account_conflict:
+    'This email belongs to an Ink account linked to a different Google account.',
+} as const
+
 /* ---------------------------------------------------------------- Logging */
 
 /** Log levels, lowest first (pino's order). */
