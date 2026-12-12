@@ -10,6 +10,8 @@ const nextConfig = {
     ],
   },
   poweredByHeader: false,
+  // Workspace packages ship TypeScript source (packages/*): Next compiles them with the app
+  transpilePackages: ['@ink/ui'],
   // Packages with Cloudflare Workers (workerd) specific code
   // Read more: https://opennext.js.org/cloudflare/howtos/workerd
   serverExternalPackages: ['jose', 'pg-cloudflare'],

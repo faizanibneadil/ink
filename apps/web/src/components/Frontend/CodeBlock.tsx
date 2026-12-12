@@ -6,7 +6,7 @@ import { SyntaxHighlightingExtension } from '@blocknote/core/extensions'
 import { createReactBlockSpec, type ReactCustomBlockRenderProps } from '@blocknote/react'
 import { CodeIcon, DownloadSimpleIcon, TextAlignLeftIcon } from '@phosphor-icons/react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@ink/ui/components/button'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -14,7 +14,7 @@ import {
   CodeBlockCopyButton,
   CodeBlockHeader,
   CodeBlockTitle,
-} from '@/components/ui/code-block'
+} from '@ink/ui/components/code-block'
 import {
   Combobox,
   ComboboxContent,
@@ -23,7 +23,7 @@ import {
   ComboboxItem,
   ComboboxList,
   ComboboxTrigger,
-} from '@/components/ui/combobox'
+} from '@ink/ui/components/combobox'
 
 /**
  * The languages the code block offers, keyed by Shiki language id (Shiki's web bundle, loaded in

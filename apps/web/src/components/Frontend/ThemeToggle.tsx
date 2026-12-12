@@ -1,8 +1,8 @@
 'use client'
 import { MoonIcon, SunIcon } from '@phosphor-icons/react'
 
-import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { Button } from '@ink/ui/components/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ink/ui/components/tooltip'
 import { THEME_STORAGE_KEY } from '@/constants'
 
 /**

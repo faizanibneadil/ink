@@ -5,9 +5,9 @@ import Link from 'next/link'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { GOOGLE_LOGIN_ERRORS, GOOGLE_START_PATH } from '@/constants'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Button, buttonVariants } from '@ink/ui/components/button'
+import { Input } from '@ink/ui/components/input'
+import { Label } from '@ink/ui/components/label'
 import { claimGuestNotes, login } from '@/utilities/notes-api'
 
 /** Google's "G" logo, in its own colors (Google's sign-in branding guidelines). */

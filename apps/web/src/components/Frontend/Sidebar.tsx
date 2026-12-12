@@ -15,7 +15,7 @@ import { usePathname, useRouter } from 'next/navigation'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { NOTE_UNTITLED } from '@/constants'
-import { cn } from '@/lib/utils'
+import { cn } from '@ink/ui/lib/utils'
 import type { SiteImage } from '@/utilities/getSiteSettings'
 import {
   listGuestNotes,

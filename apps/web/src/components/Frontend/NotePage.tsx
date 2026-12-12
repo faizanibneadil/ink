@@ -5,7 +5,7 @@ import { NoteEditor } from '@/components/Frontend/NoteEditor'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Sidebar'
 import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspace'
-import { Button } from '@/components/ui/button'
+import { Button } from '@ink/ui/components/button'
 import { NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
 import { getGuestNote, updateGuestNote } from '@/utilities/guest-notes'
 import {

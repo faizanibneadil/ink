@@ -17,19 +17,19 @@ import {
   ExportIcon,
 } from '@phosphor-icons/react'
 
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Badge } from '@ink/ui/components/badge'
+import { Button } from '@ink/ui/components/button'
+import { Input } from '@ink/ui/components/input'
+import { Label } from '@ink/ui/components/label'
 import {
   Popover,
   PopoverContent,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from '@/components/ui/popover'
-import { Separator } from '@/components/ui/separator'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+} from '@ink/ui/components/popover'
+import { Separator } from '@ink/ui/components/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ink/ui/components/tooltip'
 
 type Access = 'public' | 'private' | 'link'
 

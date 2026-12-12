@@ -9,7 +9,7 @@ import {
   TextTIcon,
 } from '@phosphor-icons/react'
 
-import { Button } from '@/components/ui/button'
+import { Button } from '@ink/ui/components/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,8 +20,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+} from '@ink/ui/components/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ink/ui/components/tooltip'
 import { NOTE_TOOLBAR_SLOT_ID } from '@/constants'
 
 import { NOTE_FONTS } from './editor-fonts'

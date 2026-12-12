@@ -46,6 +46,9 @@ importers:
       '@fontsource-variable/space-grotesk':
         specifier: ^5.3.1
         version: 5.3.1
+      '@ink/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@opennextjs/cloudflare':
         specifier: ^1.20.15
         version: 1.20.15(diff@9.0.0)(next@16.4.5(@babel/core@7.29.7)(@playwright/test@1.63.0)(@types/node@24.12.3)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(wrangler@4.156.0(@cloudflare/workers-types@5.20261030.1)(@types/node@24.12.3))
@@ -181,6 +184,46 @@ importers:
         version: 8.72.1(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
 
   packages/tsconfig: {}
+
+  packages/ui:
+    dependencies:
+      '@base-ui/react':
+        specifier: ^1.9.0
+        version: 1.9.0(@date-fns/tz@1.2.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@phosphor-icons/react':
+        specifier: ^2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      class-variance-authority:
+        specifier: ^0.7.1
+        version: 0.7.1
+      cn:
+        specifier: ^0.5.2
+        version: 0.5.2
+    devDependencies:
+      '@ink/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@ink/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      eslint:
+        specifier: ^9.16.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
 packages:
 

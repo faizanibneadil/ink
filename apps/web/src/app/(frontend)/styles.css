@@ -4,6 +4,8 @@
 
 /* The note editor's UI (BlockNote's shadcn components) is built from Tailwind classes in its package */
 @source "../../../node_modules/@blocknote/shadcn";
+/* Workspace packages with Tailwind classes (shadcn components) */
+@source "../../../../../packages/ui/src";
 
 @custom-variant dark (&:is(.dark *));
 
