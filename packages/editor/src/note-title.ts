@@ -1,4 +1,4 @@
-import { NOTE_TITLE_MAX_LENGTH, NOTE_UNTITLED } from '@/constants'
+import { NOTE_TITLE_MAX_LENGTH, NOTE_UNTITLED } from './constants'
 
 /** The plain text of BlockNote inline content: a string, or text and links (whose own content is inline content). */
 const plainText = (content: unknown): string => {

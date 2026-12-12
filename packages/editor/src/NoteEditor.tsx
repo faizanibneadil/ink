@@ -8,9 +8,7 @@ const LazyEditor = lazy(() => import('./Editor').then(({ Editor }) => ({ default
 const subscribeNever = () => () => {}
 
 /** An empty area of about the editor's height, so the page does not jump while it loads. */
-const Loading = () => (
-  <div aria-busy="true" aria-label="Loading the editor" className="min-h-80" />
-)
+const Loading = () => <div aria-busy="true" aria-label="Loading the editor" className="min-h-80" />
 
 /**
  * The note editor, loaded in the browser only: BlockNote (ProseMirror) needs the DOM, so nothing of it is rendered on

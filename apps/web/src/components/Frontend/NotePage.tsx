@@ -1,27 +1,23 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { type NoteBlock, NoteEditor, type NoteWidth } from '@ink/editor'
+import {
+  getGuestNote,
+  type NoteBlock,
+  NoteEditor,
+  noteTitleFrom,
+  type NoteWidth,
+  useNoteAutosave,
+} from '@ink/editor'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Sidebar'
-import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspace'
+import { WorkspaceTopBar } from '@/components/Frontend/Workspace'
 import { Button } from '@ink/ui/components/button'
 import { NOTE_TOOLBAR_SLOT_ID, NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
-import { getGuestNote, updateGuestNote } from '@/utilities/guest-notes'
-import {
-  createNote,
-  fitsKeepalive,
-  getNoteBySlug,
-  type LoadedNote,
-  saveNote,
-} from '@/utilities/notes-api'
-import { noteTitleFrom } from '@/utilities/note-title'
+import { getNoteBySlug, ink, type LoadedNote } from '@/utilities/notes-api'
 
 import { DUMMY_CONTENT, DUMMY_TITLE } from './dummy-content'
-
-/** How long after the last change a note is saved (ms). */
-const SAVE_DELAY = 1000
 
 // The bottom padding leaves room for the floating note toolbar over the end of the note
 const articleClass = 'mx-auto px-2 pt-10 pb-24 md:px-6 md:pt-16 md:pb-32'
@@ -184,7 +180,7 @@ const showSlugIn = (slugRef: { current: string | null }, slug: string) => {
 }
 
 /**
- * A note in the editor, saved automatically: about SAVE_DELAY after the last change, one request at a time (a change
+ * A note in the editor, saved automatically: about a second after the last change (useNoteAutosave), one request at a time (a change
  * made while a save runs is sent when it ends), and once more when the tab is closed or hidden. A failed save keeps the
  * text and shows "Couldn't save" with Retry; the next change tries again too.
  *
@@ -204,49 +200,26 @@ export const NoteDocument = ({
   note: LoadedNote | null
 }) => {
   const [title, setTitle] = useState(note ? note.title || NOTE_UNTITLED : DUMMY_TITLE)
-  const [status, setStatus] = useState<SaveStatus | null>(null)
-  // The note's id and whether it is one of this browser's guest notes: unknown for the home page's note until created
-  const [noteId, setNoteId] = useState<number | null>(note?.id ?? null)
-  const [guest, setGuest] = useState(guestAtStart)
-  const idRef = useRef<number | null>(note?.id ?? null)
-  const guestRef = useRef(guestAtStart)
-  const creating = useRef<Promise<number> | null>(null)
   // The slug in the address bar: `null` for the home page's note until it is created
   const slugRef = useRef<string | null>(note?.slug ?? null)
   const showSlug = useCallback((slug: string) => showSlugIn(slugRef, slug), [])
-  // The newest document not sent yet; `null` when everything is saved or on its way
-  const pending = useRef<unknown[] | null>(null)
-  const saving = useRef(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  /** The note's id, creating the note first for the home page's note (once, however many changes ask). */
-  const ensureId = useCallback(async (): Promise<number> => {
-    if (idRef.current !== null) return idRef.current
-    creating.current ??= createNote(
-      pending.current ? noteTitleFrom(pending.current) : NOTE_UNTITLED,
-    ).then(
-      ({ id, slug }) => {
-        idRef.current = id
-        guestRef.current = Boolean(getGuestNote(id))
-        setNoteId(id)
-        setGuest(guestRef.current)
-        showSlug(slug)
-        return id
-      },
-      (error: unknown) => {
-        creating.current = null
-        throw error
-      },
-    )
-    return creating.current
-  }, [showSlug])
-
-  const saved = useCallback(
-    (id: number, savedTitle: string, savedSlug: string | null) => {
-      const slug = savedSlug ?? slugRef.current
+  // Saving, creating the home page's note on its first change (@ink/editor's useNoteAutosave)
+  const {
+    guest,
+    noteId,
+    onChange: save,
+    retry,
+    status,
+  } = useNoteAutosave({
+    client: ink,
+    guest: guestAtStart,
+    note: note ? { id: note.id, slug: note.slug } : null,
+    onCreated: ({ slug }) => showSlug(slug),
+    onSaved: ({ guest: isGuest, id, slug, title: savedTitle }) => {
       if (slug) showSlug(slug)
-      if (guestRef.current) updateGuestNote(id, { slug: slug ?? undefined, title: savedTitle })
-      else if (slug) {
+      // A guest note's list entry is updated by the hook; the sidebar lists an account's notes from this event
+      if (!isGuest && slug) {
         window.dispatchEvent(
           new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
             detail: { id, slug, title: savedTitle },
@@ -254,81 +227,16 @@ export const NoteDocument = ({
         )
       }
     },
-    [showSlug],
-  )
-
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current)
-    if (saving.current || !pending.current) return
-    saving.current = true
-    try {
-      while (pending.current) {
-        const content = pending.current
-        pending.current = null
-        const nextTitle = noteTitleFrom(content)
-        setStatus('saving')
-        let id: number
-        let slug: string | null
-        try {
-          id = await ensureId()
-          slug = await saveNote(id, { content, title: nextTitle })
-        } catch {
-          // Keep the text: the newest document is sent on Retry or with the next change
-          pending.current ??= content
-          setStatus('error')
-          return
-        }
-        saved(id, nextTitle, slug)
-      }
-      setStatus('saved')
-    } finally {
-      saving.current = false
-    }
-  }, [ensureId, saved])
+  })
 
   const onChange = useCallback(
     (document: unknown[]) => {
-      pending.current = document
       setTitle(noteTitleFrom(document))
-      // The home page's note: create it now, not a second later, so a quick refresh finds it (the save still waits)
-      if (idRef.current === null) ensureId().catch(() => {})
-      clearTimeout(timer.current)
-      timer.current = setTimeout(() => void flush(), SAVE_DELAY)
+      save(document)
     },
-    [ensureId, flush],
+    [save],
   )
 
-  // Closing or leaving the tab: send what is not saved yet, in a request that outlives the page. Browsers cap such
-  // requests at 64 KB; a larger note relies on its last debounced save. A note not created yet cannot be sent this way
-  useEffect(() => {
-    const sendNow = () => {
-      const content = pending.current
-      const id = idRef.current
-      if (!content || id === null) return
-      const data = { content, title: noteTitleFrom(content) }
-      if (!fitsKeepalive(data)) return
-      pending.current = null
-      clearTimeout(timer.current)
-      saveNote(id, data, { keepalive: true }).then(
-        (slug) => saved(id, data.title, slug),
-        () => {
-          pending.current ??= content
-        },
-      )
-    }
-    const onVisibility = () => document.visibilityState === 'hidden' && sendNow()
-    window.addEventListener('pagehide', sendNow)
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => {
-      window.removeEventListener('pagehide', sendNow)
-      document.removeEventListener('visibilitychange', onVisibility)
-      // Moving to another page of the site: save what is left
-      sendNow()
-      clearTimeout(timer.current)
-    }
-  }, [saved])
-
-  const retry = useCallback(() => void flush(), [flush])
   const width = useNoteWidth()
 
   return (

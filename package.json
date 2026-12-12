@@ -13,7 +13,9 @@
     "test": "pnpm --filter @ink/web test",
     "test:int": "pnpm --filter @ink/web test:int",
     "test:e2e": "pnpm --filter @ink/web test:e2e",
-    "payload": "pnpm --filter @ink/web payload"
+    "payload": "pnpm --filter @ink/web payload",
+    "format": "oxfmt",
+    "test:packages": "pnpm --filter './packages/*' --if-present test"
   },
   "engines": {
     "node": ">=24.22.3",
@@ -26,5 +28,8 @@
       "unrs-resolver",
       "workerd"
     ]
+  },
+  "devDependencies": {
+    "oxfmt": "^0.73.0"
   }
 }

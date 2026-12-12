@@ -17,12 +17,19 @@ import { SidebarIcon, SignInIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import type { SaveStatus } from '@ink/editor'
+
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { SharePopover } from '@/components/Frontend/SharePopover'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { Button, buttonVariants } from '@ink/ui/components/button'
 import { Kbd } from '@ink/ui/components/kbd'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@ink/ui/components/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@ink/ui/components/tooltip'
 import { MOBILE_BREAKPOINT, NOTE_TOOLBAR_SLOT_ID } from '@/constants'
 import { logout } from '@/utilities/notes-api'
 
@@ -42,8 +49,8 @@ const KEYBOARD_RESIZE_STEP = 10
 const clampWidth = (width: number) =>
   Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(width)))
 
-/** Where a note's changes stand: shown in the top bar, next to the title. */
-export type SaveStatus = 'error' | 'saved' | 'saving'
+/** Where a note's changes stand (@ink/editor's useNoteAutosave): shown in the top bar, next to the title. */
+export type { SaveStatus }
 
 /** What the page shows in the top bar. Set with <WorkspaceTopBar>. */
 export type TopBar = {

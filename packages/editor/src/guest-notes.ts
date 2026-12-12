@@ -1,4 +1,4 @@
-import { GUEST_NOTES_STORAGE_KEY } from '@/constants'
+import { GUEST_NOTES_STORAGE_KEY } from './constants'
 
 /**
  * The guest notes made in this browser, kept in localStorage under GUEST_NOTES_STORAGE_KEY: each note's id, its
@@ -7,7 +7,7 @@ import { GUEST_NOTES_STORAGE_KEY } from '@/constants'
  * none until the sidebar looks them up. Browser only. Every read and write is in try/catch (storage may be blocked or
  * full); a stored value that is not a valid list reads as empty.
  *
- * Only src/utilities/notes-api.ts sends a secret anywhere, and only in the `x-ink-note-secret` header.
+ * Only client.ts sends a secret anywhere, and only in the `x-ink-note-secret` header.
  */
 
 export type GuestNote = {

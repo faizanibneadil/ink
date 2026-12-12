@@ -1,7 +1,7 @@
 'use client'
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 
-import { listGuestNotes } from '@/utilities/guest-notes'
+import { listGuestNotes } from '@ink/editor'
 import { claimGuestNotes, getMe, type SessionUser } from '@/utilities/notes-api'
 
 export type Session = {

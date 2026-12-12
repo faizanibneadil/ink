@@ -2,6 +2,19 @@
  * Constants shared across the app. Import them from `@/constants`; do not copy the values.
  */
 
+/*
+ * The ones the note editor package uses too (guest note secret header, titles, guest notes storage key, ...) are
+ * defined there, once, and re-exported here.
+ */
+export {
+  GUEST_NOTES_STORAGE_KEY,
+  INK_URL,
+  NOTE_CLAIM_MAX,
+  NOTE_SECRET_HEADER,
+  NOTE_TITLE_MAX_LENGTH,
+  NOTE_UNTITLED,
+} from '@ink/editor/constants'
+
 /* ---------------------------------------------------------------- Media */
 
 /**
@@ -46,23 +59,8 @@ export const NOTE_SLUG_RESERVED: readonly string[] = ['api', 'excalidraw', 'logi
 
 /* ---------------------------------------------------------------- Guest notes */
 
-/**
- * Request header carrying a guest note's secret (src/collections/note-access.ts). A header, not a `?secret=` query
- * parameter: Workers Logs keep full URLs (`redact_query_string: false` in wrangler.jsonc), never request headers.
- */
-export const NOTE_SECRET_HEADER = 'x-ink-note-secret'
-
 /** A guest note's secret: 20 random bytes as 40 lowercase hex characters. */
 export const NOTE_SECRET_BYTES = 20
-
-/** Most guest notes one `POST /api/notes/claim` request may claim. */
-export const NOTE_CLAIM_MAX = 50
-
-/** Longest note title (`notes.title`). The website sets it from the note's first block on every save. */
-export const NOTE_TITLE_MAX_LENGTH = 200
-
-/** Title the website gives a note whose first block is empty. */
-export const NOTE_UNTITLED = 'Untitled'
 
 /**
  * Largest note content (`notes.content`, BlockNote's document as JSON): 512 KB of UTF-8, well under D1's 2 MB per
@@ -122,12 +120,6 @@ export const MOBILE_BREAKPOINT = 768
 
 /** localStorage key of the theme the visitor picked with the top bar's toggle ('light' | 'dark'); unset = the device's. */
 export const THEME_STORAGE_KEY = 'ink-theme'
-
-/**
- * localStorage key of the guest notes made in this browser: `[{ id, secret, title, createdAt }]`
- * (src/utilities/guest-notes.ts). Cleared as the notes are claimed after a login.
- */
-export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
 
 /** localStorage key of the width the visitor picked for notes in the note toolbar: `'default'` or `'wide'`. */
 export const NOTE_WIDTH_STORAGE_KEY = 'ink-note-width'

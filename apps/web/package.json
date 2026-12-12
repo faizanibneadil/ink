@@ -60,7 +60,6 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.0.3",
     "eslint": "^9.16.0",
-    "oxfmt": "^0.73.0",
     "tailwindcss": "^4.3.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",

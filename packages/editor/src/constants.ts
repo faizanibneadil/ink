@@ -1,0 +1,29 @@
+/*
+ * Constants the Ink app (server and website) and every site using @ink/editor share. Server-safe: no React, no
+ * browser APIs. The app re-exports them from its own constants (apps/web/src/constants.ts); do not copy the values.
+ * Import them from `@ink/editor/constants`.
+ */
+
+/** Ink's production site: where an InkClient sends notes unless it is given another `baseUrl`. */
+export const INK_URL = 'https://ink.devslix.com'
+
+/**
+ * Request header carrying a guest note's secret (apps/web/src/collections/note-access.ts). A header, not a `?secret=`
+ * query parameter: Workers Logs keep full URLs, never request headers.
+ */
+export const NOTE_SECRET_HEADER = 'x-ink-note-secret'
+
+/** Most guest notes one `POST /api/notes/claim` request may claim. */
+export const NOTE_CLAIM_MAX = 50
+
+/** Longest note title (`notes.title`). The editor sets it from the note's first block on every save. */
+export const NOTE_TITLE_MAX_LENGTH = 200
+
+/** Title given to a note whose first block is empty. */
+export const NOTE_UNTITLED = 'Untitled'
+
+/**
+ * localStorage key of the guest notes made in this browser: `[{ id, secret, title, slug, createdAt }]`
+ * (guest-notes.ts). Cleared as the notes are claimed after a login.
+ */
+export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'

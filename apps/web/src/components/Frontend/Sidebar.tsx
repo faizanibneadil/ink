@@ -22,7 +22,7 @@ import {
   listGuestNotesOnServer,
   subscribeToGuestNotes,
   updateGuestNote,
-} from '@/utilities/guest-notes'
+} from '@ink/editor'
 import { createNote, getNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 export type Brand = { icon: SiteImage | null; logo: SiteImage | null; name: string }
@@ -36,7 +36,7 @@ const MENU: { icon: Icon; label: string }[] = [
 /**
  * Fired on `window` when the note page saves a logged-in user's note, with `{ id, slug, title }` as `detail`, so the
  * sidebar's list shows the new title (and order) without asking the server again. Guest notes update through
- * src/utilities/guest-notes.ts instead.
+ * @ink/editor (guest-notes.ts) instead.
  */
 export const NOTE_SAVED_EVENT = 'ink-note-saved'
 
