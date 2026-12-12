@@ -1,0 +1,10 @@
+{
+  "name": "@ink/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared TypeScript configs for the Ink workspace",
+  "license": "MIT",
+  "files": [
+    "*.json"
+  ]
+}

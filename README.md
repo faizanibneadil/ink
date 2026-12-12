@@ -8,6 +8,8 @@ elsewhere.
 | Path | Package | What it is |
 | --- | --- | --- |
 | `apps/web` | `@ink/web` | The Ink app: Next.js + Payload on Cloudflare Workers (D1 + R2). See [apps/web/README.md](apps/web/README.md). |
+| `packages/tsconfig` | `@ink/tsconfig` | Shared TypeScript configs: `base.json`, `nextjs.json` (the app), `react-library.json` (packages). |
+| `packages/eslint-config` | `@ink/eslint-config` | Shared ESLint flat configs: `base`, `next` (the app), `react-library` (packages). |
 
 ## Development
 
