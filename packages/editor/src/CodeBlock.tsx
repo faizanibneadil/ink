@@ -86,7 +86,7 @@ const downloadCode = (code: string, language: string) => {
 type CodeBlockViewProps = ReactCustomBlockRenderProps<typeof baseCodeBlock.config>
 
 /**
- * shadcn's Code Block (src/components/ui/code-block.tsx) around BlockNote's editable code: the language (a searchable
+ * shadcn's Code Block (@ink/ui/components/code-block) around BlockNote's editable code: the language (a searchable
  * combobox to change it) as the title, wrap / download / copy buttons, and line numbers. Only the title and buttons are React's;
  * BlockNote fills the <code> (contentRef).
  */

@@ -22,7 +22,6 @@ import {
   DropdownMenuTrigger,
 } from '@ink/ui/components/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ink/ui/components/tooltip'
-import { NOTE_TOOLBAR_SLOT_ID } from '@/constants'
 
 import { NOTE_FONTS } from './editor-fonts'
 
@@ -130,29 +129,33 @@ const ToolButton = ({
 
 /**
  * The floating toolbar at the bottom of the note: the note's width (wide / default) and, while the note can be edited,
- * the fonts of its headings and paragraphs. Icons only; each is named by a tooltip. Drawn into the note panel's slot
- * (Workspace.tsx), so it stays at the bottom of the panel however the note scrolls.
+ * the fonts of its headings and paragraphs. Icons only; each is named by a tooltip. With `slotId`, drawn into the
+ * element with that id (Ink's note panel, Workspace.tsx), so it stays at the bottom of the panel however the note
+ * scrolls; without it, drawn right under the editor.
  */
 export const NoteToolbar = ({
   editable,
   editor,
   onWidthChange,
+  slotId,
   width,
 }: {
   editable: boolean
   editor: AnyEditor
   onWidthChange?: (width: NoteWidth) => void
+  slotId?: string
   width: NoteWidth
 }) => {
   const slot = useSyncExternalStore(
     subscribeNever,
-    () => document.getElementById(NOTE_TOOLBAR_SLOT_ID),
+    () => (slotId ? document.getElementById(slotId) : null),
     () => null,
   )
   // The fonts the menu shows as checked: read from the note when the menu opens ('' when the text has mixed fonts)
   const [current, setCurrent] = useState<Record<FontTarget, string>>({ heading: '', paragraph: '' })
 
-  if (!slot) return null
+  if (slotId && !slot) return null
+  if (!onWidthChange && !editable) return null
   const onOpenChange = (open: boolean) => {
     if (!open) return
     const read = (type: FontTarget) => {
@@ -162,7 +165,7 @@ export const NoteToolbar = ({
     setCurrent({ heading: read('heading'), paragraph: read('paragraph') })
   }
 
-  return createPortal(
+  const toolbar = (
     <div
       aria-label="Note toolbar"
       className="pointer-events-auto flex items-center gap-0.5 rounded-lg border border-border bg-popover/95 p-1 text-popover-foreground shadow-md supports-backdrop-filter:backdrop-blur-sm"
@@ -224,7 +227,11 @@ export const NoteToolbar = ({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </div>,
-    slot,
+    </div>
+  )
+  return slot ? (
+    createPortal(toolbar, slot)
+  ) : (
+    <div className="note-toolbar-inline flex justify-center py-2">{toolbar}</div>
   )
 }

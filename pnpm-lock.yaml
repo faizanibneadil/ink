@@ -13,39 +13,18 @@ importers:
       '@base-ui/react':
         specifier: ^1.9.0
         version: 1.9.0(@date-fns/tz@1.2.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@blocknote/core':
-        specifier: 0.57.1
-        version: 0.57.1(@types/hast@3.0.5)(yjs@13.6.33)
-      '@blocknote/react':
-        specifier: 0.57.1
-        version: 0.57.1(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.33)
-      '@blocknote/shadcn':
-        specifier: 0.57.1
-        version: 0.57.1(@date-fns/tz@1.2.0)(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(typescript@6.0.3)(yjs@13.6.33)
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/ibm-plex-sans':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource-variable/inter':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/jetbrains-mono':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/lora':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/merriweather':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@fontsource-variable/source-sans-3':
         specifier: ^5.3.2
         version: 5.3.2
-      '@fontsource-variable/space-grotesk':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@ink/editor':
+        specifier: workspace:*
+        version: link:../../packages/editor
       '@ink/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -73,12 +52,6 @@ importers:
       '@phosphor-icons/react':
         specifier: ^2.1.10
         version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      class-variance-authority:
-        specifier: ^0.7.1
-        version: 0.7.1
-      cn:
-        specifier: ^0.5.2
-        version: 0.5.2
       cross-env:
         specifier: 10.1.0
         version: 10.1.0
@@ -109,9 +82,6 @@ importers:
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1(babel-plugin-macros@3.1.0)
-      shiki:
-        specifier: ^4.6.1
-        version: 4.6.1
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
@@ -164,6 +134,67 @@ importers:
       wrangler:
         specifier: ^4.156.0
         version: 4.156.0(@cloudflare/workers-types@5.20261030.1)(@types/node@24.12.3)
+
+  packages/editor:
+    dependencies:
+      '@blocknote/core':
+        specifier: 0.57.1
+        version: 0.57.1(@types/hast@3.0.5)(yjs@13.6.33)
+      '@blocknote/react':
+        specifier: 0.57.1
+        version: 0.57.1(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(yjs@13.6.33)
+      '@blocknote/shadcn':
+        specifier: 0.57.1
+        version: 0.57.1(@date-fns/tz@1.2.0)(@floating-ui/dom@1.8.0)(@types/hast@3.0.5)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(typescript@6.0.3)(yjs@13.6.33)
+      '@fontsource-variable/inter':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/lora':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/merriweather':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/space-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@ink/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@phosphor-icons/react':
+        specifier: ^2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      shiki:
+        specifier: ^4.6.1
+        version: 4.6.1
+    devDependencies:
+      '@ink/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@ink/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: 19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      eslint:
+        specifier: ^9.16.0
+        version: 9.39.5(jiti@2.7.0)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
   packages/eslint-config:
     dependencies:

@@ -1,12 +1,13 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
-import { NoteEditor } from '@/components/Frontend/NoteEditor'
+import { type NoteBlock, NoteEditor, type NoteWidth } from '@ink/editor'
+
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Sidebar'
 import { type SaveStatus, WorkspaceTopBar } from '@/components/Frontend/Workspace'
 import { Button } from '@ink/ui/components/button'
-import { NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
+import { NOTE_TOOLBAR_SLOT_ID, NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
 import { getGuestNote, updateGuestNote } from '@/utilities/guest-notes'
 import {
   createNote,
@@ -18,8 +19,6 @@ import {
 import { noteTitleFrom } from '@/utilities/note-title'
 
 import { DUMMY_CONTENT, DUMMY_TITLE } from './dummy-content'
-import type { NoteBlock } from './Editor'
-import type { NoteWidth } from './NoteToolbar'
 
 /** How long after the last change a note is saved (ms). */
 const SAVE_DELAY = 1000
@@ -344,6 +343,7 @@ export const NoteDocument = ({
         <NoteEditor
           editable={editable}
           onWidthChange={setNoteWidth}
+          toolbarSlotId={NOTE_TOOLBAR_SLOT_ID}
           width={width}
           initialContent={
             note

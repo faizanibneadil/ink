@@ -1,4 +1,4 @@
-import type { NoteBlock } from './Editor'
+import type { NoteBlock } from '@ink/editor'
 
 /* The home page's "Getting started" note: every visit starts from this; the first edit saves it as a new note */
 export const DUMMY_CONTENT: NoteBlock[] = [

@@ -91,8 +91,8 @@ const FontSelect = () => {
 export type NoteBlock = PartialBlock<typeof schema.blockSchema>
 
 /**
- * Whether the site is dark: the `dark` class on <html>, set from the theme toggle or the device's setting
- * (src/app/(frontend)/layout.tsx, ThemeToggle.tsx). Follows it as it changes.
+ * Whether the site is dark: the `dark` class on <html> (shadcn's dark mode; in Ink set by the theme toggle or the
+ * device's setting). Follows it as it changes.
  */
 const subscribeToTheme = (onChange: () => void) => {
   const observer = new MutationObserver(onChange)
@@ -113,19 +113,25 @@ export type EditorProps = {
   onChange?: (document: unknown[]) => void
   /** Called from the bottom toolbar's width buttons; without it, the toolbar has none. */
   onWidthChange?: (width: NoteWidth) => void
+  /**
+   * Id of the element the note toolbar (width, fonts) is drawn into, e.g. a slot at the bottom of a panel. Without it,
+   * the toolbar is drawn right under the editor.
+   */
+  toolbarSlotId?: string
   /** The note's width, for the bottom toolbar's buttons. */
   width?: NoteWidth
 }
 
 /**
  * The note editor (BlockNote, with its shadcn UI so it takes the site's theme, light and dark). Saving is up to the
- * caller (`onChange`). Browser-only: load it through NoteEditor.
+ * caller (`onChange`). Browser-only: render it through NoteEditor (index.ts), which loads it in the browser.
  */
-const Editor = ({
+export const Editor = ({
   editable = true,
   initialContent,
   onChange,
   onWidthChange,
+  toolbarSlotId,
   width = 'default',
 }: EditorProps) => {
   const editor = useCreateBlockNote({
@@ -162,6 +168,7 @@ const Editor = ({
         editable={editable}
         editor={editor}
         onWidthChange={onWidthChange}
+        slotId={toolbarSlotId}
         width={width}
       />
     </BlockNoteView>
