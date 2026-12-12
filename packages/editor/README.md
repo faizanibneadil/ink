@@ -1,0 +1,84 @@
+# @ink/editor
+
+Ink's note editor for any React app: BlockNote with shadcn/ui, Shiki code blocks, fonts, Notion-like tables and the
+note toolbar. Connected to [Ink](https://ink.devslix.com) by default: what is written is saved as an Ink note, and
+opens in Ink's own editor with every block intact. Built for places like a playground's theory panel.
+
+## What it exports
+
+| Import | What |
+| --- | --- |
+| `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. |
+| `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
+| `createInkClient` | Ink's notes API: `createNote`, `getNote`, `getNoteBySlug`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `getMe`. |
+| `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. |
+| `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
+| `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
+| `@ink/editor/styles.css` | The editor's CSS (reads your shadcn theme variables). |
+
+## Use it in another project
+
+Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its CSS variables: `--background`,
+`--foreground`, `--muted`, `--border`, `--primary`, `--font-sans`, ...).
+
+1. Install it. It is not on npm yet: build and pack it from this repo (`pnpm --filter @ink/editor build`, then
+   `pnpm pack` in `packages/editor`) and install the `.tgz`, or publish it to a registry with `pnpm publish`
+   (it publishes `dist/`; the private `@ink/ui` is bundled in).
+
+2. In your global CSS, after Tailwind:
+
+   ```css
+   @import 'tailwindcss';
+   @import '@ink/editor/styles.css';
+   /* The editor's Tailwind classes (paths from this CSS file to node_modules) */
+   @source '../node_modules/@ink/editor/dist';
+   @source '../node_modules/@blocknote/shadcn';
+   ```
+
+3. Render it:
+
+   ```tsx
+   'use client'
+   import { createInkClient, InkNoteEditor } from '@ink/editor'
+
+   // Default: https://ink.devslix.com, as a guest. Created notes are kept in this browser with their secret.
+   const ink = createInkClient()
+
+   export function TheoryPanel({ noteId, onNoteId }: { noteId?: number; onNoteId: (id: number) => void }) {
+     return (
+       <InkNoteEditor
+         client={ink}
+         noteId={noteId}                         // edit an existing Ink note, or leave it out for a new one
+         onNoteCreated={({ id }) => onNoteId(id)} // store the id with your question / solution
+       />
+     )
+   }
+   ```
+
+4. Allow your site's origin on Ink: add it to `CORS_ORIGINS` (comma-separated) on the Ink Worker (Cloudflare dashboard
+   or `vars` in `apps/web/wrangler.jsonc`), and in `apps/web/.env` locally. Without it the browser blocks the requests.
+
+### Notes in a user's account
+
+Without credentials, notes are **guest notes**: anyone with the note's secret (kept in this browser) can edit it, and
+a user who logs in to Ink on the same site can claim them (`client.claimGuestNotes()`). To create notes in an Ink
+account, send an Ink API key (Payload: `Authorization: users API-Key <key>`):
+
+```ts
+createInkClient({ baseUrl: '/api/ink', headers: { Authorization: `users API-Key ${key}` } })
+```
+
+Keep keys on a server: point `baseUrl` at your own backend route that adds the header and forwards to Ink, rather
+than shipping a key to the browser.
+
+## Develop
+
+Inside this workspace the app imports `src/` directly (Next.js transpiles it), so there is nothing to build while
+working on Ink.
+
+```bash
+pnpm --filter @ink/editor test       # unit tests (vitest + happy-dom)
+pnpm --filter @ink/editor typecheck
+pnpm --filter @ink/editor lint
+pnpm --filter @ink/editor build      # dist/ for other projects (tsup)
+```

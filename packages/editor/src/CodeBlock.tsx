@@ -216,16 +216,18 @@ export const createShadcnCodeBlock = createReactBlockSpec(
  * Block): each token gets --shiki-light / --shiki-dark, and styles.css picks one by the site's theme.
  * Shiki (and each language) loads the first time a code block needs it, and with the JavaScript regex engine (no WASM).
  */
-export const codeHighlightingExtension = SyntaxHighlightingExtension({
-  createHighlighter: async () => {
-    const [{ createHighlighter }, { createJavaScriptRegexEngine }] = await Promise.all([
-      import('shiki/bundle/web'),
-      import('shiki/engine/javascript'),
-    ])
-    return createHighlighter({
-      engine: createJavaScriptRegexEngine({ forgiving: true }),
-      langs: [],
-      themes: ['github-light', 'github-dark'],
-    })
-  },
-})
+// Typed by its factory: the declaration build cannot name the inferred type (prosemirror-highlight internals)
+export const codeHighlightingExtension: ReturnType<typeof SyntaxHighlightingExtension> =
+  SyntaxHighlightingExtension({
+    createHighlighter: async () => {
+      const [{ createHighlighter }, { createJavaScriptRegexEngine }] = await Promise.all([
+        import('shiki/bundle/web'),
+        import('shiki/engine/javascript'),
+      ])
+      return createHighlighter({
+        engine: createJavaScriptRegexEngine({ forgiving: true }),
+        langs: [],
+        themes: ['github-light', 'github-dark'],
+      })
+    },
+  })

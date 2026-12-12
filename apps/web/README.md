@@ -120,8 +120,8 @@ site's callback under **Authorized redirect URIs**:
 
 ### `serverURL`, CORS and CSRF
 
-`src/payload.config.ts` sets Payload's `serverURL` from `SERVER_URL` and allows only that origin for
-CORS (`cors`) and for the Payload auth cookie (`csrf`). Requests from any other origin get no CORS
+`src/payload.config.ts` sets Payload's `serverURL` from `SERVER_URL` and allows only that origin (plus
+`CORS_ORIGINS`, below) for CORS (`cors`) and for the Payload auth cookie (`csrf`). Requests from any other origin get no CORS
 headers, and the auth cookie is ignored for them.
 
 | Environment | `SERVER_URL` | Set in |
@@ -129,6 +129,10 @@ headers, and the auth cookie is ignored for them.
 | Production | `https://ink.devslix.com` | `vars` in `wrangler.jsonc` |
 | Preview | `https://<preview>-ink.faizanibneadil1.workers.dev` | CI: `wrangler preview --var SERVER_URL:...` |
 | Local | `http://localhost:3000` (default) | `.env` |
+
+Sites that embed `@ink/editor` (e.g. a playground) and save notes here from the browser are added with
+`CORS_ORIGINS` (comma-separated origins; a Worker var in production / Previews, `.env` locally). They get CORS
+(guest note secret header included) but never the auth cookie: `csrf` stays `SERVER_URL` only.
 
 Logged-in admin use therefore only works on that URL: in production on `ink.devslix.com` (not on
 `ink.faizanibneadil1.workers.dev`), and for a Preview on its stable Preview URL (not on the unique

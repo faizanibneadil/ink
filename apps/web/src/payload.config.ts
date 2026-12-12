@@ -13,6 +13,7 @@ import { Media } from './collections/Media'
 import { Folders } from './collections/Folders'
 import { Tags } from './collections/Tags'
 import { Notes } from './collections/notes'
+import { NOTE_SECRET_HEADER } from './constants'
 import { Settings } from './globals/settings'
 import { createCloudflareLogger } from './utilities/cloudflareLogger'
 
@@ -49,11 +50,28 @@ const serverURL = local
   ? process.env.SERVER_URL || 'http://localhost:3000'
   : (cloudflare as { SERVER_URL?: string }).SERVER_URL || process.env.SERVER_URL || ''
 
+// Other sites that embed Ink's note editor (@ink/editor, e.g. a playground) and save notes to this deployment from the
+// browser: `CORS_ORIGINS`, comma-separated origins (`https://playground.example.com,http://localhost:4000`). A Worker
+// var (wrangler.jsonc `vars` or the dashboard) on Cloudflare, `.env` locally. They may call the API (guest notes with
+// their secret header, or an API key) but never use the auth cookie: `csrf` stays this deployment's own URL.
+const corsOrigins = (
+  (local ? undefined : (cloudflare as { CORS_ORIGINS?: string }).CORS_ORIGINS) ||
+  process.env.CORS_ORIGINS ||
+  ''
+)
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
+
 export default buildConfig({
   serverURL,
-  // Only this deployment's own URL may call the API from a browser (CORS) or use the Payload auth
-  // cookie (CSRF). Payload also adds `serverURL` to `csrf` itself.
-  cors: serverURL ? [serverURL] : [],
+  // This deployment's own URL (and CORS_ORIGINS) may call the API from a browser (CORS); only its own URL may use the
+  // Payload auth cookie (CSRF). Payload also adds `serverURL` to `csrf` itself. The guest note secret header must be
+  // allowed for other origins to send it.
+  cors: {
+    headers: [NOTE_SECRET_HEADER],
+    origins: [...new Set([...(serverURL ? [serverURL] : []), ...corsOrigins])],
+  },
   csrf: serverURL ? [serverURL] : [],
   routes: {
     admin: '/payload',
@@ -84,7 +102,8 @@ export default buildConfig({
   editor: lexicalEditor(),
   // On the Worker, read the secret from the `env` binding: depending on how the bundle is chunked this
   // module can be evaluated before `process.env` is populated.
-  secret: (cloudflare as { PAYLOAD_SECRET?: string }).PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
+  secret:
+    (cloudflare as { PAYLOAD_SECRET?: string }).PAYLOAD_SECRET || process.env.PAYLOAD_SECRET || '',
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
@@ -118,7 +137,8 @@ export default buildConfig({
             count: adminOnlyTool,
             create: {
               ...adminOnlyTool,
-              description: 'Create notes. Send a `slug` (cleaned up by the app, see src/utilities/note-slug.ts).',
+              description:
+                'Create notes. Send a `slug` (cleaned up by the app, see src/utilities/note-slug.ts).',
             },
             delete: false,
             duplicate: adminOnlyTool,
