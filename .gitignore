@@ -5,8 +5,8 @@
 *.db-wal
 
 # dependencies
-/node_modules
-/.pnp
+node_modules
+.pnp
 .pnp.js
 .yarn/install-state.gz
 
@@ -14,14 +14,14 @@
 !/.idea/runConfigurations
 
 # testing
-/coverage
+coverage
 
 # next.js
-/.next/
-/out/
+.next/
+out/
 
 # production
-/build
+build
 
 # misc
 .DS_Store
@@ -44,17 +44,20 @@ next-env.d.ts
 
 .env
 
-/media
+media
 
 # Playwright
 node_modules/
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
 
 # OpenNext / Cloudflare / wrangler
 .open-next
 .wrangler
 .dev.vars*
 
+
+# Package builds (packages/*/dist)
+dist
