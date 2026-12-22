@@ -76,7 +76,7 @@ export const WorkspaceTopBar = ({ guestNoteId, onRetry, saveStatus, title }: Top
   return null
 }
 
-const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+export const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Couldn't save",
   saved: 'Saved',
   saving: 'Saving…',

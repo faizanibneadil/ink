@@ -1,9 +1,9 @@
 @import 'tailwindcss';
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 
 /* The note editor (packages/editor) and its styles; BlockNote's shadcn UI is built from Tailwind classes in its package */
-@import "@ink/editor/styles.css";
+@import '@ink/editor/styles.css';
 @source "../../../../../packages/editor/src";
 @source "../../../../../packages/editor/node_modules/@blocknote/shadcn";
 /* The shadcn components (packages/ui) */
@@ -82,6 +82,14 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* The landing page's own colours, the same in light and dark (src/components/Frontend/Landing) */
+@theme {
+  --color-forest: #062315;
+  --color-mint: #d9f2df;
+  --color-lemon: #ffe566;
+  --color-mist: #eef3ef;
 }
 
 @theme inline {

@@ -20,6 +20,7 @@ import type { SiteImage } from '@/utilities/getSiteSettings'
 import {
   listGuestNotes,
   listGuestNotesOnServer,
+  type SavedNote,
   subscribeToGuestNotes,
   updateGuestNote,
 } from '@ink/editor'
@@ -38,9 +39,17 @@ const MENU: { icon: Icon; label: string }[] = [
  * sidebar's list shows the new title (and order) without asking the server again. Guest notes update through
  * @ink/editor (guest-notes.ts) instead.
  */
-export const NOTE_SAVED_EVENT = 'ink-note-saved'
+const NOTE_SAVED_EVENT = 'ink-note-saved'
 
-export type NoteSavedDetail = { id: number; slug: string; title: string }
+type NoteSavedDetail = { id: number; slug: string; title: string }
+
+/** Tells the sidebar's list about a saved note of a logged-in user (a guest's is updated by useNoteAutosave). */
+export const announceSavedNote = ({ guest, id, slug, title }: SavedNote) => {
+  if (guest || !slug) return
+  window.dispatchEvent(
+    new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, slug, title } }),
+  )
+}
 
 const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
@@ -136,10 +145,10 @@ if (typeof window !== 'undefined') {
 }
 
 /**
- * The notes listed in the sidebar: a guest's from this browser's storage (newest first), a logged-in user's own notes
+ * The visitor's notes, as the sidebar lists them: a guest's from this browser's storage (newest first), a logged-in user's own notes
  * from the API (last changed first, loaded once: see `myNotes`). `null` while they are loading.
  */
-const useNoteList = (): NoteListItem[] | null => {
+export const useNoteList = (): NoteListItem[] | null => {
   const { loading, user } = useSession()
   const guestNotes = useSyncExternalStore(
     subscribeToGuestNotes,
@@ -191,13 +200,7 @@ export const Sidebar = () => {
     setCreateError(false)
     try {
       const { id, slug } = await createNote()
-      if (user) {
-        window.dispatchEvent(
-          new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
-            detail: { id, slug, title: NOTE_UNTITLED },
-          }),
-        )
-      }
+      announceSavedNote({ guest: !user, id, slug, title: NOTE_UNTITLED })
       router.push(`/${slug}`)
     } catch {
       setCreateError(true)

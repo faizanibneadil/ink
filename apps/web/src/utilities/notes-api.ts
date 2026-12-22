@@ -1,6 +1,7 @@
 import {
   ApiError,
   createInkClient,
+  getGuestNote,
   type InkNote,
   type InkNoteListItem,
   type InkUser,
@@ -26,6 +27,15 @@ export type NoteListItem = InkNoteListItem
 
 export const { claimGuestNotes, createNote, getMe, getNote, getNoteBySlug, listMyNotes, saveNote } =
   ink
+
+/** Whether `note` is one of this browser's guest notes, and whether the visitor may edit it (`user`: `null` for a guest). */
+export const noteAccess = (note: LoadedNote, user: SessionUser | null) => {
+  const guest = Boolean(getGuestNote(note.id)) && note.owner === null
+  return {
+    editable: guest || (user !== null && (user.role === 'admin' || note.owner === user.id)),
+    guest,
+  }
+}
 
 /** Payload's error message from a response body, if it has one. */
 const errorMessage = async (res: Response, fallback: string) => {

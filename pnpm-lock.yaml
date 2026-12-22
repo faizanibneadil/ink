@@ -23,9 +23,24 @@ importers:
       '@fontsource-variable/ibm-plex-sans':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/lora':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/merriweather':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/source-sans-3':
         specifier: ^5.3.2
         version: 5.3.2
+      '@fontsource-variable/space-grotesk':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@ink/editor':
         specifier: workspace:*
         version: link:../../packages/editor
