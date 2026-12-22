@@ -107,10 +107,9 @@ test.describe('Guest notes', () => {
     ])
     expect(stored[0].secret).toMatch(/^[0-9a-f]{40}$/)
 
-    // Reload: the note loads again, with the guest notice
+    // Reload: the note loads again
     await page.reload()
     await expect(editor(page)).toContainText('Milk and bread')
-    await expect(page.getByText('This note is saved in this browser only.')).toBeVisible()
 
     // The sidebar lists it, highlighted
     await page.getByRole('button', { name: 'Show sidebar' }).click()
@@ -131,13 +130,12 @@ test.describe('Guest notes', () => {
     await expect(strangerPage.getByText("This note doesn't exist or is private.")).toBeVisible()
     await stranger.close()
 
-    // Log in from the notice: the note is claimed into the account
-    await page.getByRole('link', { name: 'Log in', exact: true }).click()
+    // Sign in from the top bar: the note is claimed into the account
+    await page.getByRole('link', { name: 'Sign In', exact: true }).click()
     await expect(page).toHaveURL(`${BASE}/login?next=${encodeURIComponent(path)}`)
     await login(page, member)
     await page.waitForURL(`${BASE}${path}`)
     await expect(editor(page)).toContainText('Milk and bread')
-    await expect(page.getByText('This note is saved in this browser only.')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
     expect(await guestNotes(page)).toBeNull()
 
@@ -222,7 +220,6 @@ test.describe('Guest notes', () => {
     await page.keyboard.type('!')
     await page.reload()
     await expect(editor(page)).toContainText('Getting started today')
-    await expect(page.getByText('This note is saved in this browser only.')).toBeVisible()
   })
 
   test('a note that does not exist is a 404', async ({ page }) => {
