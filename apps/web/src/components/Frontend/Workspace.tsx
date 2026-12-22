@@ -54,7 +54,7 @@ export type { SaveStatus }
 
 /** What the page shows in the top bar. Set with <WorkspaceTopBar>. */
 export type TopBar = {
-  /** Set on a guest note's page: the top bar shows the "saved in this browser only" notice and Share is locked. */
+  /** Set on a guest note's page: Share is locked. */
   guestNoteId?: number
   /** Retry after a failed save ("Couldn't save"). Keep it the same function between renders. */
   onRetry?: () => void
@@ -65,7 +65,7 @@ export type TopBar = {
 const TopBarContext = createContext<(bar: TopBar | null) => void>(() => {})
 
 /**
- * Sets the top bar of the Workspace around it (title, save status, guest notice) while it is mounted. Renders nothing.
+ * Sets the top bar of the Workspace around it (title, save status, locked Share) while it is mounted. Renders nothing.
  */
 export const WorkspaceTopBar = ({ guestNoteId, onRetry, saveStatus, title }: TopBar) => {
   const setTopBar = useContext(TopBarContext)
@@ -86,6 +86,8 @@ const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
 const Account = () => {
   const { loading, user } = useSession()
   const [loggingOut, setLoggingOut] = useState(false)
+  // Logging in comes back to the open note
+  const pathname = usePathname()
 
   if (loading) return <span aria-hidden="true" className="w-[5.5rem]" />
   if (!user) {
@@ -96,7 +98,7 @@ const Account = () => {
           size: 'sm',
           variant: 'outline',
         })}
-        href="/login"
+        href={`/login?next=${encodeURIComponent(pathname)}`}
       >
         <SignInIcon data-icon="inline-start" />
         Sign In
@@ -154,8 +156,6 @@ export const Workspace = ({
   const [topBar, setTopBar] = useState<TopBar | null>(null)
   const title = topBar?.title ?? ''
   const sidebarRef = usePanelRef()
-  // The note's address for the guest notice's login link (it follows the note's slug as the title changes)
-  const pathname = usePathname()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [peeking, setPeeking] = useState(false)
   // Phones: the sidebar floats over the note (mobileOpen) instead of docking next to it
@@ -369,18 +369,6 @@ export const Workspace = ({
                   <Account />
                 </div>
               </header>
-              {topBar?.guestNoteId !== undefined && (
-                <p className="shrink-0 border-b border-border bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
-                  This note is saved in this browser only.{' '}
-                  <Link
-                    className="font-medium text-foreground underline underline-offset-2"
-                    href={`/login?next=${encodeURIComponent(pathname)}`}
-                  >
-                    Log in
-                  </Link>{' '}
-                  to keep it.
-                </p>
-              )}
               <div className="relative min-h-0 flex-1">
                 <div className="h-full overflow-auto">{children}</div>
                 {/* The note's floating toolbar (NoteToolbar.tsx) is drawn here, over the note, at the panel's bottom */}
