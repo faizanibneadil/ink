@@ -47,8 +47,14 @@ test('the admin login page shows the site logo', async ({ page }) => {
   expect(response.status()).toBe(200)
 })
 
-test('the website sidebar shows the site logo', async ({ page }) => {
+test('the landing page shows the site logo', async ({ page }) => {
   await page.goto(BASE)
+  await expect(page.getByAltText(`E2E brand logo ${RUN}`)).toHaveAttribute('src', logoUrl)
+})
+
+test('the website sidebar shows the site logo', async ({ page }) => {
+  const { slug } = await seed.note(`Brand ${RUN}`)
+  await page.goto(`${BASE}/${slug}`)
   await page.getByRole('button', { name: 'Show sidebar' }).click()
   await expect(page.getByAltText(`E2E brand logo ${RUN}`)).toHaveAttribute('src', logoUrl)
 })

@@ -20,7 +20,7 @@ import { GoogleSignIn } from '@/components/Frontend/GoogleSignIn'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { announceSavedNote, useNoteList } from '@/components/Frontend/Sidebar'
 import { SAVE_STATUS_TEXT } from '@/components/Frontend/Workspace'
-import { LANDING_NOTE_STORAGE_KEY, NOTE_UNTITLED } from '@/constants'
+import { LANDING_NOTE_STORAGE_KEY, NOTE_TOOLBAR_SLOT_ID, NOTE_UNTITLED } from '@/constants'
 import { getNote, ink, type LoadedNote, logout, noteAccess } from '@/utilities/notes-api'
 
 import { focusRing, quietButton, signInButton } from './styles'
@@ -234,6 +234,12 @@ export const NotePlace = ({
 
 const NotePanel = ({ className }: { className?: string }) => {
   const { close, editorProps, guest, retry, started, status, title } = useLandingNote()
+  const panel = useRef<HTMLElement>(null)
+  // Opened by its button, the note may be mostly below the window's edge; restored after a refresh, the page stays put
+  const { autoFocus } = editorProps
+  useEffect(() => {
+    if (autoFocus) panel.current?.scrollIntoView({ block: 'nearest' })
+  }, [autoFocus])
   return (
     <section
       aria-label="Your note"
@@ -241,6 +247,7 @@ const NotePanel = ({ className }: { className?: string }) => {
         'flex h-[560px] flex-col overflow-hidden bg-background text-left text-foreground',
         className,
       )}
+      ref={panel}
     >
       <div className="flex min-h-[60px] shrink-0 items-center gap-3 border-b border-border py-[7px] pr-2.5 pl-5">
         <span className="truncate">{title}</span>
@@ -256,10 +263,17 @@ const NotePanel = ({ className }: { className?: string }) => {
           Close
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl pt-[clamp(24px,3.4vw,48px)] pb-6">
-          <NoteEditor {...editorProps} />
+      <div className="relative min-h-0 flex-1">
+        <div className="h-full overflow-y-auto">
+          {/* The bottom padding leaves room for the floating note toolbar over the end of the note */}
+          <div className="mx-auto max-w-3xl pt-[clamp(24px,3.4vw,48px)] pb-20">
+            <NoteEditor {...editorProps} toolbarSlotId={NOTE_TOOLBAR_SLOT_ID} />
+          </div>
         </div>
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-3 z-30 flex justify-center px-4"
+          id={NOTE_TOOLBAR_SLOT_ID}
+        />
       </div>
       <div className="flex min-h-[68px] shrink-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-border px-5 py-[11px]">
         <span className="min-w-0 flex-[1_1_200px]">
@@ -279,10 +293,13 @@ const GoogleEnabledContext = createContext(false)
 /** Whether Google sign-in is set up; without it, "Sign in" goes to the login page. */
 export const GoogleEnabled = GoogleEnabledContext.Provider
 
-const SignIn = () =>
+/** `compact`: only "Sign in" on a phone, so the header's first row fits the visitor's notes too. */
+const SignIn = ({ compact = false }: { compact?: boolean }) =>
   useContext(GoogleEnabledContext) ? (
     <GoogleSignIn className={signInButton} next="/">
-      Sign in with Google
+      <span>
+        Sign in<span className={cn(compact && 'max-sm:hidden')}> with Google</span>
+      </span>
     </GoogleSignIn>
   ) : (
     <Link className={signInButton} href="/login">
@@ -328,7 +345,7 @@ export const LandingAccount = () => {
           </button>
         </>
       ) : (
-        <SignIn />
+        <SignIn compact />
       )}
     </div>
   )

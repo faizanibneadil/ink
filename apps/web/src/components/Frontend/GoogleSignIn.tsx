@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import { GOOGLE_START_PATH } from '@/constants'
 
 /** Google's "G" logo, in its own colors (Google's sign-in branding guidelines). */
@@ -31,7 +33,7 @@ export const GoogleSignIn = ({
   className,
   next,
 }: {
-  children: string
+  children: ReactNode
   className: string
   next: string
 }) => (

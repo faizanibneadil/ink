@@ -5,6 +5,7 @@ import {
   getGuestNoteBySlug,
   listGuestNotes,
   removeGuestNotes,
+  updateGuestNote,
 } from './guest-notes'
 
 /*
@@ -131,7 +132,11 @@ export const createInkClient = ({
     const res = await request(`/api/notes/${id}?depth=0`, { headers: noteHeaders(id) })
     if (res.status === 404 || res.status === 403) return null
     if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
-    return loaded((await res.json()) as RawNote)
+    const note = loaded((await res.json()) as RawNote)
+    // A save sent as the page closed can give the note a slug this browser never heard of: without it the note's own
+    // address would not find its secret (getNoteBySlug). Nothing is stored for a note that is not a guest's here
+    updateGuestNote(id, { slug: note.slug, title: note.title || NOTE_UNTITLED })
+    return note
   }
 
   return {
