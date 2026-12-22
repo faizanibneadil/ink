@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { Button } from '@ink/ui/components/button'
 
-import { createInkClient, type InkClient, type InkNote } from './client'
+import { createInkClient, type InkClient, type InkClientOptions, type InkNote } from './client'
 import type { EditorProps, NoteBlock } from './Editor'
 import { getGuestNote } from './guest-notes'
 import { NoteEditor } from './NoteEditor'
@@ -12,8 +12,6 @@ import { type SavedNote, type SaveStatus, useNoteAutosave } from './useNoteAutos
 export type InkNoteEditorProps = Pick<EditorProps, 'onWidthChange' | 'toolbarSlotId' | 'width'> & {
   /** Class of the wrapper around the editor and its status line. */
   className?: string
-  /** The Ink site and credentials notes are saved with. Default: Ink itself (https://ink.devslix.com), as a guest. */
-  client?: InkClient
   /** False: show the note read-only (nothing is saved). */
   editable?: boolean
   /** A new note's starting document (ignored with `noteId`). */
@@ -26,11 +24,15 @@ export type InkNoteEditorProps = Pick<EditorProps, 'onWidthChange' | 'toolbarSlo
   onSaved?: (note: SavedNote) => void
   /** Called as saving starts, ends or fails. */
   onStatusChange?: (status: SaveStatus | null) => void
+  /**
+   * Where and how notes are saved: everything createInkClient takes. `baseUrl` (default https://ink.devslix.com),
+   * `headers` (e.g. an API key, for notes in an Ink account) and `credentials`. Leave it out for guest notes on Ink.
+   * An inline object is fine: the editor only reconnects when a value in it changes.
+   */
+  options?: InkClientOptions
   /** Show the small "Saving… / Saved / Couldn't save · Retry" line under the editor (default true). */
   showStatus?: boolean
 }
-
-let defaultClient: InkClient | undefined
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Couldn't save",
@@ -47,26 +49,30 @@ type Loaded =
 /**
  * Ink's note editor, connected to Ink: every change is saved as an Ink note (useNoteAutosave), so the note opens on
  * Ink with all of its blocks, and Ink's editor shows exactly what was written here. With `noteId` it loads and edits
- * that note; without it, the first change creates a note (a guest note stored in this browser, or the signed-in
- * user's when the client sends an API key).
+ * that note; without it, the first change creates a note (a guest note stored in this browser, or an Ink user's
+ * when `options.headers` sends an API key).
  *
  * ```tsx
- * <InkNoteEditor onNoteCreated={({ id }) => saveTheoryNoteId(id)} noteId={theory.noteId} />
+ * <InkNoteEditor noteId={theory.noteId} onNoteCreated={({ id }) => saveTheoryNoteId(id)} />
+ * <InkNoteEditor options={{ baseUrl: '/api/ink' }} noteId={theory.noteId} />
  * ```
  */
 export const InkNoteEditor = ({
   className,
-  client: clientProp,
   editable = true,
   initialContent,
   noteId,
   onNoteCreated,
   onSaved,
   onStatusChange,
+  options,
   showStatus = true,
   ...editorProps
 }: InkNoteEditorProps) => {
-  const client = clientProp ?? (defaultClient ??= createInkClient())
+  // One client per set of options values (not per object), so a new inline `options` each render changes nothing
+  const optionsKey = JSON.stringify([options?.baseUrl, options?.credentials, options?.headers])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the values, see optionsKey
+  const client = useMemo(() => createInkClient(options), [optionsKey])
   const [loaded, setLoaded] = useState<Loaded>(
     noteId === undefined ? { kind: 'ready', note: null } : { kind: 'loading' },
   )
@@ -147,7 +153,10 @@ const ConnectedEditor = ({
   onStatusChange,
   showStatus,
   ...editorProps
-}: Omit<InkNoteEditorProps, 'client' | 'noteId'> & { client: InkClient; note: InkNote | null }) => {
+}: Omit<InkNoteEditorProps, 'noteId' | 'options'> & {
+  client: InkClient
+  note: InkNote | null
+}) => {
   const { onChange, retry, status } = useNoteAutosave({
     client,
     guest: note ? Boolean(getGuestNote(note.id)) && note.owner === null : false,

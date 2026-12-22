@@ -8,9 +8,9 @@ opens in Ink's own editor with every block intact. Built for places like a playg
 
 | Import | What |
 | --- | --- |
-| `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. |
+| `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. `options` sets the Ink URL and headers. |
 | `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
-| `createInkClient` | Ink's notes API: `createNote`, `getNote`, `getNoteBySlug`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `getMe`. |
+| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `getNoteBySlug`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `getMe`. |
 | `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. |
 | `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
 | `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
@@ -35,24 +35,28 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
    @source '../node_modules/@blocknote/shadcn';
    ```
 
-3. Render it:
+3. Render it. No setup needed: by default notes are saved on Ink (https://ink.devslix.com) as guest notes, kept in
+   this browser with their secret.
 
    ```tsx
    'use client'
-   import { createInkClient, InkNoteEditor } from '@ink/editor'
-
-   // Default: https://ink.devslix.com, as a guest. Created notes are kept in this browser with their secret.
-   const ink = createInkClient()
+   import { InkNoteEditor } from '@ink/editor'
 
    export function TheoryPanel({ noteId, onNoteId }: { noteId?: number; onNoteId: (id: number) => void }) {
      return (
        <InkNoteEditor
-         client={ink}
          noteId={noteId}                         // edit an existing Ink note, or leave it out for a new one
          onNoteCreated={({ id }) => onNoteId(id)} // store the id with your question / solution
        />
      )
    }
+   ```
+
+   To change where or how notes are saved, pass `options` (the same options as `createInkClient`: `baseUrl`,
+   `headers`, `credentials`). An inline object is fine; the editor reconnects only when a value changes.
+
+   ```tsx
+   <InkNoteEditor options={{ baseUrl: 'http://localhost:3000' }} noteId={noteId} />
    ```
 
 4. Allow your site's origin on Ink: add it to `CORS_ORIGINS` (comma-separated) on the Ink Worker (Cloudflare dashboard
@@ -61,11 +65,11 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
 ### Notes in a user's account
 
 Without credentials, notes are **guest notes**: anyone with the note's secret (kept in this browser) can edit it, and
-a user who logs in to Ink on the same site can claim them (`client.claimGuestNotes()`). To create notes in an Ink
+a user who logs in to Ink on the same site can claim them (`createInkClient().claimGuestNotes()`). To create notes in an Ink
 account, send an Ink API key (Payload: `Authorization: users API-Key <key>`):
 
-```ts
-createInkClient({ baseUrl: '/api/ink', headers: { Authorization: `users API-Key ${key}` } })
+```tsx
+<InkNoteEditor options={{ baseUrl: '/api/ink', headers: { Authorization: `users API-Key ${key}` } }} />
 ```
 
 Keep keys on a server: point `baseUrl` at your own backend route that adds the header and forwards to Ink, rather
