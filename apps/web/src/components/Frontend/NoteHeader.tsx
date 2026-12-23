@@ -4,6 +4,7 @@ import { type ChangeEvent, useRef, useState } from 'react'
 import { Button } from '@ink/ui/components/button'
 import { cn } from '@ink/ui/lib/utils'
 
+import { noteColumn } from '@/components/Frontend/NoteCanvas'
 import { ACCEPTED_IMAGE_TYPES } from '@/constants'
 import { normalizeCoverPosition } from '@/utilities/note-header'
 import { uploadImage } from '@/utilities/notes-api'
@@ -19,14 +20,11 @@ const FORMAT = {
 
 /** The top of a note: its cover across the page with the icon over its edge, and the buttons that change them. */
 export const NoteHeader = ({
-  className,
   cover,
   coverPosition,
   icon,
   onChange,
 }: {
-  /** The width of the note's column. */
-  className: string
   cover: string | null
   coverPosition?: number | null
   icon: string | null
@@ -74,8 +72,7 @@ export const NoteHeader = ({
           style={{ objectPosition: `center ${normalizeCoverPosition(coverPosition)}%` }}
         />
       )}
-      {/* The side padding is the note's own (NotePage.tsx) plus the editor's, so the icon lines up with the text */}
-      <div className={cn('mx-auto px-6 md:px-[78px]', className)}>
+      <div className={noteColumn}>
         <div className={cn('flex flex-wrap items-end gap-x-4 gap-y-3', !cover && 'pt-8')}>
           {icon && (
             // eslint-disable-next-line @next/next/no-img-element -- as above

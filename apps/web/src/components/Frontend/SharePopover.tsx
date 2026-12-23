@@ -89,7 +89,7 @@ const COPIED_FOR = 2000
 const noteLink = () => window.location.origin + window.location.pathname
 
 /**
- * The top bar's Share button and its popup: who can see the note, and its link with a copy button.
+ * The header's Share button and its popup: who can see the note, and its link with a copy button.
  *
  * `access`: `owner` may change who can see it; `guest` holds a guest note, which stays Private until the guest logs
  * in; a `reader` of someone else's note only gets the link.
@@ -140,7 +140,7 @@ export const SharePopover = ({
 
   return (
     <Popover>
-      {/* Icon only, named by its tooltip, to leave room in the top bar */}
+      {/* Icon only, named by its tooltip, to leave room in the header */}
       <Tooltip>
         <TooltipTrigger
           render={

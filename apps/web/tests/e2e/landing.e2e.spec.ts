@@ -5,7 +5,7 @@ import config from '../../src/payload.config.js'
 import { deleteAccount, seedAccount, type TestAccount } from '../helpers/loginAs'
 
 /*
- * The landing page's note (src/components/Frontend/Landing/LandingNote.tsx): an empty note ready to write in, saved
+ * The landing page's note (src/components/Frontend/LandingNote.tsx): an empty note ready to write in, saved
  * while the address stays `/`.
  */
 
@@ -31,6 +31,11 @@ const write = async (page: Page, title: string) => {
   await page.keyboard.type(title)
   await saved
   expect(await notesTitled(title)).toHaveLength(1)
+}
+
+const openFromSidebar = async (page: Page, title: string) => {
+  await page.getByRole('button', { name: 'Show sidebar' }).hover()
+  await page.locator('#sidebar').getByRole('link', { name: title }).click()
 }
 
 const notesTitled = async (title: string) => {
@@ -60,7 +65,6 @@ test('a visitor writes on the page: one private guest note, and the address stay
 }) => {
   const title = `Landing ${RUN}`
   await page.goto(BASE)
-  await expect(page.getByRole('button', { name: 'New note' })).toHaveCount(0)
   await write(page, title)
   await expect(page).toHaveURL(`${BASE}/`)
   await expect(note(page)).not.toContainText('Saved')
@@ -68,23 +72,13 @@ test('a visitor writes on the page: one private guest note, and the address stay
   expect(stored).toMatchObject({ visibility: 'private' })
   expect(stored!.owner ?? null).toBeNull()
 
-  // New note: an empty one, with the cursor in it; the first stays in the visitor's notes
-  await page.getByRole('button', { name: 'New note' }).click()
-  await expect(editor(page)).toBeFocused()
-  await expect(editor(page)).not.toContainText(title)
-  await page.getByRole('link', { name: 'Your notes' }).click()
+  // The sidebar lists it at once, and opens it at its own address
+  await openFromSidebar(page, title)
+  await expect(page).toHaveURL(new RegExp(`/landing-${RUN}$`))
   await expect(editor(page)).toContainText(title)
 })
 
-test('Take a note at the end of the page puts the cursor in the note', async ({ page }) => {
-  await page.goto(BASE)
-  await expect(editor(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Take a note' }).click()
-  await expect(editor(page)).toBeFocused()
-  await expect(editor(page)).toBeInViewport()
-})
-
-test('a refresh right after a new title keeps the note, and Your notes opens it', async ({
+test('a refresh right after a new title keeps the note, and the sidebar opens it', async ({
   page,
 }) => {
   await page.goto(BASE)
@@ -95,7 +89,7 @@ test('a refresh right after a new title keeps the note, and Your notes opens it'
   await expect(editor(page)).toContainText(`Early ${RUN} later`)
   await expect(page).toHaveURL(`${BASE}/`)
 
-  await page.getByRole('link', { name: 'Your notes' }).click()
+  await openFromSidebar(page, `Early ${RUN} later`)
   await expect(page).toHaveURL(new RegExp(`/early-${RUN}-later$`))
   await expect(editor(page)).toContainText(`Early ${RUN} later`)
 })

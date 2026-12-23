@@ -5,8 +5,8 @@ import { createNoteSeeder } from '../helpers/seedNotes'
 
 /*
  * The website (src/app/(frontend)): its own root layout, separate from the Payload admin (src/app/(payload), at
- * `/payload`). The landing page is at `/` (its note: landing.e2e.spec.ts), the workspace around each note at its
- * `/<slug>`. Nothing of the Payload admin is loaded on `/`.
+ * `/payload`). The landing page is at `/` (its note: landing.e2e.spec.ts), each note at its `/<slug>`: the same
+ * design, with the sidebar behind the button before the site's name. Nothing of the Payload admin is loaded on `/`.
  */
 
 const BASE = 'http://localhost:3000'
@@ -41,16 +41,18 @@ test.describe('Frontend', () => {
 
     expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle('Ink')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ink is a note editor that runs in your browser')
     await expect(page.locator('.bn-editor')).toBeVisible()
     await expect(page.locator('#sidebar')).toHaveCount(0)
+    // Nothing under the note
+    await expect(page.getByRole('link', { name: 'Your notes' })).toHaveCount(0)
+    await expect(page.locator('footer')).toHaveCount(0)
   })
 
-  test('a note page has the workspace, with a link to the admin in its sidebar', async ({ page }) => {
+  test('a note page shows the note, with a link to the admin in its sidebar', async ({ page }) => {
     await page.goto(noteUrl)
     await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
     // The sidebar starts closed; its admin link shows once it is opened
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
     await expect(page.getByRole('link', { name: 'Admin panel' })).toHaveAttribute('href', '/payload')
   })
 
@@ -89,62 +91,84 @@ test.describe('Frontend', () => {
     await expect(page.getByText(member.username)).toHaveCount(0)
   })
 
-  test('desktop: the sidebar starts closed, opens next to the note and can be resized', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto(noteUrl)
+  for (const where of ['landing page', 'note page']) {
+    test(`${where}: the sidebar opens on hover, a click does not keep it open`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.goto(where === 'landing page' ? BASE : noteUrl)
+      await expect(page.locator('.bn-editor')).toBeVisible()
+      const sidebar = page.locator('#sidebar')
+      await expect(sidebar).toHaveCount(0)
 
-    const sidebar = page.locator('#sidebar')
-    // Closed at first, on every screen
-    expect((await sidebar.boundingBox())?.width ?? 0).toBe(0)
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
-    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
-    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(150)
-    // Only two panels: the sidebar and the note
-    await expect(page.locator('[data-panel]')).toHaveCount(2)
-    await expect(page.locator('#note-panel').getByRole('article', { name: 'Note' })).toContainText('Getting started')
+      await page.getByRole('button', { name: 'Show sidebar' }).hover()
+      await expect(sidebar.getByRole('button', { name: 'New', exact: true })).toBeVisible()
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect(sidebar).toBeVisible()
+      await page.mouse.move(900, 500)
+      await expect(sidebar).toHaveCount(0)
+    })
+  }
 
-    // Drag the sidebar's edge 100px to the right
-    const separator = (await page.locator('#sidebar-separator').boundingBox())!
-    const before = (await sidebar.boundingBox())!.width
-    await page.mouse.move(separator.x + separator.width / 2, 400)
-    await page.mouse.down()
-    await page.mouse.move(separator.x + 100, 400, { steps: 10 })
-    await page.mouse.up()
-    expect((await sidebar.boundingBox())!.width).toBeGreaterThan(before + 50)
-
-    // The button closes it
-    await page.getByRole('button', { name: 'Hide sidebar' }).click()
-    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
-    await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBe(0)
+  test('the sidebar opens when the mouse is on its button before the page has loaded', async ({ page }) => {
+    await page.goto(BASE, { waitUntil: 'commit' })
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
+    await expect(page.locator('#sidebar')).toBeVisible()
   })
 
-  test('mobile: the sidebar floats over the note and a link closes it', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
+  test('desktop: the sidebar can be resized, and keeps its width', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(noteUrl)
+    await expect(page.locator('.bn-editor')).toBeVisible()
+    const sidebar = page.locator('#sidebar')
+    const button = page.getByRole('button', { name: 'Show sidebar' })
+    const width = async () => (await sidebar.boundingBox())!.width
 
-    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
-    expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
-    const noteWidth = (await page.locator('#note-panel').boundingBox())!.width
+    await button.hover()
+    await expect(sidebar.getByRole('link', { name: 'Admin panel' })).toBeVisible()
+    const before = await width()
+    await page.mouse.move(before - 1, 400)
+    await page.mouse.down()
+    await page.mouse.move(before + 99, 400, { steps: 10 })
+    await page.mouse.up()
+    expect(await width()).toBeGreaterThan(before + 50)
+    const after = await width()
 
-    // It floats: the docked panel stays shut and the note keeps its width
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
-    const floating = page.locator('#sidebar-peek')
-    await expect(floating).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeVisible()
-    expect((await page.locator('#sidebar').boundingBox())?.width ?? 0).toBe(0)
-    expect((await page.locator('#note-panel').boundingBox())!.width).toBe(noteWidth)
+    await page.mouse.move(1000, 500)
+    await expect(sidebar).toHaveCount(0)
+    await button.hover()
+    await expect.poll(width).toBe(after)
+  })
 
-    // A tap on one of its links closes it
-    await floating.getByRole('link', { name: 'Folders' }).click()
-    await expect(floating).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+  test('keyboard: Enter opens the sidebar, Escape closes it and returns to the button', async ({ page }) => {
+    await page.goto(noteUrl)
+    await expect(page.locator('.bn-editor')).toBeVisible()
+    const button = page.getByRole('button', { name: 'Show sidebar' })
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('button', { name: 'Hide sidebar' })).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#sidebar')).toHaveCount(0)
+    await expect(button).toBeFocused()
+  })
 
-    // So does a tap outside it
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
-    await expect(floating).toBeVisible()
-    await page.mouse.click(370, 400)
-    await expect(floating).toBeHidden()
+  test.describe('touch', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+    test('a tap opens the sidebar over the note; a link or a tap outside closes it', async ({ page }) => {
+      await page.goto(noteUrl)
+      await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
+      const sidebar = page.locator('#sidebar')
+      const button = page.getByRole('button', { name: 'Show sidebar' })
+
+      await button.tap()
+      await sidebar.getByRole('link', { name: 'Folders' }).tap()
+      await expect(sidebar).toHaveCount(0)
+
+      await button.tap()
+      await expect(sidebar).toBeVisible()
+      await page.touchscreen.tap(370, 400)
+      await expect(sidebar).toHaveCount(0)
+    })
   })
 
   test('an unknown URL is a 404', async ({ page }) => {

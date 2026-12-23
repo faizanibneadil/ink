@@ -122,17 +122,11 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] a
 
 /* ---------------------------------------------------------------- Website */
 
-/** Screens narrower than this (in px) are "mobile": the website's side panels start closed there. */
-export const MOBILE_BREAKPOINT = 768
-
-/** localStorage key of the theme the visitor picked with the top bar's toggle ('light' | 'dark'); unset = the device's. */
+/** localStorage key of the theme the visitor picked with the sidebar's toggle ('light' | 'dark'); unset = the device's. */
 export const THEME_STORAGE_KEY = 'ink-theme'
-
-/** localStorage key of the width the visitor picked for notes in the note toolbar: `'default'` or `'wide'`. */
-export const NOTE_WIDTH_STORAGE_KEY = 'ink-note-width'
 
 /** sessionStorage key of the note written on the landing page in this tab (its id). */
 export const LANDING_NOTE_STORAGE_KEY = 'ink-landing-note'
 
-/** Id of the element at the bottom of the note's panel (Workspace.tsx) that the note toolbar (NoteToolbar.tsx) fills. */
-export const NOTE_TOOLBAR_SLOT_ID = 'note-toolbar-slot'
+/** Fired on `window` to have the open note's last change saved now (NoteCanvas.tsx). */
+export const SAVE_NOTE_EVENT = 'ink-save-note'

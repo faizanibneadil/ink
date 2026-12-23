@@ -8,14 +8,15 @@ import {
   DotsThreeIcon,
   MagnifyingGlassIcon,
   GearSixIcon,
+  SignInIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
+import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { NOTE_UNTITLED } from '@/constants'
 import { cn } from '@ink/ui/lib/utils'
-import type { SiteImage } from '@/utilities/getSiteSettings'
 import {
   listGuestNotes,
   listGuestNotesOnServer,
@@ -24,8 +25,6 @@ import {
   updateGuestNote,
 } from '@ink/editor'
 import { createNote, getNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
-
-export type Brand = { icon: SiteImage | null; logo: SiteImage | null; name: string }
 
 
 /**
@@ -49,33 +48,6 @@ const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
 const itemClass =
   'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
-
-/**
- * The brand, from the Settings global: the site logo if one is set, otherwise the site icon with the site name,
- * otherwise only the name. The images keep the height of a 24px mark.
- */
-export const BrandMark = ({ brand }: { brand: Brand }) => (
-  <div className="flex h-6 min-w-0 items-center gap-2">
-    {brand.logo ? (
-      // eslint-disable-next-line @next/next/no-img-element -- an uploaded file of any size; next/image needs its size
-      <img
-        alt={brand.logo.alt || brand.name}
-        className="h-6 w-auto max-w-40 object-contain"
-        src={brand.logo.url}
-      />
-    ) : (
-      <>
-        {brand.icon && (
-          // eslint-disable-next-line @next/next/no-img-element -- as above
-          <img alt="" className="size-6 object-contain" src={brand.icon.url} />
-        )}
-        <span className="truncate font-heading text-base font-semibold tracking-wide">
-          {brand.name}
-        </span>
-      </>
-    )}
-  </div>
-)
 
 /*
  * The logged-in user's notes, kept for the whole visit outside the sidebar: the sidebar is mounted again each time it
@@ -142,7 +114,7 @@ if (typeof window !== 'undefined') {
  * The visitor's notes, as the sidebar lists them: a guest's from this browser's storage (newest first), a logged-in user's own notes
  * from the API (last changed first, loaded once: see `myNotes`). `null` while they are loading.
  */
-export const useNoteList = (): NoteListItem[] | null => {
+const useNoteList = (): NoteListItem[] | null => {
   const { loading, user } = useSession()
   const guestNotes = useSyncExternalStore(
     subscribeToGuestNotes,
@@ -177,7 +149,7 @@ export const useNoteList = (): NoteListItem[] | null => {
   return mine?.userId === user.id ? mine.notes : null
 }
 
-/** The sidebar under its top bar: the main menu, the visitor's notes, and the admin link at the bottom. */
+/** The sidebar under its top row: the main menu, the visitor's notes, and at the bottom the theme and the admin. */
 export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -294,6 +266,13 @@ export const Sidebar = () => {
       </div>
 
       <div className="border-t border-sidebar-border p-2">
+        {!loading && !user && (
+          <Link className={itemClass} href="/login">
+            <SignInIcon />
+            Log in with a password
+          </Link>
+        )}
+        <ThemeToggle className={cn(itemClass, 'w-full')} />
         <Link className={itemClass} href="/payload">
           <GearSixIcon />
           Admin panel

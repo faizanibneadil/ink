@@ -149,59 +149,53 @@
 
 /* ---------------------------------------------------------------- Website layout */
 
-/* The page fills the screen: the workspace (inline `height: 100%`) takes the height of <main> */
+/* <main> fills the screen, for the pages that take its height (`min-h-full`) */
 body > main {
   height: 100vh;
   height: 100dvh;
 }
 
-/* The landing page's note (Landing/LandingNote.tsx): bare text on the page, its left edge in line with the text below;
-   the block handles sit in the margin. The first line is a title, and an empty note says what goes where */
-.landing-note {
-  --landing-title: clamp(34px, 3.4vw, 46px);
-  --landing-hint: #6e7a73;
+/* A note on its page (NoteCanvas.tsx): bare text, with the block handles in the margin. The first line is a title, and an empty note says what goes where */
+.note-canvas {
+  --note-title: clamp(34px, 3.4vw, 46px);
+  --note-hint: #6e7a73;
 }
 
-.dark .landing-note {
-  --landing-hint: var(--muted-foreground);
+.dark .note-canvas {
+  --note-hint: var(--muted-foreground);
 }
 
-.landing-note .note-editor.bn-container .bn-editor {
-  min-height: 600px;
+.note-canvas .note-editor.bn-container .bn-editor {
+  /* The rest of the screen under the header, so a click anywhere below the text lands in the note */
+  min-height: max(400px, calc(100dvh - 164px));
   padding-inline: 0;
   font-size: 17px;
 }
 
-@media (max-width: 760px) {
-  .landing-note .note-editor.bn-container .bn-editor {
-    min-height: 520px;
-  }
-}
-
-.landing-note [data-content-type='heading'][data-level='1'],
-.landing-note .bn-block-content[data-content-type='heading']:not([data-level]) {
-  --level: var(--landing-title);
+.note-canvas [data-content-type='heading'][data-level='1'],
+.note-canvas .bn-block-content[data-content-type='heading']:not([data-level]) {
+  --level: var(--note-title);
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
-.landing-note .bn-block-content[data-content-type='paragraph'] {
+.note-canvas .bn-block-content[data-content-type='paragraph'] {
   line-height: 1.65;
 }
 
-.landing-note .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
-  color: var(--landing-hint);
+.note-canvas .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+  color: var(--note-hint);
   font-style: normal;
 }
 
-.landing-note
+.note-canvas
   .bn-block-outer:first-child
   > .bn-block
   > [data-content-type='heading']:has(.ProseMirror-trailingBreak:only-child)::after {
   content: 'Untitled' !important;
 }
 
-.landing-note
+.note-canvas
   .bn-block-outer:nth-child(2):last-child
   > .bn-block
   > [data-content-type='paragraph']:has(.ProseMirror-trailingBreak:only-child)::after {
@@ -209,36 +203,15 @@ body > main {
 }
 
 /* While the editor loads, the title's hint already shows */
-.landing-note [aria-busy='true']::before {
+.note-canvas [aria-busy='true']::before {
   content: 'Untitled';
-  font: 700 var(--landing-title) / 1.1 var(--font-heading);
+  font: 700 var(--note-title) / 1.1 var(--font-heading);
   letter-spacing: -0.02em;
-  color: var(--landing-hint);
+  color: var(--note-hint);
 }
 
-/* Resize handle between the sidebar and the note: a 1px line with a wider grab area (Workspace.tsx) */
-.workspace__separator {
-  position: relative;
-  width: 1px;
-  background: var(--sidebar-border);
-  outline: none;
-  transition: background-color 0.15s;
-}
-
-.workspace__separator::after {
-  content: '';
-  position: absolute;
-  inset: 0 -4px;
-}
-
-.workspace__separator[data-separator='hover'],
-.workspace__separator[data-separator='active'],
-.workspace__separator:focus-visible {
-  background: var(--primary);
-}
-
-/* Right edge of the floating sidebar (Workspace.tsx): a wide grab area, and a line like the docked sidebar's edge */
-.peek__resizer {
+/* Right edge of the sidebar (SiteSidebar.tsx): a wide grab area, and a line */
+.sidebar__resizer {
   position: absolute;
   inset-block: 0;
   right: -4px;
@@ -248,7 +221,7 @@ body > main {
   touch-action: none;
 }
 
-.peek__resizer::after {
+.sidebar__resizer::after {
   content: '';
   position: absolute;
   inset-block: 0;
@@ -258,8 +231,8 @@ body > main {
   transition: background-color 0.15s;
 }
 
-.peek__resizer:hover::after,
-.peek__resizer:active::after,
-.peek__resizer:focus-visible::after {
+.sidebar__resizer:hover::after,
+.sidebar__resizer:active::after,
+.sidebar__resizer:focus-visible::after {
   background: var(--primary);
 }

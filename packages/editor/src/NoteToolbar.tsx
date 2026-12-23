@@ -130,7 +130,7 @@ const ToolButton = ({
 /**
  * The floating toolbar at the bottom of the note: the note's width (wide / default) and, while the note can be edited,
  * the fonts of its headings and paragraphs. Icons only; each is named by a tooltip. With `slotId`, drawn into the
- * element with that id (Ink's note panel, Workspace.tsx), so it stays at the bottom of the panel however the note
+ * element with that id, so it can stay at the bottom of a panel however the note
  * scrolls; without it, drawn right under the editor.
  */
 export const NoteToolbar = ({

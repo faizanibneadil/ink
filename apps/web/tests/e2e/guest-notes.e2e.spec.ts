@@ -22,8 +22,8 @@ const other: TestAccount = { password: 'e2e-pass-1234', role: 'user', username: 
 
 const noteIds: number[] = []
 const seed = createNoteSeeder()
-/** The address of a note of `other`, shared by link: the way into the workspace (`/` is the landing page). */
-let workspaceUrl: string
+/** The address of a note of `other`, shared by link: a page with a note that is not the visitor's. */
+let sharedUrl: string
 
 test.afterAll(async () => {
   await seed.cleanup()
@@ -38,7 +38,8 @@ test.afterAll(async () => {
 const editor = (page: Page) => page.locator('.bn-editor')
 
 /** A note's address: `/<slug>` (any path but the home page and /login). */
-const isNotePath = (url: URL) => /^\/[a-z0-9][a-z0-9_-]*$/.test(url.pathname) && url.pathname !== '/login'
+const isNotePath = (url: URL) =>
+  /^\/[a-z0-9][a-z0-9_-]*$/.test(url.pathname) && url.pathname !== '/login'
 
 /** The id of the note at the page's address. */
 const noteIdAt = async (page: Page) => {
@@ -55,9 +56,9 @@ const noteIdAt = async (page: Page) => {
   return docs[0].id
 }
 
-/** From a page with the sidebar, opens it and clicks New; resolves to the new note's id once its page is open. */
+/** Opens the sidebar and clicks New; resolves to the new note's id once its page is open. */
 const newNote = async (page: Page) => {
-  await page.getByRole('button', { name: 'Show sidebar' }).click()
+  await page.getByRole('button', { name: 'Show sidebar' }).hover()
   const before = page.url()
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.waitForURL((url) => url.href !== before && isNotePath(url))
@@ -67,16 +68,19 @@ const newNote = async (page: Page) => {
   return id
 }
 
+/** The next save that succeeds: the page itself says nothing about saving. */
+const nextSave = (page: Page) =>
+  page.waitForResponse((res) => res.request().method() === 'PATCH' && res.ok(), { timeout: 10000 })
+
 /** Types into the (empty) note and waits for the save. */
 const write = async (page: Page, lines: string[]) => {
-  await editor(page).click()
+  const saved = nextSave(page)
+  await editor(page).click({ position: { x: 20, y: 20 } })
   for (const [index, line] of lines.entries()) {
     if (index) await page.keyboard.press('Enter')
     await page.keyboard.type(line)
   }
-  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible({
-    timeout: 10000,
-  })
+  await saved
 }
 
 const login = async (page: Page, account: TestAccount) => {
@@ -92,18 +96,17 @@ test.describe('Guest notes', () => {
   test.beforeAll(async () => {
     await seedAccount(member)
     const { id } = await seedAccount(other)
-    workspaceUrl = `${BASE}/${(await seed.note(`Workspace ${RUN}`, { owner: id })).slug}`
+    sharedUrl = `${BASE}/${(await seed.note(`Shared ${RUN}`, { owner: id })).slug}`
   })
 
   test('a guest writes a note, reloads, and keeps it after logging in', async ({
     browser,
     page,
   }) => {
-    await page.goto(workspaceUrl)
+    await page.goto(sharedUrl)
     const id = await newNote(page)
 
     await write(page, ['Shopping list', 'Milk and bread'])
-    await expect(page.locator('header')).toContainText('Shopping list')
 
     // The note's address is its slug, made from the title; the secret is only in this browser, never in the URL
     await expect(page).toHaveURL(/\/shopping-list(-[0-9a-z]+)?$/)
@@ -119,7 +122,7 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText('Milk and bread')
 
     // The sidebar lists it, highlighted
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
     await expect(page.getByRole('link', { name: 'Shopping list' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -137,8 +140,8 @@ test.describe('Guest notes', () => {
     await expect(strangerPage.getByText("This note doesn't exist or is private.")).toBeVisible()
     await stranger.close()
 
-    // Sign in from the top bar: the note is claimed into the account
-    await page.getByRole('link', { name: 'Sign In', exact: true }).click()
+    // Sign in from the header: the note is claimed into the account
+    await page.locator('header').getByRole('link', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(`${BASE}/login?next=${encodeURIComponent(path)}`)
     await login(page, member)
     await page.waitForURL(`${BASE}${path}`)
@@ -146,7 +149,7 @@ test.describe('Guest notes', () => {
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
     expect(await guestNotes(page)).toBeNull()
 
-    await page.getByRole('button', { name: 'Show sidebar' }).click()
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
     await expect(page.getByRole('link', { name: 'Shopping list' })).toBeVisible()
 
     const payload = await getPayload({ config })
@@ -162,7 +165,7 @@ test.describe('Guest notes', () => {
     await login(page, member)
     await page.waitForURL(`${BASE}/`)
 
-    await page.goto(workspaceUrl)
+    await page.goto(sharedUrl)
     await newNote(page)
     await write(page, ['Member note', 'Only mine'])
     await expect(page).toHaveURL(/\/member-note(-[0-9a-z]+)?$/)
@@ -206,7 +209,7 @@ test.describe('Guest notes', () => {
   })
 
   test('a failed save keeps the text and Retry saves it', async ({ page }) => {
-    await page.goto(workspaceUrl)
+    await page.goto(sharedUrl)
     const id = await newNote(page)
 
     let fail = true
@@ -215,14 +218,15 @@ test.describe('Guest notes', () => {
     )
     await editor(page).click()
     await page.keyboard.type('Keep me')
-    await expect(page.getByRole('status').filter({ hasText: "Couldn't save" })).toBeVisible({
+    await expect(page.getByRole('alert').filter({ hasText: "Couldn't save" })).toBeVisible({
       timeout: 10000,
     })
     await expect(editor(page)).toContainText('Keep me')
 
     fail = false
+    const saved = nextSave(page)
     await page.getByRole('button', { name: 'Retry' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
+    await saved
     await page.reload()
     await expect(editor(page)).toContainText('Keep me')
   })
