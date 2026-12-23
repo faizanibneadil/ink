@@ -1,0 +1,120 @@
+'use client'
+import { useState } from 'react'
+
+import { MagnifyingGlassIcon } from '@phosphor-icons/react'
+import Link from 'next/link'
+
+import { GoogleSignIn } from '@/components/Frontend/GoogleSignIn'
+import { useSession } from '@/components/Frontend/SessionProvider'
+import type { SiteImage } from '@/utilities/getSiteSettings'
+import { logout } from '@/utilities/notes-api'
+import { cn } from '@ink/ui/lib/utils'
+
+const focusRing = 'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700'
+
+const accountButton = cn(
+  'inline-flex min-h-11 items-center gap-2.5 rounded-[10px] px-3.5 font-medium whitespace-nowrap',
+  focusRing,
+)
+const signInButton = cn(
+  accountButton,
+  'border border-[#c4c9c6] bg-white text-[#1f1f1f] hover:bg-neutral-50 [&_svg]:size-[18px]',
+)
+
+/** The header's right side: signing in, or only "Log out". Google's button needs its secrets; without them, /login. */
+const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string }) => {
+  const { loading, user } = useSession()
+  const [loggingOut, setLoggingOut] = useState(false)
+
+  if (loading) return null
+  if (user) {
+    return (
+      <button
+        className={cn(accountButton, 'cursor-pointer hover:underline')}
+        disabled={loggingOut}
+        onClick={async () => {
+          setLoggingOut(true)
+          await logout().catch(() => {})
+          window.location.reload()
+        }}
+        type="button"
+      >
+        Log out
+      </button>
+    )
+  }
+  return googleEnabled ? (
+    <GoogleSignIn className={signInButton} next={next}>
+      Sign in with Google
+    </GoogleSignIn>
+  ) : (
+    <Link className={signInButton} href={`/login?${new URLSearchParams({ next })}`}>
+      Sign in
+    </Link>
+  )
+}
+
+/**
+ * The header of the landing page and the search page: Ink, the search of Public notes, and signing in. `next` is the
+ * page's own address, where signing in comes back to.
+ */
+export const SiteHeader = ({
+  googleEnabled,
+  logo,
+  next,
+  query = '',
+}: {
+  googleEnabled: boolean
+  logo: SiteImage | null
+  next: string
+  query?: string
+}) => (
+  <header className="grid min-h-[68px] grid-cols-[1fr_minmax(0,440px)_1fr] items-center gap-x-6 gap-y-3 px-6 py-3 max-[760px]:grid-cols-[1fr_auto] max-[760px]:px-5">
+    <Link
+      aria-label="Ink, home"
+      className={cn(
+        'justify-self-start rounded-md font-heading text-[28px] leading-[44px] font-bold tracking-[-0.02em]',
+        focusRing,
+      )}
+      href="/"
+    >
+      {logo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- an uploaded file of any size; next/image needs its size
+        <img alt={logo.alt} className="h-8 w-auto max-w-40 object-contain" src={logo.url} />
+      ) : (
+        'Ink'
+      )}
+    </Link>
+    {/* A plain form: it works before the page's scripts have loaded, and leaving the page saves the open note */}
+    <form
+      action="/search"
+      className="flex items-center rounded-[12px] bg-[#f3f5f3] pl-4 focus-within:outline-2 focus-within:outline-green-700 max-[760px]:col-span-full max-[760px]:row-start-2 dark:bg-muted"
+      role="search"
+    >
+      <input
+        aria-label="Search public notes"
+        className="h-[42px] min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#5f6b64] dark:placeholder:text-muted-foreground"
+        defaultValue={query}
+        // The next search shows its own words, also when the browser keeps this page
+        key={query}
+        maxLength={200}
+        name="q"
+        placeholder="Search public notes"
+        type="search"
+      />
+      <button
+        aria-label="Search"
+        className={cn(
+          'grid h-[42px] w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] text-green-800 dark:text-green-500',
+          focusRing,
+        )}
+        type="submit"
+      >
+        <MagnifyingGlassIcon className="size-5" weight="bold" />
+      </button>
+    </form>
+    <div className="min-h-11 justify-self-end">
+      <Account googleEnabled={googleEnabled} next={next} />
+    </div>
+  </header>
+)

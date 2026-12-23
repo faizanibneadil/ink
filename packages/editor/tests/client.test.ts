@@ -44,6 +44,19 @@ describe('createInkClient', () => {
     expect(new Headers(init!.headers).get(NOTE_SECRET_HEADER)).toBe('s3cret')
   })
 
+  it("brings a guest note's stored slug and title up to date when it loads", async () => {
+    const client = createInkClient({ baseUrl: '' })
+    fetchMock.mockResolvedValueOnce(
+      json({ doc: { createdAt: 'now', id: 7, secret: 's3cret', slug: 'theory', title: 'Theory' } }),
+    )
+    await client.createNote('Theory')
+    fetchMock.mockResolvedValueOnce(json({ id: 7, owner: null, slug: 'proof', title: 'Proof' }))
+    await client.getNote(7)
+    expect(listGuestNotes()).toEqual([
+      expect.objectContaining({ id: 7, secret: 's3cret', slug: 'proof', title: 'Proof' }),
+    ])
+  })
+
   it('sends its own headers (an API key) with every request', async () => {
     const client = createInkClient({ baseUrl: '', headers: { Authorization: 'users API-Key k' } })
     fetchMock.mockResolvedValue(

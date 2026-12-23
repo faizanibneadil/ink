@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
+import { createNoteSeeder } from '../helpers/seedNotes'
+
 /*
  * The website's keyboard shortcuts (src/components/Frontend/Workspace.tsx): ⌘B / Ctrl+B toggles the sidebar, Escape
  * closes the floating one. The shortcut listener is added once, not again while the sidebar is resized.
@@ -8,6 +10,14 @@ import { expect, type Page, test } from '@playwright/test'
 const BASE = 'http://localhost:3000'
 
 const sidebarWidth = async (page: Page) => (await page.locator('#sidebar').boundingBox())?.width ?? 0
+
+const seed = createNoteSeeder()
+let noteUrl: string
+
+test.beforeAll(async () => {
+  noteUrl = `${BASE}/${(await seed.note(`Shortcuts ${Date.now().toString(36)}`)).slug}`
+})
+test.afterAll(() => seed.cleanup())
 
 test.beforeEach(async ({ page }) => {
   // Counts the `keydown` listeners added to the document
@@ -21,8 +31,10 @@ test.beforeEach(async ({ page }) => {
     }) as typeof document.addEventListener
   })
   await page.setViewportSize({ height: 800, width: 1280 })
-  await page.goto(BASE)
+  await page.goto(noteUrl)
   await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
+  // The editor adds its own listeners when it loads
+  await expect(page.locator('.bn-editor')).toBeVisible()
 })
 
 test('Ctrl+B toggles the sidebar, which reopens at the width it was resized to', async ({ page }) => {

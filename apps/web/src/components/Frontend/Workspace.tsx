@@ -20,7 +20,6 @@ import { usePathname } from 'next/navigation'
 import type { SaveStatus } from '@ink/editor'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
-import { SharePopover } from '@/components/Frontend/SharePopover'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { Button, buttonVariants } from '@ink/ui/components/button'
 import { Kbd } from '@ink/ui/components/kbd'
@@ -54,35 +53,35 @@ export type { SaveStatus }
 
 /** What the page shows in the top bar. Set with <WorkspaceTopBar>. */
 export type TopBar = {
-  /** Set on a guest note's page: Share is locked. */
-  guestNoteId?: number
   /** Retry after a failed save ("Couldn't save"). Keep it the same function between renders. */
   onRetry?: () => void
   saveStatus?: SaveStatus | null
+  /** The note's Share button (SharePopover). Keep it the same element between renders. */
+  share?: ReactNode
   title: string
 }
 
 const TopBarContext = createContext<(bar: TopBar | null) => void>(() => {})
 
 /**
- * Sets the top bar of the Workspace around it (title, save status, locked Share) while it is mounted. Renders nothing.
+ * Sets the top bar of the Workspace around it (title, save status, Share) while it is mounted. Renders nothing.
  */
-export const WorkspaceTopBar = ({ guestNoteId, onRetry, saveStatus, title }: TopBar) => {
+export const WorkspaceTopBar = ({ onRetry, saveStatus, share, title }: TopBar) => {
   const setTopBar = useContext(TopBarContext)
   useEffect(() => {
-    setTopBar({ guestNoteId, onRetry, saveStatus, title })
-  }, [guestNoteId, onRetry, saveStatus, setTopBar, title])
+    setTopBar({ onRetry, saveStatus, share, title })
+  }, [onRetry, saveStatus, setTopBar, share, title])
   useEffect(() => () => setTopBar(null), [setTopBar])
   return null
 }
 
-const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
+export const SAVE_STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Couldn't save",
   saved: 'Saved',
   saving: 'Saving…',
 }
 
-/** "Sign In" for a guest; the username and "Log out" for a logged-in user. Nothing while the visitor is not known. */
+/** "Sign In" for a guest, "Log out" for a logged-in user. Nothing while the visitor is not known. */
 const Account = () => {
   const { loading, user } = useSession()
   const [loggingOut, setLoggingOut] = useState(false)
@@ -106,27 +105,19 @@ const Account = () => {
     )
   }
   return (
-    <div className="flex items-center gap-1">
-      <span
-        className="hidden max-w-32 truncate px-1 text-sm text-muted-foreground sm:inline"
-        title={user.username}
-      >
-        {user.username}
-      </span>
-      <Button
-        className="text-sm font-normal"
-        disabled={loggingOut}
-        onClick={async () => {
-          setLoggingOut(true)
-          await logout().catch(() => {})
-          window.location.reload()
-        }}
-        size="sm"
-        variant="outline"
-      >
-        Log out
-      </Button>
-    </div>
+    <Button
+      className="text-sm font-normal"
+      disabled={loggingOut}
+      onClick={async () => {
+        setLoggingOut(true)
+        await logout().catch(() => {})
+        window.location.reload()
+      }}
+      size="sm"
+      variant="outline"
+    >
+      Log out
+    </Button>
   )
 }
 
@@ -365,7 +356,7 @@ export const Workspace = ({
                 )}
                 <div className="ml-auto flex items-center gap-1">
                   <ThemeToggle />
-                  <SharePopover locked={topBar?.guestNoteId !== undefined} />
+                  {topBar?.share}
                   <Account />
                 </div>
               </header>

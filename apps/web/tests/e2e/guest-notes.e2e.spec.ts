@@ -4,6 +4,7 @@ import { getPayload } from 'payload'
 import { GUEST_NOTES_STORAGE_KEY } from '../../src/constants.js'
 import config from '../../src/payload.config.js'
 import { deleteAccount, seedAccount, type TestAccount } from '../helpers/loginAs'
+import { createNoteSeeder } from '../helpers/seedNotes'
 
 /*
  * Guest notes on the website: a visitor who is not logged in writes a note, keeps it across reloads, then logs in on
@@ -20,8 +21,12 @@ const member: TestAccount = {
 const other: TestAccount = { password: 'e2e-pass-1234', role: 'user', username: `e2e-other-${RUN}` }
 
 const noteIds: number[] = []
+const seed = createNoteSeeder()
+/** The address of a note of `other`, shared by link: the way into the workspace (`/` is the landing page). */
+let workspaceUrl: string
 
 test.afterAll(async () => {
+  await seed.cleanup()
   const payload = await getPayload({ config })
   for (const id of noteIds) {
     await payload.delete({ collection: 'notes', id, overrideAccess: true }).catch(() => {})
@@ -50,11 +55,12 @@ const noteIdAt = async (page: Page) => {
   return docs[0].id
 }
 
-/** Opens the sidebar and clicks New; resolves to the new note's id once its page is open. */
+/** From a page with the sidebar, opens it and clicks New; resolves to the new note's id once its page is open. */
 const newNote = async (page: Page) => {
   await page.getByRole('button', { name: 'Show sidebar' }).click()
+  const before = page.url()
   await page.getByRole('button', { name: 'New', exact: true }).click()
-  await page.waitForURL(isNotePath)
+  await page.waitForURL((url) => url.href !== before && isNotePath(url))
   const id = await noteIdAt(page)
   noteIds.push(id)
   await expect(editor(page)).toBeVisible()
@@ -85,14 +91,15 @@ const guestNotes = (page: Page) =>
 test.describe('Guest notes', () => {
   test.beforeAll(async () => {
     await seedAccount(member)
-    await seedAccount(other)
+    const { id } = await seedAccount(other)
+    workspaceUrl = `${BASE}/${(await seed.note(`Workspace ${RUN}`, { owner: id })).slug}`
   })
 
   test('a guest writes a note, reloads, and keeps it after logging in', async ({
     browser,
     page,
   }) => {
-    await page.goto(BASE)
+    await page.goto(workspaceUrl)
     const id = await newNote(page)
 
     await write(page, ['Shopping list', 'Milk and bread'])
@@ -155,6 +162,7 @@ test.describe('Guest notes', () => {
     await login(page, member)
     await page.waitForURL(`${BASE}/`)
 
+    await page.goto(workspaceUrl)
     await newNote(page)
     await write(page, ['Member note', 'Only mine'])
     await expect(page).toHaveURL(/\/member-note(-[0-9a-z]+)?$/)
@@ -162,6 +170,20 @@ test.describe('Guest notes', () => {
     expect(await guestNotes(page)).toBeNull()
     await page.reload()
     await expect(editor(page)).toContainText('Only mine')
+
+    // Private until its owner shares it: a stranger gets nothing, then the note at its link
+    const strangerContext = await browser.newContext()
+    const strangerPage = await strangerContext.newPage()
+    await strangerPage.goto(`${BASE}${path}`)
+    await expect(strangerPage.getByText("This note doesn't exist or is private.")).toBeVisible()
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(page.getByRole('radio', { name: 'Private' })).toBeChecked()
+    await page.getByRole('radio', { name: 'Link' }).click()
+    await expect(page.getByRole('textbox', { name: 'Link' })).toHaveValue(`${BASE}${path}`)
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeEnabled()
+    await strangerPage.reload()
+    await expect(editor(strangerPage)).toContainText('Only mine')
+    await strangerContext.close()
 
     // Another user: read-only, no save request
     const otherContext = await browser.newContext()
@@ -184,7 +206,7 @@ test.describe('Guest notes', () => {
   })
 
   test('a failed save keeps the text and Retry saves it', async ({ page }) => {
-    await page.goto(BASE)
+    await page.goto(workspaceUrl)
     const id = await newNote(page)
 
     let fail = true
@@ -203,23 +225,6 @@ test.describe('Guest notes', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible()
     await page.reload()
     await expect(editor(page)).toContainText('Keep me')
-  })
-
-  test('typing in the home page\'s Getting started note saves it as a new note', async ({ page }) => {
-    await page.goto(BASE)
-    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
-    await editor(page).getByRole('heading', { name: 'Getting started' }).click()
-    await page.keyboard.press('End')
-    await page.keyboard.type(' today')
-    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible({
-      timeout: 10000,
-    })
-    // The address became the note's own, without reloading the editor
-    await expect(page).toHaveURL(/\/getting-started-today(-[0-9a-z]+)?$/)
-    noteIds.push(await noteIdAt(page))
-    await page.keyboard.type('!')
-    await page.reload()
-    await expect(editor(page)).toContainText('Getting started today')
   })
 
   test('a note that does not exist is a 404', async ({ page }) => {

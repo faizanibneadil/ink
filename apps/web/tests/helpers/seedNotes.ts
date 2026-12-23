@@ -62,12 +62,13 @@ export const createNoteSeeder = () => {
     },
     async note(
       title: string,
-      data: { cover?: number; coverPosition?: number; icon?: number } = {},
+      data: { content?: unknown[]; cover?: number; coverPosition?: number; icon?: number; owner?: number; visibility?: Note['visibility'] } = {},
     ): Promise<Note> {
       const doc = await (await getClient()).create({
         collection: 'notes',
         // The slug field cleans up the title (src/utilities/note-slug.ts)
-        data: { slug: title, ...data } as RequiredDataFromCollectionSlug<'notes'>,
+        // Link: anyone can open it at its address, as the tests do
+        data: { slug: title, visibility: 'link', ...data } as RequiredDataFromCollectionSlug<'notes'>,
         overrideAccess: true,
       })
       notes.push(doc.id)
