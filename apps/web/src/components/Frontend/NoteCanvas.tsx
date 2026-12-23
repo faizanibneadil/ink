@@ -37,19 +37,19 @@ export const NoteCanvas = ({
     return () => window.removeEventListener(SAVE_NOTE_EVENT, save)
   }, [flush])
 
+  const written = Array.isArray(content) && content.length > 0
+
   return (
-    <section aria-label={label} className={cn('note-canvas flex flex-col', className)}>
+    <section
+      aria-label={label}
+      className={cn('note-canvas flex flex-col', className)}
+      data-empty={(editable && !written) || undefined}
+    >
       {children}
       {/* The slot is not on the page, so the note toolbar is left out: the fonts are in the menu of selected text */}
       <NoteEditor
         editable={editable}
-        initialContent={
-          Array.isArray(content) && content.length
-            ? (content as NoteBlock[])
-            : editable
-              ? NEW_NOTE
-              : null
-        }
+        initialContent={written ? (content as NoteBlock[]) : editable ? NEW_NOTE : null}
         onChange={editable ? onChange : undefined}
         toolbarSlotId="no-note-toolbar"
       />

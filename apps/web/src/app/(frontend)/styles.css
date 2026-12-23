@@ -158,7 +158,15 @@ body > main {
 /* A note on its page (NoteCanvas.tsx): bare text, with the block handles in the margin. The first line is a title, and an empty note says what goes where */
 .note-canvas {
   --note-title: clamp(34px, 3.4vw, 46px);
+  --note-title-hint: 'Write anything';
+  --note-text-hint: 'Class notes, a to-do list, meeting points or a draft to share. Type / for blocks.';
   --note-hint: #6e7a73;
+}
+
+/* The hints invite to write, so not for a reader */
+.note-canvas [contenteditable='false'] {
+  --note-title-hint: none;
+  --note-text-hint: none;
 }
 
 .dark .note-canvas {
@@ -192,19 +200,19 @@ body > main {
   .bn-block-outer:first-child
   > .bn-block
   > [data-content-type='heading']:has(.ProseMirror-trailingBreak:only-child)::after {
-  content: 'Untitled' !important;
+  content: var(--note-title-hint) !important;
 }
 
 .note-canvas
   .bn-block-outer:nth-child(2):last-child
   > .bn-block
   > [data-content-type='paragraph']:has(.ProseMirror-trailingBreak:only-child)::after {
-  content: 'Write something, or type / for blocks' !important;
+  content: var(--note-text-hint) !important;
 }
 
-/* While the editor loads, the title's hint already shows */
-.note-canvas [aria-busy='true']::before {
-  content: 'Untitled';
+/* While the editor of an empty note loads, the title's hint already shows */
+.note-canvas[data-empty] [aria-busy='true']::before {
+  content: var(--note-title-hint);
   font: 700 var(--note-title) / 1.1 var(--font-heading);
   letter-spacing: -0.02em;
   color: var(--note-hint);
