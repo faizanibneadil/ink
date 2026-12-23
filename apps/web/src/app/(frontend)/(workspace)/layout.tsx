@@ -8,7 +8,7 @@ import { getSiteSettings } from '@/utilities/getSiteSettings'
 export const dynamic = 'force-dynamic'
 
 /**
- * The workspace (sidebar + note panel) around the home page and every note page. A layout, so moving between notes
+ * The workspace (sidebar + note panel) around every note page. A layout, so moving between notes
  * keeps the sidebar as it is (open, its width) instead of rebuilding it. Each page sets the top bar's title with
  * <WorkspaceTopBar>.
  */

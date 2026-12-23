@@ -6,6 +6,7 @@ import { NOTE_SECRET_HEADER, NOTE_SLUG_MAX_LENGTH } from '@/constants'
 import config from '@/payload.config'
 import type { Note, User } from '@/payload-types'
 import { slugifyText } from '@/utilities/note-slug'
+import { findPublicNotes } from '@/utilities/public-notes'
 import { idOf } from '../helpers/ids'
 
 /*
@@ -147,7 +148,6 @@ describe('Note owners', () => {
     expect(idOf(byAdmin.body.doc.owner)).toBe(bob.user.id)
   })
 
-  // A readable note someone may not change: 403 (Payload's answer when the note exists but access says no)
   it('a user edits and deletes only their own notes; an admin edits all notes', async () => {
     const note = await seedNote(`${RUN} owned by alice`, { owner: alice.user.id })
 
@@ -186,11 +186,59 @@ describe('Note owners', () => {
     ).toBe(200)
   })
 
-  it('every non-guest note stays publicly readable', async () => {
-    const note = await seedNote(`${RUN} public`, { owner: alice.user.id })
-    const res = await api('GET', `/notes/${note.id}`)
-    expect(res.status).toBe(200)
-    expect(res.body.id).toBe(note.id)
+  it('a new note is Private: only its owner and admins read it', async () => {
+    const created = await api('POST', '/notes', {
+      body: { title: `${RUN} mine` },
+      token: alice.token,
+    })
+    const { id, slug, visibility } = created.body.doc
+    noteIds.push(id)
+    expect(visibility).toBe('private')
+    for (const [token, status] of [
+      [undefined, 404],
+      [bob.token, 404],
+      [alice.token, 200],
+      [admin.token, 200],
+    ] as const) {
+      expect((await api('GET', `/notes/${id}`, { token })).status).toBe(status)
+      expect((await api('GET', `/notes/by-slug/${slug}`, { token })).status).toBe(status)
+    }
+  })
+
+  it('Link: opens at its link, and is in no list and under no id; Public: everywhere', async () => {
+    const note = await seedNote(`${RUN} shared`, { owner: alice.user.id })
+    const share = (visibility: string, token?: string) =>
+      api('PATCH', `/notes/${note.id}`, { body: { visibility }, token })
+    /** What a stranger gets: by the link, by id, in a list, and through GraphQL. */
+    const seen = async () => {
+      const query = `{ Notes(where: { id: { equals: ${note.id} } }) { docs { id } } }`
+      const link = await api('GET', `/notes/by-slug/${note.slug}`)
+      expect(link.body?.secret).toBeUndefined()
+      return [
+        link.status,
+        (await api('GET', `/notes/${note.id}`)).status,
+        (await api('GET', `/notes?where[id][equals]=${note.id}`)).body.totalDocs,
+        (await graphql(query)).data.Notes.docs.length,
+      ]
+    }
+    expect((await share('public')).status).toBe(403)
+    expect((await share('public', bob.token)).status).toBe(403)
+    expect(await seen()).toEqual([404, 404, 0, 0])
+
+    expect((await share('link', alice.token)).status).toBe(200)
+    expect(await seen()).toEqual([200, 404, 0, 0])
+
+    // Shared: a new title keeps the address people have
+    const renamed = await api('PATCH', `/notes/${note.id}`, {
+      body: { title: `${RUN} other title` },
+      token: alice.token,
+    })
+    expect(renamed.body.doc.slug).toBe(note.slug)
+
+    await share('public', alice.token)
+    expect(await seen()).toEqual([200, 200, 1, 1])
+    await share('private', alice.token)
+    expect(await seen()).toEqual([404, 404, 0, 0])
   })
 
   it('deleting a user keeps their notes, with no owner', async () => {
@@ -198,6 +246,22 @@ describe('Note owners', () => {
     const note = await seedNote(`${RUN} owned by carol`, { owner: carol.user.id })
     await payload.delete({ collection: 'users', id: carol.user.id, overrideAccess: true })
     expect((await stored(note.id)).owner ?? null).toBeNull()
+  })
+})
+
+describe('Searching Public notes (/search)', () => {
+  it('finds only Public notes, by every word of the title, whatever the length of a word', async () => {
+    const seed = (title: string, visibility: Note['visibility']) =>
+      seedNote(`${RUN} ${title}`, { owner: alice.user.id, title: `${RUN} ${title}`, visibility })
+    const trip = await seed('Lahore trip plan', 'public')
+    await seed('Lahore trip plan link', 'link')
+    await seed('Lahore trip plan private', 'private')
+    const found = async (query: string) =>
+      (await findPublicNotes(`${RUN} ${query}`, 1)).notes.map(({ id }) => id)
+    expect(await found('lahore TRIP')).toEqual([trip.id])
+    expect(await found('lahore tax')).toEqual([])
+    expect(await found('ل'.repeat(80))).toEqual([])
+    expect((await findPublicNotes(RUN, 1)).total).toBe(1)
   })
 })
 
@@ -226,15 +290,20 @@ describe('Guest notes', () => {
     expect(note.owner ?? null).toBeNull()
   })
 
-  it('a guest cannot set the owner or the secret', async () => {
+  it('a guest cannot set the owner or the secret, or share the note', async () => {
     const { doc, id, secret } = await createGuestNote({
       owner: alice.user.id,
       secret: WRONG,
       slug: `${RUN} guest sets`,
+      visibility: 'public',
     })
     expect(doc.owner ?? null).toBeNull()
     expect(secret).not.toBe(WRONG)
-    expect((await stored(id)).secret).toBe(secret)
+    await api('PATCH', `/notes/${id}`, {
+      body: { visibility: 'public' },
+      headers: asGuest(secret),
+    })
+    expect(await stored(id)).toMatchObject({ secret, visibility: 'private' })
   })
 
   it('with the secret header the guest reads, changes and deletes the note', async () => {
@@ -308,7 +377,7 @@ describe('Guest notes', () => {
 
   it('guest notes are not listed, except to admins and to the holder of the secret', async () => {
     const { id, secret } = await createGuestNote({ slug: `${RUN} guest listed` })
-    const publicNote = await seedNote(`${RUN} listed public`)
+    const publicNote = await seedNote(`${RUN} listed public`, { visibility: 'public' })
     const where = `where[id][in]=${id},${publicNote.id}`
     const ids = async (call: Call) =>
       ((await api('GET', `/notes?${where}`, call)).body.docs as Note[]).map((d) => d.id).sort()
@@ -369,7 +438,6 @@ describe('Guest notes', () => {
   it('notes created by server code with no user are ordinary notes, not guest notes', async () => {
     const note = await seedNote(`${RUN} server note`)
     expect((await stored(note.id)).secret ?? null).toBeNull()
-    expect((await api('GET', `/notes/${note.id}`)).status).toBe(200)
   })
 })
 
@@ -468,8 +536,8 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
       expect((await api('DELETE', `/notes/${id}`, { headers: asGuest(secret) })).status).toBe(403)
     }
 
-    // Like any owned note: public to read, the owner edits it, others cannot
-    expect((await api('GET', `/notes/${one.id}`)).status).toBe(200)
+    // Like any new note of an account: Private, the owner edits it, others cannot
+    expect((await api('GET', `/notes/${one.id}`)).status).toBe(404)
     expect(
       (await api('PATCH', `/notes/${one.id}`, { body: { coverPosition: 60 }, token: alice.token }))
         .status,

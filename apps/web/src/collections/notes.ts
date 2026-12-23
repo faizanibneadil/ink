@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import {
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
+  type CollectionBeforeValidateHook,
   type CollectionConfig,
   type FieldAccess,
   type FieldHook,
@@ -19,19 +20,22 @@ import {
   NOTE_SLUG_MAX_LENGTH,
   NOTE_SLUG_RESERVED,
   NOTE_TITLE_MAX_LENGTH,
+  NOTE_VISIBILITIES,
 } from '@/constants'
 import { slugFromTitle, slugifyNote, slugifyText } from '@/utilities/note-slug'
 
 import {
+  hasNoteLink,
   hasNoteSecretAccess,
   isAdmin,
   isGuest,
   isLoggedIn,
-  isNotGuestNote,
   isOwner,
+  isPublicNote,
   newNoteSecret,
   or,
 } from './note-access'
+import { noteBySlugEndpoint } from './note-by-slug'
 import { claimNotesEndpoint } from './note-claim'
 import { isAdminUser } from './Users'
 
@@ -80,9 +84,21 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
     const secret = newNoteSecret()
     data.owner = null
     data.secret = secret
+    data.visibility = 'private'
     req.context.newNoteSecret = secret
   }
 
+  return data
+}
+
+/**
+ * A user can only put their own uploads on a note (Media's `read` access, which checks the cover and icon on every
+ * save), but the ones already there stay valid, e.g. a cover an admin picked for them.
+ */
+const keepNoteImages: CollectionBeforeValidateHook = ({ data, originalDoc, req }) => {
+  req.context.noteImages ??= [originalDoc?.cover, originalDoc?.icon]
+    .map((media) => (media && typeof media === 'object' ? media.id : media))
+    .filter(Boolean)
   return data
 }
 
@@ -126,6 +142,8 @@ const uniqueNoteSlug = async ({ base, id, req }: { base: string; id?: number | s
  * title on create and again whenever the title changes, so the note lives at `/<slug>`. A slug typed by hand (admin,
  * API, MCP) wins over the title: the slug field cleans it up and checks it is free. Picked against every note, not only
  * the ones the caller may read, so a guest never gets a slug that another guest's note already has.
+ *
+ * While a note is shared (Link or Public) a new title leaves the slug as it is, so the link people have keeps working.
  */
 const noteSlug: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
   const stored = typeof originalDoc?.slug === 'string' ? originalDoc.slug : undefined
@@ -135,7 +153,8 @@ const noteSlug: CollectionBeforeChangeHook = async ({ data, operation, originalD
   }
   const title = typeof data.title === 'string' ? data.title : undefined
   const titleChanged = title !== undefined && (operation === 'create' || title !== originalDoc?.title)
-  if (stored && !titleChanged) {
+  const shared = originalDoc?.visibility === 'link' || originalDoc?.visibility === 'public'
+  if (stored && (!titleChanged || shared)) {
     return data
   }
   const slug = await uniqueNoteSlug({ base: slugFromTitle(title ?? ''), id: originalDoc?.id, req })
@@ -176,20 +195,23 @@ export const Notes: CollectionConfig = {
   },
   /*
    * Rules in ./note-access.ts. Anyone can create a note; a visitor who is not logged in creates a guest note.
-   * Every note except guest notes is public. A user changes and deletes only their own notes, an admin every note
+   * A note is read by its owner (or the holder of a guest note's secret); by everyone once it is Public; and by whoever
+   * opens its link while it is Link (GET /api/notes/by-slug/:slug). A user changes and deletes only their own notes, an admin every note
    * (a note with no owner: admins only), and the holder of a guest note's secret only that note.
    */
   access: {
     create: or(isAdmin, isLoggedIn, isGuest),
     delete: or(isAdmin, isOwner, hasNoteSecretAccess),
-    read: or(isAdmin, isOwner, hasNoteSecretAccess, isNotGuestNote),
+    read: or(isAdmin, isOwner, hasNoteSecretAccess, isPublicNote, hasNoteLink),
     update: or(isAdmin, isOwner, hasNoteSecretAccess),
   },
   // POST /api/notes/claim: a logged-in user takes over the guest notes made in this browser (./note-claim.ts)
-  endpoints: [claimNotesEndpoint],
+  // GET /api/notes/by-slug/:slug: the note at a link (./note-by-slug.ts)
+  endpoints: [claimNotesEndpoint, noteBySlugEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
     beforeChange: [ownerOrGuestSecret, noteSlug],
+    beforeValidate: [keepNoteImages],
   },
   versions: false,
   fields: [
@@ -225,6 +247,19 @@ export const Notes: CollectionConfig = {
       type: 'slug',
       slugify: slugifyNote,
       hooks: { beforeChange: [useNoteSlug] },
+    },
+    {
+      // "Who can see" in Share. An account is needed to share: a guest note stays Private until it is claimed.
+      name: 'visibility',
+      type: 'select',
+      defaultValue: 'private',
+      index: true,
+      options: [...NOTE_VISIBILITIES],
+      access: {
+        create: ({ req }) => Boolean(req.user),
+        update: ({ req }) => Boolean(req.user),
+      },
+      admin: { position: 'sidebar' },
     },
     {
       // Page header: wide cover photo + icon

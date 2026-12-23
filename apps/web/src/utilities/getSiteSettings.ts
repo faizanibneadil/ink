@@ -19,6 +19,7 @@ export const getSiteSettings = cache(async () => {
   const siteSettings = await payload.findGlobal({
     slug: 'settings',
     depth: 1,
+    overrideAccess: true, // the images' list is for admins (src/collections/Media.ts), these two are for everyone
     select: {
       icon: true,
       logo: true,

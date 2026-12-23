@@ -41,7 +41,7 @@ const postMedia = (page: Page, file: { buffer: Buffer; mimeType: string; name: s
   })
 
 const countMine = async (page: Page) =>
-  ((await (await page.request.get(`${BASE}/api/media?where[alt][like]=${RUN}&limit=0&depth=0`)).json()) as { totalDocs: number })
+  ((await (await page.request.get(`${BASE}/api/media?where[alt][like]=${RUN}&limit=0&depth=0`, { headers: { origin: BASE } })).json()) as { totalDocs: number })
     .totalDocs
 
 test('REST: images are accepted; SVG, text, HTML and disguised files are refused (400), nothing is stored', async ({ page }) => {

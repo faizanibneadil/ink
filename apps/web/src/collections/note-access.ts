@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import type { Access, Where } from 'payload'
+import type { Access, AccessResult, Where } from 'payload'
 import { combineWhereConstraints } from 'payload/shared'
 
 import { NOTE_SECRET_BYTES, NOTE_SECRET_HEADER } from '@/constants'
@@ -67,8 +67,20 @@ export const hasNoteSecretAccess: Access = ({ req }) => {
   return { secret: { equals: secret } }
 }
 
-/** Every note that is not a guest note (no secret: notes of users, claimed notes, notes with no owner). */
-export const isNotGuestNote: Access = () => ({ secret: { exists: false } })
+/** The notes made Public in Share: anyone may list and read them. */
+export const isPublicNote: Access = () => ({ visibility: { equals: 'public' } })
+
+/**
+ * The one note whose link the visitor opened, unless it is Private. Only GET /api/notes/by-slug/:slug sets
+ * `linkSlug` (./note-by-slug.ts): asking for a list or for an id never shows a "Link" note, so ids cannot be counted
+ * through to find them.
+ */
+export const hasNoteLink: Access = ({ req }): AccessResult => {
+  const slug = req.context?.linkSlug
+  return typeof slug === 'string'
+    ? { and: [{ slug: { equals: slug } }, { visibility: { in: ['link', 'public'] } }] }
+    : false
+}
 
 /** A new guest note's secret: 20 random bytes as hex (Payload's carts use `crypto.randomBytes(20)` the same way). */
 export const newNoteSecret = (): string => randomBytes(NOTE_SECRET_BYTES).toString('hex')

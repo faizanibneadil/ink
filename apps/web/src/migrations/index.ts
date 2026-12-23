@@ -12,6 +12,7 @@ import * as migration_20261206_194622_note_ui_field from './20261206_194622_note
 import * as migration_20261209_195117_note_owner_secret from './20261209_195117_note_owner_secret';
 import * as migration_20261209_205738_note_title_content from './20261209_205738_note_title_content';
 import * as migration_20261210_055013_google_sign_in from './20261210_055013_google_sign_in';
+import * as migration_20261223_034300_note_visibility from './20261223_034300_note_visibility';
 
 export const migrations = [
   {
@@ -82,6 +83,11 @@ export const migrations = [
   {
     up: migration_20261210_055013_google_sign_in.up,
     down: migration_20261210_055013_google_sign_in.down,
-    name: '20261210_055013_google_sign_in'
+    name: '20261210_055013_google_sign_in',
+  },
+  {
+    up: migration_20261223_034300_note_visibility.up,
+    down: migration_20261223_034300_note_visibility.down,
+    name: '20261223_034300_note_visibility'
   },
 ];

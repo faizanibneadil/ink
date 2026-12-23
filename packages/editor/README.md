@@ -75,6 +75,9 @@ account, send an Ink API key (Payload: `Authorization: users API-Key <key>`):
 Keep keys on a server: point `baseUrl` at your own backend route that adds the header and forwards to Ink, rather
 than shipping a key to the browser.
 
+A new note in an account is Private: only requests with that account's key read it by its id. To show it to others, its
+owner picks Public in Ink's Share (readable by id and by slug) or Link (readable only by its slug, `getNoteBySlug`).
+
 ## Develop
 
 Inside this workspace the app imports `src/` directly (Next.js transpiles it), so there is nothing to build while

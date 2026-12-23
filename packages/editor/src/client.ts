@@ -5,6 +5,7 @@ import {
   getGuestNoteBySlug,
   listGuestNotes,
   removeGuestNotes,
+  updateGuestNote,
 } from './guest-notes'
 
 /*
@@ -15,10 +16,17 @@ import {
 /** A note as the editor uses it. `owner` is the owning user's id, `null` for a guest note. */
 export type InkNote = {
   content?: unknown
+  /** The address of the note's cover picture. Only set by `getNoteBySlug`, like `icon`. */
+  cover?: string | null
+  /** How far down the cover its middle is shown (percent). */
+  coverPosition?: number | null
+  icon?: string | null
   id: number
   owner: number | null
   slug: string
   title?: string | null
+  /** Who may open the note: its owner, anyone with its link, or everyone. */
+  visibility?: 'link' | 'private' | 'public' | null
 }
 
 /** A note in a list of notes. */
@@ -82,20 +90,33 @@ const idOf = (value: unknown): number | null =>
 
 type RawNote = {
   content?: unknown
+  cover?: unknown
+  coverPosition?: number | null
   createdAt: string
+  icon?: unknown
   id: number
   owner?: unknown
   secret?: string
   slug: string
   title?: string | null
+  visibility?: InkNote['visibility']
 }
+
+const urlOf = (value: unknown): string | null =>
+  value && typeof value === 'object' && 'url' in value && typeof value.url === 'string'
+    ? value.url
+    : null
 
 const loaded = (note: RawNote): InkNote => ({
   content: note.content,
+  cover: urlOf(note.cover),
+  coverPosition: note.coverPosition,
+  icon: urlOf(note.icon),
   id: note.id,
   owner: idOf(note.owner),
   slug: note.slug,
   title: note.title,
+  visibility: note.visibility,
 })
 
 /** The secret header for a guest note stored in this browser; none for any other note. */
@@ -126,12 +147,16 @@ export const createInkClient = ({
     }
   }
 
-  /** A note, or `null` when it does not exist or may not be read (a guest note without its secret). */
+  /** A note, or `null` when it does not exist or may not be read by its id (only its owner or everyone may). */
   const getNote = async (id: number): Promise<InkNote | null> => {
     const res = await request(`/api/notes/${id}?depth=0`, { headers: noteHeaders(id) })
     if (res.status === 404 || res.status === 403) return null
     if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
-    return loaded((await res.json()) as RawNote)
+    const note = loaded((await res.json()) as RawNote)
+    // A save sent as the page closed can give the note a slug this browser never heard of: without it the note's own
+    // address would not find its secret (getNoteBySlug). Nothing is stored for a note that is not a guest's here
+    updateGuestNote(id, { slug: note.slug, title: note.title || NOTE_UNTITLED })
+    return note
   }
 
   return {
@@ -167,7 +192,8 @@ export const createInkClient = ({
 
     /**
      * The note at `/<slug>`, or `null` when there is none the visitor may read. One of this browser's guest notes is
-     * loaded by its id, with its secret; any other note is looked up by slug.
+     * loaded by its id, with its secret; any other note is looked up by slug, which also opens
+     * a note shared by its link.
      */
     getNoteBySlug: async (slug: string): Promise<InkNote | null> => {
       const guest = getGuestNoteBySlug(slug)
@@ -175,11 +201,10 @@ export const createInkClient = ({
         const note = await getNote(guest.id)
         if (note) return note
       }
-      const params = new URLSearchParams({ depth: '0', limit: '1', 'where[slug][equals]': slug })
-      const res = await request(`/api/notes?${params}`)
+      const res = await request(`/api/notes/by-slug/${encodeURIComponent(slug)}`)
+      if (res.status === 404) return null
       if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
-      const { docs } = (await res.json()) as { docs: RawNote[] }
-      return docs[0] ? loaded(docs[0]) : null
+      return loaded((await res.json()) as RawNote)
     },
 
     /**

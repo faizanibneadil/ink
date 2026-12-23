@@ -1,8 +1,7 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 
 import {
-  getGuestNote,
   type NoteBlock,
   NoteEditor,
   noteTitleFrom,
@@ -10,17 +9,23 @@ import {
   useNoteAutosave,
 } from '@ink/editor'
 
+import { NoteHeader } from '@/components/Frontend/NoteHeader'
 import { useSession } from '@/components/Frontend/SessionProvider'
-import { NOTE_SAVED_EVENT, type NoteSavedDetail } from '@/components/Frontend/Sidebar'
+import { SharePopover } from '@/components/Frontend/SharePopover'
+import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { WorkspaceTopBar } from '@/components/Frontend/Workspace'
 import { Button } from '@ink/ui/components/button'
-import { NOTE_TOOLBAR_SLOT_ID, NOTE_UNTITLED, NOTE_WIDTH_STORAGE_KEY } from '@/constants'
-import { getNoteBySlug, ink, type LoadedNote } from '@/utilities/notes-api'
-
-import { DUMMY_CONTENT, DUMMY_TITLE } from './dummy-content'
+import {
+  NOTE_TOOLBAR_SLOT_ID,
+  NOTE_UNTITLED,
+  NOTE_WIDTH_STORAGE_KEY,
+  type NoteVisibility,
+} from '@/constants'
+import { getNoteBySlug, ink, type LoadedNote, noteAccess, updateNote } from '@/utilities/notes-api'
 
 // The bottom padding leaves room for the floating note toolbar over the end of the note
-const articleClass = 'mx-auto px-2 pt-10 pb-24 md:px-6 md:pt-16 md:pb-32'
+const articleClass = 'mx-auto px-2 pb-24 md:px-6 md:pb-32'
+const articleTop = 'pt-10 md:pt-16'
 
 /** The article's widths: the site's usual column, or the wide page picked in the note toolbar. */
 const ARTICLE_WIDTH: Record<NoteWidth, string> = { default: 'max-w-3xl', wide: 'max-w-6xl' }
@@ -91,10 +96,7 @@ export const NotePage = ({ slug }: { slug: string | null }) => {
           setState({ kind: 'missing' })
           return
         }
-        const guest = Boolean(getGuestNote(note.id)) && note.owner === null
-        const editable =
-          guest || (user !== null && (user.role === 'admin' || note.owner === user.id))
-        setState({ editable, guest, kind: 'ready', note })
+        setState({ ...noteAccess(note, user), kind: 'ready', note })
       } catch {
         if (!cancelled) setState({ kind: 'error' })
       }
@@ -136,7 +138,7 @@ export const NotePage = ({ slug }: { slug: string | null }) => {
         <article
           aria-busy="true"
           aria-label="Loading the note"
-          className={`${articleClass} ${ARTICLE_WIDTH.default}`}
+          className={`${articleClass} ${articleTop} ${ARTICLE_WIDTH.default}`}
         >
           <div className="min-h-80" />
         </article>
@@ -168,12 +170,11 @@ const Message = ({ children, title }: { children: React.ReactNode; title: string
 
 /**
  * Shows `slug` as the address, `/<slug>`, in place (history.replaceState keeps the page and the editor as they are), so
- * a refresh or a copied link opens the note. Only while the address is still this note's (`/` for the home page's note
- * not created yet): a save that ends after the visitor moved to another page leaves that page's address alone.
+ * a refresh or a copied link opens the note. Only while the address is still this note's: a save that ends after the
+ * visitor moved to another page leaves that page's address alone.
  */
-const showSlugIn = (slugRef: { current: string | null }, slug: string) => {
-  const ours = slugRef.current === null ? '/' : `/${slugRef.current}`
-  if (slugRef.current !== slug && window.location.pathname === ours) {
+const showSlugIn = (slugRef: { current: string }, slug: string) => {
+  if (slugRef.current !== slug && window.location.pathname === `/${slugRef.current}`) {
     window.history.replaceState(null, '', `/${slug}`)
   }
   slugRef.current = slug
@@ -184,48 +185,35 @@ const showSlugIn = (slugRef: { current: string | null }, slug: string) => {
  * made while a save runs is sent when it ends), and once more when the tab is closed or hidden. A failed save keeps the
  * text and shows "Couldn't save" with Retry; the next change tries again too.
  *
- * With `note` null it is the home page's "Getting started" note: nothing is stored until the first change, which
- * creates a note (a guest's in this browser, a logged-in user's in their account) holding the edited document.
- *
  * The URL is the note's slug, `/<slug>`, which the server makes from the title: it changes in place (without reloading
- * the editor, so typing goes on) when the note is created and whenever a save gives the note a new slug.
+ * the editor, so typing goes on) whenever a save gives the note a new slug.
  */
-export const NoteDocument = ({
+const NoteDocument = ({
   editable,
   guest: guestAtStart,
   note,
 }: {
   editable: boolean
   guest: boolean
-  note: LoadedNote | null
+  note: LoadedNote
 }) => {
-  const [title, setTitle] = useState(note ? note.title || NOTE_UNTITLED : DUMMY_TITLE)
-  // The slug in the address bar: `null` for the home page's note until it is created
-  const slugRef = useRef<string | null>(note?.slug ?? null)
-  const showSlug = useCallback((slug: string) => showSlugIn(slugRef, slug), [])
+  const [title, setTitle] = useState(note.title || NOTE_UNTITLED)
+  // The slug in the address bar
+  const slugRef = useRef(note.slug)
 
-  // Saving, creating the home page's note on its first change (@ink/editor's useNoteAutosave)
   const {
+    flush,
     guest,
-    noteId,
     onChange: save,
     retry,
     status,
   } = useNoteAutosave({
     client: ink,
     guest: guestAtStart,
-    note: note ? { id: note.id, slug: note.slug } : null,
-    onCreated: ({ slug }) => showSlug(slug),
-    onSaved: ({ guest: isGuest, id, slug, title: savedTitle }) => {
-      if (slug) showSlug(slug)
-      // A guest note's list entry is updated by the hook; the sidebar lists an account's notes from this event
-      if (!isGuest && slug) {
-        window.dispatchEvent(
-          new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, {
-            detail: { id, slug, title: savedTitle },
-          }),
-        )
-      }
+    note: { id: note.id, slug: note.slug },
+    onSaved: (saved) => {
+      if (saved.slug) showSlugIn(slugRef, saved.slug)
+      announceSavedNote(saved)
     },
   })
 
@@ -239,27 +227,67 @@ export const NoteDocument = ({
 
   const width = useNoteWidth()
 
+  // Who can see it, its cover and its icon: only an account's note has them to change
+  const canShare = editable && !guest
+  const [visibility, setVisibility] = useState<NoteVisibility>(note.visibility ?? 'private')
+  const [images, setImages] = useState({ cover: note.cover ?? null, icon: note.icon ?? null })
+  const change = useCallback(
+    async (data: Parameters<typeof updateNote>[1]) => {
+      // One request at a time: the server writes the whole note back, so two at once could undo each other
+      await flush()
+      await updateNote(note.id, data)
+    },
+    [flush, note.id],
+  )
+  const share = useMemo(
+    () => (
+      <SharePopover
+        access={canShare ? 'owner' : guest ? 'guest' : 'reader'}
+        cover={images.cover}
+        onChange={async (next) => {
+          await change({ visibility: next })
+          setVisibility(next)
+        }}
+        visibility={visibility}
+      />
+    ),
+    [canShare, change, guest, images.cover, visibility],
+  )
+  const hasHeader = canShare || images.cover !== null || images.icon !== null
+
   return (
     <>
       <WorkspaceTopBar
-        guestNoteId={guest && noteId !== null ? noteId : undefined}
         onRetry={retry}
         saveStatus={editable ? status : null}
+        share={share}
         title={title}
       />
-      <article aria-label="Note" className={`${articleClass} ${ARTICLE_WIDTH[width]}`}>
+      {hasHeader && (
+        <NoteHeader
+          {...images}
+          className={ARTICLE_WIDTH[width]}
+          coverPosition={note.coverPosition}
+          onChange={
+            canShare
+              ? async (field, { id, url }) => {
+                  await change({ [field]: id })
+                  setImages((current) => ({ ...current, [field]: url }))
+                }
+              : undefined
+          }
+        />
+      )}
+      <article
+        aria-label="Note"
+        className={`${articleClass} ${hasHeader ? 'pt-6' : articleTop} ${ARTICLE_WIDTH[width]}`}
+      >
         <NoteEditor
           editable={editable}
           onWidthChange={setNoteWidth}
           toolbarSlotId={NOTE_TOOLBAR_SLOT_ID}
           width={width}
-          initialContent={
-            note
-              ? Array.isArray(note.content)
-                ? (note.content as NoteBlock[])
-                : null
-              : DUMMY_CONTENT
-          }
+          initialContent={Array.isArray(note.content) ? (note.content as NoteBlock[]) : null}
           onChange={editable ? onChange : undefined}
         />
       </article>

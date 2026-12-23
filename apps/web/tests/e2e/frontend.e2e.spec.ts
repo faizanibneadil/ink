@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
 
 import { deleteAccount, loginAs, seedAccount, type TestAccount } from '../helpers/loginAs'
+import { createNoteSeeder } from '../helpers/seedNotes'
 
 /*
  * The website (src/app/(frontend)): its own root layout, separate from the Payload admin (src/app/(payload), at
- * `/payload`). Nothing of the Payload admin is loaded on `/`.
+ * `/payload`). The landing page is at `/` (its note: landing.e2e.spec.ts), the workspace around each note at its
+ * `/<slug>`. Nothing of the Payload admin is loaded on `/`.
  */
 
 const BASE = 'http://localhost:3000'
@@ -14,13 +16,38 @@ const member: TestAccount = {
   username: `e2e-frontend-${Date.now().toString(36)}`,
 }
 
+const seed = createNoteSeeder()
+/** The address of a note anyone can read (an account's). */
+let noteUrl: string
+
 test.describe('Frontend', () => {
+  test.beforeAll(async () => {
+    const { id } = await seedAccount(member)
+    const note = await seed.note(`Sidebar note ${member.username}`, {
+      content: [
+        { content: [{ styles: {}, text: 'Getting started', type: 'text' }], props: { level: 1 }, type: 'heading' },
+      ],
+      owner: id,
+    })
+    noteUrl = `${BASE}/${note.slug}`
+  })
+  test.afterAll(async () => {
+    await seed.cleanup()
+    await deleteAccount(member.username)
+  })
+
   test('can go on homepage', async ({ page }) => {
     const response = await page.goto(BASE)
 
     expect(response?.status()).toBe(200)
     await expect(page).toHaveTitle('Ink')
-    // The note editor (browser-only) with its placeholder note
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ink is a note editor that runs in your browser')
+    await expect(page.locator('.bn-editor')).toBeVisible()
+    await expect(page.locator('#sidebar')).toHaveCount(0)
+  })
+
+  test('a note page has the workspace, with a link to the admin in its sidebar', async ({ page }) => {
+    await page.goto(noteUrl)
     await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
     // The sidebar starts closed; its admin link shows once it is opened
     await page.getByRole('button', { name: 'Show sidebar' }).click()
@@ -53,19 +80,18 @@ test.describe('Frontend', () => {
   })
 
   test('a logged-in member (user role) also gets the website on /', async ({ page }) => {
-    await seedAccount(member)
     await loginAs(page, member)
 
     await page.goto(BASE)
     await expect(page).toHaveURL(`${BASE}/`)
-    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
-
-    await deleteAccount(member.username)
+    await expect(page.locator('.bn-editor')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
+    await expect(page.getByText(member.username)).toHaveCount(0)
   })
 
   test('desktop: the sidebar starts closed, opens next to the note and can be resized', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto(BASE)
+    await page.goto(noteUrl)
 
     const sidebar = page.locator('#sidebar')
     // Closed at first, on every screen
@@ -94,7 +120,7 @@ test.describe('Frontend', () => {
 
   test('mobile: the sidebar floats over the note and a link closes it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(BASE)
+    await page.goto(noteUrl)
 
     await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
@@ -110,7 +136,7 @@ test.describe('Frontend', () => {
     expect((await page.locator('#note-panel').boundingBox())!.width).toBe(noteWidth)
 
     // A tap on one of its links closes it
-    await floating.getByRole('link', { name: 'Search' }).click()
+    await floating.getByRole('link', { name: 'Folders' }).click()
     await expect(floating).toBeHidden()
     await expect(page.getByRole('button', { name: 'Show sidebar' })).toBeVisible()
 

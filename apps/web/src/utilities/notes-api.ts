@@ -1,10 +1,13 @@
 import {
   ApiError,
   createInkClient,
+  getGuestNote,
   type InkNote,
   type InkNoteListItem,
   type InkUser,
 } from '@ink/editor'
+
+import type { NoteVisibility } from '@/constants'
 
 /*
  * The website's calls to Payload's REST API: @ink/editor's Ink client on the same origin (so the `payload-token` cookie
@@ -26,6 +29,15 @@ export type NoteListItem = InkNoteListItem
 
 export const { claimGuestNotes, createNote, getMe, getNote, getNoteBySlug, listMyNotes, saveNote } =
   ink
+
+/** Whether `note` is one of this browser's guest notes, and whether the visitor may edit it (`user`: `null` for a guest). */
+export const noteAccess = (note: LoadedNote, user: SessionUser | null) => {
+  const guest = Boolean(getGuestNote(note.id)) && note.owner === null
+  return {
+    editable: guest || (user !== null && (user.role === 'admin' || note.owner === user.id)),
+    guest,
+  }
+}
 
 /** Payload's error message from a response body, if it has one. */
 const errorMessage = async (res: Response, fallback: string) => {
@@ -51,6 +63,29 @@ export const login = async (username: string, password: string) => {
       res.status,
     )
   }
+}
+
+/** Changes a note's settings (who can see it, its cover and icon), as its owner or an admin. */
+export const updateNote = async (
+  id: number,
+  data: { cover?: number; icon?: number; visibility?: NoteVisibility },
+) => {
+  const res = await ink.request(`/api/notes/${id}?depth=0`, {
+    body: JSON.stringify(data),
+    method: 'PATCH',
+  })
+  if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
+}
+
+/** Uploads a picture to the Media collection, as a logged-in user. */
+export const uploadImage = async (image: Blob, { alt, name }: { alt: string; name: string }) => {
+  const body = new FormData()
+  body.append('_payload', JSON.stringify({ alt }))
+  body.append('file', image, name)
+  const res = await fetch('/api/media?depth=0', { body, method: 'POST' })
+  if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't upload the image"), res.status)
+  const { doc } = (await res.json()) as { doc: { id: number; url: string } }
+  return doc
 }
 
 export const logout = async () => {

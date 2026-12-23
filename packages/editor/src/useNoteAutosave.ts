@@ -40,7 +40,8 @@ export type NoteAutosaveOptions = {
  * keeps the document and sets `status` to `'error'`; `retry()` or the next change tries again. A note not created yet
  * is created by its first change. The title is the document's first line (noteTitleFrom).
  *
- * Pass the returned `onChange` to the editor's `onChange`.
+ * Pass the returned `onChange` to the editor's `onChange`. Await `flush()` before opening the note somewhere else, so
+ * that it loads with its last change.
  */
 export const useNoteAutosave = ({
   client,
@@ -60,7 +61,8 @@ export const useNoteAutosave = ({
   const creating = useRef<Promise<number> | null>(null)
   // The newest document not sent yet; `null` when everything is saved or on its way
   const pending = useRef<unknown[] | null>(null)
-  const saving = useRef(false)
+  // The save going on, until everything pending is sent
+  const saving = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // The latest callbacks and client, without restarting the effects below when the caller passes new ones
   const latest = useRef({ client, onCreated, onSaved })
@@ -98,11 +100,10 @@ export const useNoteAutosave = ({
     latest.current.onSaved?.({ guest: guestRef.current, id, slug, title })
   }, [])
 
-  const flush = useCallback(async () => {
+  /** Sends what is pending now. Resolves to whether everything is saved. */
+  const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current)
-    if (saving.current || !pending.current) return
-    saving.current = true
-    try {
+    const send = async () => {
       while (pending.current) {
         const content = pending.current
         pending.current = null
@@ -120,11 +121,16 @@ export const useNoteAutosave = ({
           return
         }
         saved(id, title, slug)
+        if (!pending.current) setStatus('saved')
       }
-      setStatus('saved')
-    } finally {
-      saving.current = false
     }
+    if (!saving.current && pending.current) {
+      saving.current = send().finally(() => {
+        saving.current = null
+      })
+    }
+    await saving.current
+    return pending.current === null
   }, [ensureId, saved])
 
   const onChange = useCallback(
@@ -170,5 +176,5 @@ export const useNoteAutosave = ({
 
   const retry = useCallback(() => void flush(), [flush])
 
-  return { guest, noteId, onChange, retry, status }
+  return { flush, guest, noteId, onChange, retry, status }
 }

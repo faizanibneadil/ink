@@ -102,6 +102,8 @@ const subscribeToTheme = (onChange: () => void) => {
 const isSiteDark = () => document.documentElement.classList.contains('dark')
 
 export type EditorProps = {
+  /** True: the cursor is in the note as soon as the editor shows. */
+  autoFocus?: boolean
   /** False: the note can be read, not changed. */
   editable?: boolean
   /**
@@ -127,6 +129,7 @@ export type EditorProps = {
  * caller (`onChange`). Browser-only: render it through NoteEditor (index.ts), which loads it in the browser.
  */
 export const Editor = ({
+  autoFocus = false,
   editable = true,
   initialContent,
   onChange,
@@ -135,6 +138,7 @@ export const Editor = ({
   width = 'default',
 }: EditorProps) => {
   const editor = useCreateBlockNote({
+    autofocus: autoFocus && 'start',
     extensions: [codeHighlightingExtension],
     initialContent: initialContent?.length ? initialContent : undefined,
     schema,
