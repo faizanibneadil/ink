@@ -24,6 +24,9 @@ const Ad = ({ className, height, width }: { className: string; height: number; w
   </aside>
 )
 
+/** An ad beside the note: it stays at the top of the screen while a long note scrolls. */
+const sideAd = 'sticky top-6 mt-6 hidden self-start min-[1041px]:block'
+
 /**
  * The landing page: an empty note in the middle, ready to write in (LandingNote.tsx), with ads on both sides. Narrower
  * than 1041px there is no room at the sides: one ad follows the note instead.
@@ -38,12 +41,12 @@ export const Landing = ({
   <div className="min-h-full overflow-x-clip bg-background leading-[1.6] text-forest dark:text-foreground">
     <SiteHeader googleEnabled={googleEnabled} logo={logo} next="/" />
     <div className="grid grid-cols-[minmax(0,700px)] justify-center gap-x-12 px-6 pb-6 max-[760px]:px-5 min-[1041px]:grid-cols-[minmax(160px,1fr)_minmax(0,700px)_minmax(160px,1fr)]">
-      <Ad className="mt-6 hidden justify-self-start min-[1041px]:block" height={600} width={160} />
+      <Ad className={cn(sideAd, 'justify-self-start')} height={600} width={160} />
       <div className="min-w-0">
         <LandingNote />
         <Ad className="flex justify-center pt-6 min-[1041px]:hidden" height={100} width={320} />
       </div>
-      <Ad className="mt-6 hidden justify-self-end min-[1041px]:block" height={600} width={160} />
+      <Ad className={cn(sideAd, 'justify-self-end')} height={600} width={160} />
     </div>
   </div>
 )
