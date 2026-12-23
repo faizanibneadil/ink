@@ -15,12 +15,12 @@ const focusRing =
   'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700'
 
 const accountButton = cn(
-  'inline-flex min-h-11 items-center gap-2.5 rounded-[10px] px-3.5 font-medium whitespace-nowrap',
+  'inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium whitespace-nowrap',
   focusRing,
 )
 const signInButton = cn(
   accountButton,
-  'border border-[#c4c9c6] bg-white text-[#1f1f1f] hover:bg-neutral-50 [&_svg]:size-[18px]',
+  'border border-[#c4c9c6] bg-white text-[#1f1f1f] hover:bg-neutral-50 [&_svg]:size-4',
 )
 
 /** The header's right side: signing in, or only "Log out". Google's button needs its secrets; without them, /login. */
@@ -47,7 +47,9 @@ const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string
   }
   return googleEnabled ? (
     <GoogleSignIn className={signInButton} next={next}>
-      Sign in with Google
+      <span>
+        Sign in<span className="max-[359px]:hidden"> with Google</span>
+      </span>
     </GoogleSignIn>
   ) : (
     <Link className={signInButton} href={`/login?${new URLSearchParams({ next })}`}>
