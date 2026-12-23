@@ -380,6 +380,7 @@ export interface Note {
     | boolean
     | null;
   slug: string;
+  visibility?: ('private' | 'link' | 'public') | null;
   cover?: (number | null) | Media;
   /**
    * Vertical position of the cover photo, 0 (top) to 100 (bottom).
@@ -619,6 +620,7 @@ export interface NotesSelect<T extends boolean = true> {
   title?: T;
   content?: T;
   slug?: T;
+  visibility?: T;
   cover?: T;
   coverPosition?: T;
   icon?: T;

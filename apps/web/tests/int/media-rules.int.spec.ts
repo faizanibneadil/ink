@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { REST_GET } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -109,6 +110,52 @@ describe('Media: images only', () => {
     png.copy(atLimit)
     const doc = await upload({ data: atLimit, mimetype: 'image/png', name: 'limit.png' })
     expect(doc.filesize).toBe(MAX_IMAGE_BYTES)
+  })
+
+  it('a user uploads, but sees only their own files and changes none; a note shows its own cover to whoever may open it', async () => {
+    const user = (await payload.create({
+      collection: 'users',
+      data: { password: 'test1234', role: 'user', username: `${RUN}-user` },
+      overrideAccess: true,
+    })) as User
+    const asUser = { overrideAccess: false, user } as const
+    const doc = await payload.create({
+      ...asUser,
+      collection: 'media',
+      data: { alt: `${RUN} cover` },
+      file: { data: fixture('icon.png'), mimetype: 'image/png', name: `${RUN}-cover.png`, size: fixture('icon.png').length },
+    })
+    created.push(doc.id)
+    expect(doc.url).toBeTruthy()
+    await expect(payload.count({ collection: 'media', overrideAccess: false })).rejects.toThrow()
+    expect((await payload.find({ ...asUser, collection: 'media' })).docs.map(({ id }) => id)).toEqual([doc.id])
+    await expect(payload.update({ ...asUser, collection: 'media', data: { alt: 'x' }, id: doc.id })).rejects.toThrow()
+    await expect(payload.delete({ ...asUser, collection: 'media', id: doc.id })).rejects.toThrow()
+
+    const note = await payload.create({
+      ...asUser,
+      collection: 'notes',
+      data: { cover: doc.id, slug: `${RUN}-note`, visibility: 'link' },
+    })
+    const slug = note.slug
+    const res = await REST_GET(config)(new Request(`http://localhost:3000/api/notes/by-slug/${slug}`), {
+      params: Promise.resolve({ slug: ['notes', 'by-slug', slug] }),
+    })
+    expect(((await res.json()) as { cover: Media }).cover.url).toBe(doc.url)
+    // Someone else's picture cannot be put on the note; one an admin put there does not stop the user from saving
+    const adminImage = await upload({ data: fixture('icon.png'), mimetype: 'image/png', name: 'admin-icon.png' })
+    const save = (data: { icon?: number; title?: string }) =>
+      payload.update({ ...asUser, collection: 'notes', data, depth: 0, id: note.id })
+    await expect(save({ icon: adminImage.id })).rejects.toThrow()
+    await payload.update({ collection: 'notes', data: { icon: adminImage.id }, id: note.id, overrideAccess: true })
+    expect((await save({ title: 'Still saves' })).title).toBe('Still saves')
+    // The file itself opens for anyone
+    const file = await REST_GET(config)(new Request(new URL(doc.url!, 'http://localhost:3000')), {
+      params: Promise.resolve({ slug: ['media', 'file', doc.filename!] }),
+    })
+    expect(file.status).toBe(200)
+    await payload.delete({ collection: 'notes', id: note.id, overrideAccess: true })
+    await payload.delete({ collection: 'users', id: user.id, overrideAccess: true })
   })
 
   it('refuses replacing an image with a non-image file', async () => {

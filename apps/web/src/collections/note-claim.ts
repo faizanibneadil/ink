@@ -27,8 +27,8 @@ const parseClaim = (data: unknown): ClaimEntry[] | null => {
  * `POST /api/notes/claim`: moves guest notes into the logged-in user's account, like Payload's `mergeCart` endpoint
  * moves a guest cart. Body: `{ notes: [{ id, secret }] }`, at most {@link NOTE_CLAIM_MAX} notes. Each note is updated
  * only where both its id and its secret match (access is overridden because the secret is checked in the query
- * itself), and gets the user as `owner` and no secret: it is then an ordinary, public note of that user, and the old
- * secret no longer works. A note that does not match (wrong secret, already claimed, deleted) is left as it is.
+ * itself), and gets the user as `owner` and no secret: it is then an ordinary note of that user, Private until they
+ * share it, and the old secret no longer works. A note that does not match (wrong secret, already claimed, deleted) is left as it is.
  *
  * Answers `{ claimed: number[], failed: number[] }`; 401 when nobody is logged in, 400 for a malformed body.
  */
@@ -63,7 +63,7 @@ export const claimNotesEndpoint: Endpoint = {
       // One update matching id AND secret: a note claimed in the meantime no longer matches, so it keeps its owner
       const { docs } = await req.payload.update({
         collection: 'notes',
-        data: { owner: user.id, secret: null },
+        data: { owner: user.id, secret: null, visibility: 'private' },
         depth: 0,
         overrideAccess: true,
         req,

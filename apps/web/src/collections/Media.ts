@@ -1,8 +1,12 @@
-import type { CollectionAfterDeleteHook, CollectionBeforeOperationHook, CollectionConfig } from 'payload'
+import type { Access, AccessResult, CollectionAfterDeleteHook, CollectionBeforeOperationHook, CollectionConfig } from 'payload'
 
 import { createFolderField, createTagField, ValidationError } from 'payload'
 
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, NOTE_MEDIA_FIELDS, TOO_LARGE_MESSAGE } from '@/constants'
+
+import { isAdminUser } from './Users'
+
+const adminOnly: Access = ({ req }) => isAdminUser(req.user)
 
 /**
  * A deleted file is no longer a note's cover / icon. On D1 the foreign key (`ON DELETE set null`) already does this;
@@ -44,8 +48,26 @@ export const Media: CollectionConfig = {
     afterDelete: [clearNoteReferences],
     beforeOperation: [limitFileSize],
   },
+  /*
+   * The files themselves are open to anyone who has their address (note covers and icons, the site's logo). The list of
+   * them is not, it would show the pictures of Private notes: a user finds only the files they uploaded, and
+   * `noteImages` in the request's context opens a note's own cover and icon, by id (./notes.ts) or all that come with
+   * it (`true`, ./note-by-slug.ts). Users upload (the default for `create`); only admins change or delete a file.
+   */
   access: {
-    read: () => true,
+    delete: adminOnly,
+    read: ({ isReadingStaticFile, req }): AccessResult => {
+      const { noteImages } = req.context ?? {}
+      if (isReadingStaticFile || noteImages === true || isAdminUser(req.user)) return true
+      if (!req.user) return false
+      return {
+        or: [
+          { 'createdBy.value': { equals: req.user.id } },
+          { id: { in: Array.isArray(noteImages) ? noteImages : [] } },
+        ],
+      }
+    },
+    update: adminOnly,
   },
   fields: [
     {

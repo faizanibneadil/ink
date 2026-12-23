@@ -160,8 +160,7 @@ describe('Note title and content', () => {
         .status,
     ).toBe(200)
 
-    // Public: anyone reads it
-    const read = await api('GET', `/notes/${id}`)
+    const read = await api('GET', `/notes/${id}`, { token: alice.token })
     expect(read.body.title).toBe('By admin')
     expect(read.body.content).toEqual(CONTENT)
   })

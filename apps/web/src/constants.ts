@@ -53,9 +53,16 @@ export const NOTE_SLUG_SUFFIX_ROOM = 4
 
 /**
  * Slugs a note cannot have: notes live at `/<slug>`, so a slug must not be a path the site already uses (the login
- * page, Payload's admin and API, folders in public/).
+ * page, the search page, Payload's admin and API, folders in public/).
  */
-export const NOTE_SLUG_RESERVED: readonly string[] = ['api', 'excalidraw', 'login', 'payload']
+export const NOTE_SLUG_RESERVED: readonly string[] = ['api', 'excalidraw', 'login', 'payload', 'search']
+
+/** Who can open a note (`notes.visibility`), as picked in Share: its owner, anyone with its link, or everyone. */
+export const NOTE_VISIBILITIES = ['private', 'link', 'public'] as const
+export type NoteVisibility = (typeof NOTE_VISIBILITIES)[number]
+
+/** Cards on one page of the search page (`/search`). */
+export const SEARCH_PAGE_SIZE = 60
 
 /* ---------------------------------------------------------------- Guest notes */
 
@@ -123,6 +130,9 @@ export const THEME_STORAGE_KEY = 'ink-theme'
 
 /** localStorage key of the width the visitor picked for notes in the note toolbar: `'default'` or `'wide'`. */
 export const NOTE_WIDTH_STORAGE_KEY = 'ink-note-width'
+
+/** sessionStorage key of the note written on the landing page in this tab (its id). */
+export const LANDING_NOTE_STORAGE_KEY = 'ink-landing-note'
 
 /** Id of the element at the bottom of the note's panel (Workspace.tsx) that the note toolbar (NoteToolbar.tsx) fills. */
 export const NOTE_TOOLBAR_SLOT_ID = 'note-toolbar-slot'
