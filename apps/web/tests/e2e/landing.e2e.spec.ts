@@ -60,6 +60,29 @@ test.afterAll(async () => {
   await deleteAccount(member.username)
 })
 
+/** The hint drawn in the note's `line`th block (CSS), `none` when there is none. */
+const hint = (page: Page, line: number) =>
+  editor(page)
+    .locator('.bn-block-content')
+    .nth(line)
+    .evaluate((block) => getComputedStyle(block, '::after').content)
+
+test('an empty note says what Ink is for, until something is written', async ({ page }) => {
+  await page.goto(BASE)
+  await expect(editor(page)).toBeVisible()
+  expect(await hint(page, 0)).toBe('"Write anything"')
+  expect(await hint(page, 1)).toContain('a to-do list')
+  await editor(page).click({ position: { x: 20, y: 20 } })
+  await page.keyboard.type('H')
+  await expect.poll(() => hint(page, 0)).not.toContain('Write anything')
+
+  // A reader gets no invitation to write
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => hint(page, 0)).toBe('"Write anything"')
+  await editor(page).evaluate((element) => element.setAttribute('contenteditable', 'false'))
+  expect(await hint(page, 0)).toBe('none')
+})
+
 test('a visitor writes on the page: one private guest note, and the address stays /', async ({
   page,
 }) => {
