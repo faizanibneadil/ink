@@ -3,8 +3,10 @@ import { getPayload } from 'payload'
 
 import { NotePage } from '@/components/Frontend/NotePage'
 import config from '@payload-config'
+import { getSiteSettings } from '@/utilities/getSiteSettings'
+import { getGoogleConfig } from '@/utilities/google-oauth'
 
-// Rendered per request, like the rest of the workspace (its layout reads the brand from the database)
+// The logo and the Google secrets are read per request, like on the landing page
 export const dynamic = 'force-dynamic'
 
 /**
@@ -22,5 +24,8 @@ export default async function NoteRoute({ params }: { params: Promise<{ slug: st
     where: { slug: { equals: slug } },
   })
   if (totalDocs === 0) notFound()
-  return <NotePage key={slug} slug={slug} />
+  const { logo } = await getSiteSettings()
+  return (
+    <NotePage googleEnabled={Boolean(getGoogleConfig())} key={slug} logo={logo} slug={slug} />
+  )
 }

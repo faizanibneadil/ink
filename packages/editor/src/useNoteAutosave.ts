@@ -168,11 +168,10 @@ export const useNoteAutosave = ({
     return () => {
       window.removeEventListener('pagehide', sendNow)
       document.removeEventListener('visibilitychange', onVisibility)
-      // Unmounting (e.g. moving to another page of the site): save what is left
-      sendNow()
-      clearTimeout(timer.current)
+      // Unmounting (e.g. moving to another page of the site): save what is left, whatever its size
+      void flush()
     }
-  }, [saved])
+  }, [flush, saved])
 
   const retry = useCallback(() => void flush(), [flush])
 

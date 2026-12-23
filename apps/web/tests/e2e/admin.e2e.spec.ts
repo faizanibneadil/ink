@@ -83,7 +83,7 @@ test.describe('Admin Panel', () => {
 
   test('the website (`/`) is separate from the admin', async () => {
     await page.goto(BASE)
-    await expect(page.getByRole('button', { name: 'Take a note' }).first()).toBeVisible()
+    await expect(page.locator('.bn-editor')).toBeVisible()
     await expect(page.locator('.dashboard')).toHaveCount(0)
   })
 
