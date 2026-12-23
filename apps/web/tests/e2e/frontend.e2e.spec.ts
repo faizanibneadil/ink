@@ -48,12 +48,23 @@ test.describe('Frontend', () => {
     await expect(page.locator('footer')).toHaveCount(0)
   })
 
-  test('a note page shows the note, with a link to the admin in its sidebar', async ({ page }) => {
-    await page.goto(noteUrl)
-    await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
-    // The sidebar starts closed; its admin link shows once it is opened
-    await page.getByRole('button', { name: 'Show sidebar' }).hover()
-    await expect(page.getByRole('link', { name: 'Admin panel' })).toHaveAttribute('href', '/payload')
+  test('no page links to the Payload dashboard: it is opened by its address', async ({ page }) => {
+    for (const url of [BASE, noteUrl, `${BASE}/search`, `${BASE}/login`]) {
+      await page.goto(url)
+      await expect(page.locator('main, header, form').first()).toBeVisible()
+      if (url !== `${BASE}/login`) {
+        await page.getByRole('button', { name: 'Show sidebar' }).hover()
+        await expect(page.locator('#sidebar').getByRole('button', { name: /theme/ })).toBeVisible()
+      }
+      await expect(page.locator('a[href*="/payload"]')).toHaveCount(0)
+    }
+  })
+
+  test('a member (user role) cannot open the Payload dashboard by its address', async ({ page }) => {
+    await loginAs(page, member)
+    await page.goto(`${BASE}/payload`)
+    await expect(page.getByText(/not allowed|unauthorized/i).first()).toBeVisible()
+    await expect(page.locator('.dashboard')).toHaveCount(0)
   })
 
   test('the homepage is not the Payload admin (no dashboard, no login, no admin styles)', async ({ page }) => {
@@ -124,7 +135,7 @@ test.describe('Frontend', () => {
     const width = async () => (await sidebar.boundingBox())!.width
 
     await button.hover()
-    await expect(sidebar.getByRole('link', { name: 'Admin panel' })).toBeVisible()
+    await expect(sidebar.getByRole('button', { name: 'New', exact: true })).toBeVisible()
     const before = await width()
     await page.mouse.move(before - 1, 400)
     await page.mouse.down()

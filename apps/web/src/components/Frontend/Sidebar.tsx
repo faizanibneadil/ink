@@ -7,7 +7,6 @@ import {
   FolderIcon,
   DotsThreeIcon,
   MagnifyingGlassIcon,
-  GearSixIcon,
   SignInIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
@@ -149,7 +148,7 @@ const useNoteList = (): NoteListItem[] | null => {
   return mine?.userId === user.id ? mine.notes : null
 }
 
-/** The sidebar under its top row: the main menu, the visitor's notes, and at the bottom the theme and the admin. */
+/** The sidebar under its top row: the main menu, the visitor's notes, and at the bottom the theme. */
 export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -273,10 +272,6 @@ export const Sidebar = () => {
           </Link>
         )}
         <ThemeToggle className={cn(itemClass, 'w-full')} />
-        <Link className={itemClass} href="/payload">
-          <GearSixIcon />
-          Admin panel
-        </Link>
       </div>
     </nav>
   )
