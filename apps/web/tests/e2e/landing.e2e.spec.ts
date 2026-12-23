@@ -94,7 +94,9 @@ test('a refresh right after a new title keeps the note, and the sidebar opens it
   await expect(editor(page)).toContainText(`Early ${RUN} later`)
 })
 
-test('the ads on both sides stay on screen while a long note scrolls', async ({ page }) => {
+test('ads: only the right one stays on screen while a long note scrolls; narrower, one above the note', async ({
+  page,
+}) => {
   await page.setViewportSize({ height: 800, width: 1280 })
   await page.goto(BASE)
   await write(page, `Long ${RUN}`)
@@ -103,7 +105,18 @@ test('the ads on both sides stay on screen while a long note scrolls', async ({ 
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000)
   const ads = page.getByRole('complementary', { name: 'Advertisement' })
   await expect(ads).toHaveCount(2)
-  for (const ad of await ads.all()) expect((await ad.boundingBox())!.y).toBe(24)
+  await expect(ads.first()).not.toBeInViewport()
+  expect((await ads.last().boundingBox())!.y).toBe(24)
+
+  // Google allows no sticky ad on tablets and phones
+  for (const width of [1024, 768, 390]) {
+    await page.setViewportSize({ height: 800, width })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(ads).toHaveCount(1)
+    await expect(ads).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => window.scrollTo(0, 1000))
+    await expect(ads).not.toBeInViewport()
+  }
 })
 
 test('only a failed save says so, and Retry saves the note', async ({ page }) => {
