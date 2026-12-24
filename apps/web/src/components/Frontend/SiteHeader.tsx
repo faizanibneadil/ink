@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { GoogleSignIn } from '@/components/Frontend/GoogleSignIn'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { SiteSidebar } from '@/components/Frontend/SiteSidebar'
+import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import type { SiteImage } from '@/utilities/getSiteSettings'
 import { logout } from '@/utilities/notes-api'
 import { cn } from '@ink/ui/lib/utils'
@@ -48,7 +49,7 @@ const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string
   return googleEnabled ? (
     <GoogleSignIn className={signInButton} next={next}>
       <span>
-        Sign in<span className="max-[359px]:hidden"> with Google</span>
+        Sign in<span className="max-[389px]:hidden"> with Google</span>
       </span>
     </GoogleSignIn>
   ) : (
@@ -59,7 +60,7 @@ const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string
 }
 
 /**
- * The header of every page of the site: the sidebar's button, Ink, the search of Public notes, and signing in. `next`
+ * The header of every page of the site: the sidebar's button, Ink, the search of Public notes, signing in and the theme. `next`
  * is the page's own address, where signing in comes back to; `children` stand before signing in (a note's Share).
  */
 export const SiteHeader = ({
@@ -93,7 +94,7 @@ export const SiteHeader = ({
     </Link>
   )
   return (
-    <header className="grid min-h-[68px] grid-cols-[1fr_minmax(0,440px)_1fr] items-center gap-x-6 gap-y-3 px-6 py-3 max-[760px]:grid-cols-[1fr_auto] max-[760px]:px-5">
+    <header className="grid min-h-[68px] grid-cols-[1fr_minmax(0,440px)_1fr] items-center gap-x-6 gap-y-3 px-6 py-3 max-[760px]:grid-cols-[1fr_auto] max-[760px]:gap-x-3 max-[760px]:px-5">
       <div className="flex items-center gap-1 justify-self-start">
         <SiteSidebar brand={brand} />
         {brand}
@@ -126,9 +127,15 @@ export const SiteHeader = ({
           <MagnifyingGlassIcon className="size-5" weight="bold" />
         </button>
       </form>
-      <div className="flex min-h-11 items-center gap-2 justify-self-end">
+      <div className="flex min-h-11 items-center gap-2 justify-self-end max-[760px]:gap-1">
         {children}
         <Account googleEnabled={googleEnabled} next={next} />
+        <ThemeToggle
+          className={cn(
+            'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-[#5f6b64] hover:text-forest dark:text-muted-foreground dark:hover:text-foreground [&_svg]:size-5',
+            focusRing,
+          )}
+        />
       </div>
     </header>
   )

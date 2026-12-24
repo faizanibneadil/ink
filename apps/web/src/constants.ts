@@ -122,7 +122,7 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] a
 
 /* ---------------------------------------------------------------- Website */
 
-/** localStorage key of the theme the visitor picked with the sidebar's toggle ('light' | 'dark'); unset = the device's. */
+/** localStorage key of the theme the visitor picked with the header's toggle ('light' | 'dark'); unset = the device's. */
 export const THEME_STORAGE_KEY = 'ink-theme'
 
 /** sessionStorage key of the note written on the landing page in this tab (its id). */
