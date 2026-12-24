@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 }
 
 /*
- * The theme: the one picked with the sidebar's toggle (ThemeToggle, saved under THEME_STORAGE_KEY), otherwise the
+ * The theme: the one picked with the header's toggle (ThemeToggle, saved under THEME_STORAGE_KEY), otherwise the
  * device's light / dark setting, which it then keeps following. The shadcn theme reads the `dark` class (styles.css).
  * Runs before the page paints, so a dark page never flashes the light theme.
  */

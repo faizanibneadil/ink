@@ -23,8 +23,8 @@ export const ThemeToggle = ({ className }: { className: string }) => {
     <button className={className} onClick={toggle} type="button">
       <MoonIcon className="dark:hidden" />
       <SunIcon className="hidden dark:block" />
-      <span className="dark:hidden">Dark theme</span>
-      <span className="hidden dark:inline">Light theme</span>
+      <span className="sr-only dark:hidden">Dark theme</span>
+      <span className="sr-only not-dark:hidden">Light theme</span>
     </button>
   )
 }

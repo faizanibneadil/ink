@@ -54,10 +54,29 @@ test.describe('Frontend', () => {
       await expect(page.locator('main, header, form').first()).toBeVisible()
       if (url !== `${BASE}/login`) {
         await page.getByRole('button', { name: 'Show sidebar' }).hover()
-        await expect(page.locator('#sidebar').getByRole('button', { name: /theme/ })).toBeVisible()
+        await expect(page.locator('#sidebar').getByRole('button', { name: 'New', exact: true })).toBeVisible()
       }
       await expect(page.locator('a[href*="/payload"]')).toHaveCount(0)
     }
+  })
+
+  test('the theme switch is last in the header, and its choice stays after a reload', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto(BASE)
+    const header = page.locator('header')
+    await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
+    await expect(header.locator('a, button').last()).toHaveAccessibleName('Dark theme')
+
+    await header.getByRole('button', { name: 'Dark theme' }).click()
+    await expect(page.locator('html')).toHaveClass(/dark/)
+    await page.reload()
+    await expect(header.getByRole('button', { name: 'Light theme' })).toBeVisible()
+
+    // The sidebar has neither the switch nor the password login
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
+    await expect(page.locator('#sidebar').getByRole('button', { name: 'New', exact: true })).toBeVisible()
+    await expect(page.locator('#sidebar').getByRole('button', { name: /theme/ })).toHaveCount(0)
+    await expect(page.locator('#sidebar a[href="/login"]')).toHaveCount(0)
   })
 
   test('a member (user role) cannot open the Payload dashboard by its address', async ({ page }) => {
