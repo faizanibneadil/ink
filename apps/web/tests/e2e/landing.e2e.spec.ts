@@ -117,19 +117,17 @@ test('a refresh right after a new title keeps the note, and the sidebar opens it
   await expect(editor(page)).toContainText(`Early ${RUN} later`)
 })
 
-test('ads: only the right one stays on screen while a long note scrolls; narrower, one above the note', async ({
-  page,
-}) => {
-  await page.setViewportSize({ height: 800, width: 1280 })
-  await page.goto(BASE)
-  await write(page, `Long ${RUN}`)
-  for (let line = 0; line < 60; line++) await page.keyboard.press('Enter')
-  await page.evaluate(() => window.scrollTo(0, 1000))
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000)
+/** A long note's ads: only the right one stays on screen while it scrolls; narrower, one above the note. */
+const expectAds = async (page: Page) => {
   const ads = page.getByRole('complementary', { name: 'Advertisement' })
+  await page.setViewportSize({ height: 800, width: 1280 })
   await expect(ads).toHaveCount(2)
+  // Again until the editor has loaded: the page is short before
+  await expect
+    .poll(() => page.evaluate(() => (window.scrollTo(0, 1000), window.scrollY)))
+    .toBe(1000)
   await expect(ads.first()).not.toBeInViewport()
-  expect((await ads.last().boundingBox())!.y).toBe(24)
+  await expect.poll(async () => (await ads.last().boundingBox())!.y).toBe(24)
 
   // Google allows no sticky ad on tablets and phones
   for (const width of [1024, 768, 390]) {
@@ -140,6 +138,28 @@ test('ads: only the right one stays on screen while a long note scrolls; narrowe
     await page.evaluate(() => window.scrollTo(0, 1000))
     await expect(ads).not.toBeInViewport()
   }
+}
+
+test('ads: the same beside a note on the landing page and at its own address; none without a note', async ({
+  page,
+}) => {
+  await page.goto(BASE)
+  await write(page, `Long ${RUN}`)
+  const saved = nextSave(page)
+  for (let line = 0; line < 60; line++) await page.keyboard.press('Enter')
+  await saved
+  await expectAds(page)
+
+  await page.setViewportSize({ height: 800, width: 1280 })
+  await page.goto(`${BASE}/long-${RUN}`)
+  await expect(page.getByRole('region', { name: 'Note', exact: true })).toBeVisible()
+  await expectAds(page)
+
+  // A browser without the note's secret: Google allows no ads on a page without content
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await expect(page.getByText("This note doesn't exist or is private.")).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Advertisement' })).toHaveCount(0)
 })
 
 test('only a failed save says so, and Retry saves the note', async ({ page }) => {

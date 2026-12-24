@@ -9,6 +9,7 @@ import { useSession } from '@/components/Frontend/SessionProvider'
 import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
+import { WithAds } from '@/components/Frontend/WithAds'
 import type { NoteVisibility } from '@/constants'
 import type { SiteImage } from '@/utilities/getSiteSettings'
 import { getNoteBySlug, ink, type LoadedNote, noteAccess, updateNote } from '@/utilities/notes-api'
@@ -67,6 +68,7 @@ export const NotePage = ({ slug, ...site }: Site & { slug: string }) => {
       />
     )
   }
+  // No ads here: Google allows none on a page without content (support.google.com/adsense/answer/48182)
   return (
     <Page {...site} slug={slug}>
       <div
@@ -202,14 +204,16 @@ const NoteDocument = ({
           }
         />
       )}
-      <NoteCanvas
-        className={`${noteColumn} pb-6 ${hasHeader ? 'pt-6' : 'pt-[72px] max-[760px]:pt-9'}`}
-        content={note.content}
-        editable={editable}
-        label="Note"
-        onChange={autosave.onChange}
-        save={autosave}
-      />
+      <WithAds width={700}>
+        <NoteCanvas
+          className={hasHeader ? 'pt-6' : 'pt-[72px] max-[760px]:pt-9'}
+          content={note.content}
+          editable={editable}
+          label="Note"
+          onChange={autosave.onChange}
+          save={autosave}
+        />
+      </WithAds>
     </Page>
   )
 }
