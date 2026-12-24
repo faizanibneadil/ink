@@ -60,6 +60,8 @@ test('a note made Public in Share is found in search, with its cover, icon and t
   await search()
   await expect(visitor.getByText('No public note matches.')).toBeVisible()
   await expect(visitor.getByRole('link', { name: 'Show all public notes' })).toBeVisible()
+  // Google allows no ads on a page without content
+  await expect(visitor.getByRole('complementary', { name: 'Advertisement' })).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Share' }).click()
   await page.getByRole('radio', { name: 'Public' }).click()
@@ -78,4 +80,36 @@ test('a note made Public in Share is found in search, with its cover, icon and t
   await expect(visitor.locator('.bn-editor')).toHaveAttribute('contenteditable', 'false')
   await expect(visitor.getByRole('button', { name: 'Change cover' })).toHaveCount(0)
   await visitor.context().close()
+})
+
+test('ads: at both sides of the results, only the right one sticky; narrower, one above them', async ({ page }) => {
+  const payload = await getPayload({ config })
+  for (let n = 0; n < 24; n++) {
+    const title = `Adcard ${RUN} ${n}`
+    const { id } = await seed.note(title, { visibility: 'public' })
+    await payload.update({ collection: 'notes', data: { title }, id, overrideAccess: true })
+  }
+  const ads = page.getByRole('complementary', { name: 'Advertisement' })
+
+  await page.setViewportSize({ height: 800, width: 1280 })
+  await page.goto(`${BASE}/search?q=${RUN}+adcard`)
+  await expect(page.getByText('24 notes', { exact: true })).toBeVisible()
+  await expect(ads).toHaveCount(2)
+  const cards = (await page.getByRole('main').getByRole('list').last().boundingBox())!
+  const [left, right] = [(await ads.first().boundingBox())!, (await ads.last().boundingBox())!]
+  expect(left.x + left.width).toBeLessThan(cards.x)
+  expect(right.x).toBeGreaterThan(cards.x + cards.width)
+  await page.evaluate(() => window.scrollTo(0, 1000))
+  await expect(ads.first()).not.toBeInViewport()
+  await expect.poll(async () => (await ads.last().boundingBox())!.y).toBe(24)
+
+  // Google allows no sticky ad on tablets and phones
+  for (const width of [1024, 768, 390]) {
+    await page.setViewportSize({ height: 800, width })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(ads).toHaveCount(1)
+    await expect(ads).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => window.scrollTo(0, 1000))
+    await expect(ads).not.toBeInViewport()
+  }
 })

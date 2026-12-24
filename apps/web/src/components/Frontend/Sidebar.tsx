@@ -7,13 +7,11 @@ import {
   FolderIcon,
   DotsThreeIcon,
   MagnifyingGlassIcon,
-  SignInIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
-import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import { NOTE_UNTITLED } from '@/constants'
 import { cn } from '@ink/ui/lib/utils'
 import {
@@ -148,7 +146,7 @@ const useNoteList = (): NoteListItem[] | null => {
   return mine?.userId === user.id ? mine.notes : null
 }
 
-/** The sidebar under its top row: the main menu, the visitor's notes, and at the bottom the theme. */
+/** The sidebar under its top row: the main menu and the visitor's notes. */
 export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
@@ -262,16 +260,6 @@ export const Sidebar = () => {
             })}
           </ul>
         )}
-      </div>
-
-      <div className="border-t border-sidebar-border p-2">
-        {!loading && !user && (
-          <Link className={itemClass} href="/login">
-            <SignInIcon />
-            Log in with a password
-          </Link>
-        )}
-        <ThemeToggle className={cn(itemClass, 'w-full')} />
       </div>
     </nav>
   )
