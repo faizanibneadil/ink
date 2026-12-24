@@ -158,8 +158,8 @@ const NoteDocument = ({
   })
   const { flush, guest } = autosave
 
-  // Who can see it, its cover and its icon: only an account's note has them to change
-  const canShare = editable && !guest
+  // Its cover and icon: only an account's note has them to change (uploading needs a login). Sharing needs none
+  const canChangeImages = editable && !guest
   const [visibility, setVisibility] = useState<NoteVisibility>(note.visibility ?? 'private')
   const [images, setImages] = useState({ cover: note.cover ?? null, icon: note.icon ?? null })
   const change = useCallback(
@@ -170,14 +170,14 @@ const NoteDocument = ({
     },
     [flush, note.id],
   )
-  const hasHeader = canShare || images.cover !== null || images.icon !== null
+  const hasHeader = canChangeImages || images.cover !== null || images.icon !== null
 
   return (
     <Page
       {...site}
       share={
         <SharePopover
-          access={canShare ? 'owner' : guest ? 'guest' : 'reader'}
+          access={guest ? 'guest' : editable ? 'owner' : 'reader'}
           cover={images.cover}
           onChange={async (next) => {
             await change({ visibility: next })
@@ -193,7 +193,7 @@ const NoteDocument = ({
           {...images}
           coverPosition={note.coverPosition}
           onChange={
-            canShare
+            canChangeImages
               ? async (field, { id, url }) => {
                   await change({ [field]: id })
                   setImages((current) => ({ ...current, [field]: url }))

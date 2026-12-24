@@ -290,20 +290,42 @@ describe('Guest notes', () => {
     expect(note.owner ?? null).toBeNull()
   })
 
-  it('a guest cannot set the owner or the secret, or share the note', async () => {
+  it('a guest cannot set the owner or the secret', async () => {
     const { doc, id, secret } = await createGuestNote({
       owner: alice.user.id,
       secret: WRONG,
       slug: `${RUN} guest sets`,
-      visibility: 'public',
     })
     expect(doc.owner ?? null).toBeNull()
     expect(secret).not.toBe(WRONG)
-    await api('PATCH', `/notes/${id}`, {
-      body: { visibility: 'public' },
-      headers: asGuest(secret),
-    })
     expect(await stored(id)).toMatchObject({ secret, visibility: 'private' })
+  })
+
+  it('a guest shares their note without logging in; a stranger cannot, and never gets the secret', async () => {
+    const { doc, id, secret } = await createGuestNote({ title: `${RUN} guest shares` })
+    const share = (visibility: string, headers = {}) =>
+      api('PATCH', `/notes/${id}`, { body: { visibility }, headers })
+    /** What a stranger gets: by the link, and by id. */
+    const seen = async () => {
+      const link = await api('GET', `/notes/by-slug/${doc.slug}`)
+      expect(link.body.secret).toBeUndefined()
+      return [link.status, (await api('GET', `/notes/${id}`)).status]
+    }
+    expect((await share('public')).status).toBe(403)
+    expect((await share('public', asGuest(WRONG))).status).toBe(403)
+    expect(await seen()).toEqual([404, 404])
+
+    expect((await share('link', asGuest(secret))).status).toBe(200)
+    expect(await seen()).toEqual([200, 404])
+    // Shared is for reading only
+    expect((await api('PATCH', `/notes/${id}`, { body: { title: 'x' } })).status).toBe(403)
+
+    expect((await share('public', asGuest(secret))).status).toBe(200)
+    expect(await seen()).toEqual([200, 200])
+    expect((await findPublicNotes(`${RUN} guest shares`, 1)).total).toBe(1)
+
+    await share('private', asGuest(secret))
+    expect(await seen()).toEqual([404, 404])
   })
 
   it('with the secret header the guest reads, changes and deletes the note', async () => {
@@ -546,6 +568,16 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
       (await api('PATCH', `/notes/${one.id}`, { body: { coverPosition: 61 }, token: bob.token }))
         .status,
     ).toBe(403)
+  })
+
+  it('a shared guest note stays shared after the claim, at the same link', async () => {
+    const note = await createGuestNote(`${RUN} claim shared`)
+    const shared = await api('PATCH', `/notes/${note.id}`, {
+      body: { visibility: 'link' },
+      headers: asGuest(note.secret),
+    })
+    await claim([note], alice.token)
+    expect((await api('GET', `/notes/by-slug/${shared.body.doc.slug}`)).status).toBe(200)
   })
 
   it('fails safely: wrong secret, already claimed, deleted note, a note that was never a guest note', async () => {

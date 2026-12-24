@@ -84,7 +84,6 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
     const secret = newNoteSecret()
     data.owner = null
     data.secret = secret
-    data.visibility = 'private'
     req.context.newNoteSecret = secret
   }
 
@@ -249,16 +248,12 @@ export const Notes: CollectionConfig = {
       hooks: { beforeChange: [useNoteSlug] },
     },
     {
-      // "Who can see" in Share. An account is needed to share: a guest note stays Private until it is claimed.
+      // "Who can see" in Share, for everyone who may change the note: no account needed, a guest shares too.
       name: 'visibility',
       type: 'select',
       defaultValue: 'private',
       index: true,
       options: [...NOTE_VISIBILITIES],
-      access: {
-        create: ({ req }) => Boolean(req.user),
-        update: ({ req }) => Boolean(req.user),
-      },
       admin: { position: 'sidebar' },
     },
     {

@@ -75,8 +75,8 @@ account, send an Ink API key (Payload: `Authorization: users API-Key <key>`):
 Keep keys on a server: point `baseUrl` at your own backend route that adds the header and forwards to Ink, rather
 than shipping a key to the browser.
 
-A new note in an account is Private: only requests with that account's key read it by its id. To show it to others, its
-owner picks Public in Ink's Share (readable by id and by slug) or Link (readable only by its slug, `getNoteBySlug`).
+A new note is Private: only requests with its account's key (or a guest note's secret) read it by its id. To show it to
+others, its owner, or the guest who made it, picks Public in Ink's Share (readable by id and by slug) or Link (readable only by its slug, `getNoteBySlug`).
 
 ## Develop
 
