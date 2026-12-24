@@ -72,7 +72,8 @@ export const NoteHeader = ({
           style={{ objectPosition: `center ${normalizeCoverPosition(coverPosition)}%` }}
         />
       )}
-      <div className={noteColumn}>
+      {/* From 1041px the note stands between two ads (WithAds.tsx): 416px is their columns and gaps, less this padding */}
+      <div className={cn(noteColumn, 'min-[1041px]:max-w-[min(748px,calc(100%-416px))]')}>
         <div className={cn('flex flex-wrap items-end gap-x-4 gap-y-3', !cover && 'pt-8')}>
           {icon && (
             // eslint-disable-next-line @next/next/no-img-element -- as above
