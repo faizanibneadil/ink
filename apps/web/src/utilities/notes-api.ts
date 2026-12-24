@@ -7,7 +7,7 @@ import {
   type InkUser,
 } from '@ink/editor'
 
-import type { NoteVisibility } from '@/constants'
+import { NOTE_SECRET_HEADER, type NoteVisibility } from '@/constants'
 
 /*
  * The website's calls to Payload's REST API: @ink/editor's Ink client on the same origin (so the `payload-token` cookie
@@ -65,13 +65,15 @@ export const login = async (username: string, password: string) => {
   }
 }
 
-/** Changes a note's settings (who can see it, its cover and icon), as its owner or an admin. */
+/** Changes a note's settings (who can see it, its cover and icon), as its owner, an admin or the guest who made it. */
 export const updateNote = async (
   id: number,
   data: { cover?: number; icon?: number; visibility?: NoteVisibility },
 ) => {
+  const guest = getGuestNote(id)
   const res = await ink.request(`/api/notes/${id}?depth=0`, {
     body: JSON.stringify(data),
+    headers: guest && { [NOTE_SECRET_HEADER]: guest.secret },
     method: 'PATCH',
   })
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)

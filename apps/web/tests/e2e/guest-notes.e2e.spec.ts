@@ -128,17 +128,22 @@ test.describe('Guest notes', () => {
       'page',
     )
 
-    // Share shows Private, locked
-    await page.getByRole('button', { name: 'Share' }).click()
-    await expect(page.getByText('Log in to share this note.')).toBeVisible()
-    await page.keyboard.press('Escape')
-
     // Another browser, without the secret, cannot open it
     const stranger: BrowserContext = await browser.newContext()
     const strangerPage = await stranger.newPage()
     await strangerPage.goto(`${BASE}${path}`)
     await expect(strangerPage.getByText("This note doesn't exist or is private.")).toBeVisible()
-    await stranger.close()
+
+    // Shared by its link, with no login: the other browser reads it, and cannot write in it
+    await page.getByRole('button', { name: 'Share' }).click()
+    await expect(page.getByRole('radio', { name: 'Private' })).toBeChecked()
+    await page.getByRole('radio', { name: 'Link' }).click()
+    await expect(page.getByRole('textbox', { name: 'Link' })).toHaveValue(`${BASE}${path}`)
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeEnabled()
+    await page.keyboard.press('Escape')
+    await strangerPage.reload()
+    await expect(editor(strangerPage)).toContainText('Milk and bread')
+    await expect(editor(strangerPage)).toHaveAttribute('contenteditable', 'false')
 
     // Sign in from the header: the note is claimed into the account
     await page.locator('header').getByRole('link', { name: 'Sign in' }).click()
@@ -148,6 +153,11 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText('Milk and bread')
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible()
     expect(await guestNotes(page)).toBeNull()
+
+    // The shared link still works after the claim
+    await strangerPage.reload()
+    await expect(editor(strangerPage)).toContainText('Milk and bread')
+    await stranger.close()
 
     await page.getByRole('button', { name: 'Show sidebar' }).hover()
     await expect(page.getByRole('link', { name: 'Shopping list' })).toBeVisible()

@@ -91,8 +91,8 @@ const noteLink = () => window.location.origin + window.location.pathname
 /**
  * The header's Share button and its popup: who can see the note, and its link with a copy button.
  *
- * `access`: `owner` may change who can see it; `guest` holds a guest note, which stays Private until the guest logs
- * in; a `reader` of someone else's note only gets the link.
+ * `access`: `owner` and `guest` (the holder of a guest note, no login needed) may change who can see it; a `reader` of
+ * someone else's note only gets the link.
  */
 export const SharePopover = ({
   access,
@@ -171,7 +171,7 @@ export const SharePopover = ({
               Who can see
             </span>
             <Segmented
-              disabled={access === 'guest' || chosen !== null}
+              disabled={chosen !== null}
               labelledBy="share-access-label"
               onChange={choose}
               options={VISIBILITIES}
@@ -179,9 +179,7 @@ export const SharePopover = ({
             />
             {/* Only the checked option's description, so the popup stays short */}
             <p aria-live="polite" className="text-sm text-muted-foreground">
-              {access === 'guest'
-                ? 'Log in to share this note.'
-                : VISIBILITIES.find(({ value }) => value === shown)?.description}
+              {VISIBILITIES.find(({ value }) => value === shown)?.description}
             </p>
             {failed && (
               <p className="text-sm text-destructive" role="alert">
