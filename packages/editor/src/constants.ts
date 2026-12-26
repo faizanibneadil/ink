@@ -23,7 +23,10 @@ export const NOTE_TITLE_MAX_LENGTH = 200
 export const NOTE_UNTITLED = 'Untitled'
 
 /**
- * localStorage key of the guest notes made in this browser: `[{ id, secret, title, slug, createdAt }]`
- * (guest-notes.ts). Cleared as the notes are claimed after a login.
+ * localStorage key of the guest notes made in this browser: `[{ id, secret, title, createdAt }]` (guest-notes.ts).
+ * Cleared as the notes are claimed after a login.
  */
-export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
+export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes-v2'
+
+/** The same list from when note ids were numbers. Emptied by `upgradeGuestNotes` (client.ts). */
+export const OLD_GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'

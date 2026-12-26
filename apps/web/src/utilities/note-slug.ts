@@ -2,6 +2,11 @@ import { type Slugify, slugify } from 'payload/shared'
 
 import { NOTE_SLUG_MAX_LENGTH, NOTE_SLUG_SUFFIX_ROOM } from '@/constants'
 
+/*
+ * Slugs were notes' addresses before short ids. Only the migration that added them still makes any
+ * (src/migrations/20261102_183541_add_note_slug.ts).
+ */
+
 /** Longest slug before Payload's dedupe suffix. */
 const BASE_MAX_LENGTH = NOTE_SLUG_MAX_LENGTH - NOTE_SLUG_SUFFIX_ROOM
 
@@ -35,9 +40,3 @@ export const slugifyNote: Slugify = ({ valueToSlugify }) => {
   const slug = slugifyText(typeof valueToSlugify === 'string' ? valueToSlugify : '')
   return slug || undefined
 }
-
-/**
- * A note's slug made from its title (the note's first line of text, see src/utilities/note-title.ts): `slugifyText`
- * of the title, or `note` when nothing usable is left.
- */
-export const slugFromTitle = (title: string): string => slugifyText(title) || 'note'

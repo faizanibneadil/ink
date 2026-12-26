@@ -13,6 +13,7 @@ export {
   NOTE_SECRET_HEADER,
   NOTE_TITLE_MAX_LENGTH,
   NOTE_UNTITLED,
+  OLD_GUEST_NOTES_STORAGE_KEY,
 } from '@ink/editor/constants'
 
 /* ---------------------------------------------------------------- Media */
@@ -45,17 +46,11 @@ export const COVER_POSITION_MIN = 0
 export const COVER_POSITION_MAX = 100
 export const COVER_POSITION_DEFAULT = 50
 
-/** Longest note slug, including the `-N` suffix Payload adds when a slug is already taken. */
+/** Longest note slug (notes' addresses before short ids), including the `-N` suffix Payload adds when a slug is already taken. */
 export const NOTE_SLUG_MAX_LENGTH = 60
 
 /** Room kept in a note slug for Payload's dedupe suffix (`-1` ... `-50`). */
 export const NOTE_SLUG_SUFFIX_ROOM = 4
-
-/**
- * Slugs a note cannot have: notes live at `/<slug>`, so a slug must not be a path the site already uses (the login
- * page, the search page, Payload's admin and API, folders in public/).
- */
-export const NOTE_SLUG_RESERVED: readonly string[] = ['api', 'excalidraw', 'login', 'payload', 'search']
 
 /** Who can open a note (`notes.visibility`), as picked in Share: its owner, anyone with its link, or everyone. */
 export const NOTE_VISIBILITIES = ['private', 'link', 'public'] as const

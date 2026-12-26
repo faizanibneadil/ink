@@ -25,7 +25,6 @@ export * from './constants'
 export {
   addGuestNote,
   getGuestNote,
-  getGuestNoteBySlug,
   GUEST_NOTES_EVENT,
   type GuestNote,
   listGuestNotes,

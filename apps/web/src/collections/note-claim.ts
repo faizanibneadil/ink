@@ -2,9 +2,11 @@ import { addDataAndFileToRequest, type Endpoint } from 'payload'
 
 import { NOTE_CLAIM_MAX } from '@/constants'
 
+import { NOTE_ID_PATTERN } from '@/utilities/note-id'
+
 import { isNoteSecret } from './note-access'
 
-type ClaimEntry = { id: number; secret: unknown }
+type ClaimEntry = { id: string; secret: unknown }
 
 /** The `notes` of a claim request body, or `null` when the body is not `{ notes: [{ id, secret }, ...] }`. */
 const parseClaim = (data: unknown): ClaimEntry[] | null => {
@@ -14,8 +16,8 @@ const parseClaim = (data: unknown): ClaimEntry[] | null => {
   }
   const entries: ClaimEntry[] = []
   for (const entry of notes) {
-    const id = entry && typeof entry === 'object' ? Number((entry as { id?: unknown }).id) : NaN
-    if (!Number.isSafeInteger(id) || id < 1) {
+    const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined
+    if (typeof id !== 'string' || !NOTE_ID_PATTERN.test(id)) {
       return null
     }
     entries.push({ id, secret: (entry as { secret?: unknown }).secret })
@@ -31,7 +33,7 @@ const parseClaim = (data: unknown): ClaimEntry[] | null => {
  * longer works. Who can see it stays as it was, so a link the guest shared keeps working. A note that does not match
  * (wrong secret, already claimed, deleted) is left as it is.
  *
- * Answers `{ claimed: number[], failed: number[] }`; 401 when nobody is logged in, 400 for a malformed body.
+ * Answers `{ claimed: string[], failed: string[] }`; 401 when nobody is logged in, 400 for a malformed body.
  */
 export const claimNotesEndpoint: Endpoint = {
   method: 'post',
@@ -51,8 +53,8 @@ export const claimNotesEndpoint: Endpoint = {
       )
     }
 
-    const claimed: number[] = []
-    const failed: number[] = []
+    const claimed: string[] = []
+    const failed: string[] = []
     for (const { id, secret } of entries) {
       if (claimed.includes(id) || failed.includes(id)) {
         continue

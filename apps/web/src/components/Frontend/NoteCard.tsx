@@ -15,7 +15,7 @@ export const NoteCard = ({ note }: { note: PublicNote }) => {
   return (
     <Link
       className="group block rounded-[14px] outline-none focus-visible:outline-3 focus-visible:outline-offset-6 focus-visible:outline-green-700"
-      href={`/${note.slug}`}
+      href={`/${note.id}`}
     >
       <span className="block aspect-video overflow-hidden rounded-[14px] bg-mist dark:bg-muted">
         {note.cover && (

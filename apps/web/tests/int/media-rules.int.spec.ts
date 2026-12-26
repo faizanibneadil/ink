@@ -135,11 +135,10 @@ describe('Media: images only', () => {
     const note = await payload.create({
       ...asUser,
       collection: 'notes',
-      data: { cover: doc.id, slug: `${RUN}-note`, visibility: 'link' },
+      data: { cover: doc.id, visibility: 'link' },
     })
-    const slug = note.slug
-    const res = await REST_GET(config)(new Request(`http://localhost:3000/api/notes/by-slug/${slug}`), {
-      params: Promise.resolve({ slug: ['notes', 'by-slug', slug] }),
+    const res = await REST_GET(config)(new Request(`http://localhost:3000/api/notes/${note.id}?depth=1`), {
+      params: Promise.resolve({ slug: ['notes', note.id] }),
     })
     expect(((await res.json()) as { cover: Media }).cover.url).toBe(doc.url)
     // Someone else's picture cannot be put on the note; one an admin put there does not stop the user from saving

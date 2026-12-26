@@ -1,12 +1,10 @@
-import { randomBytes } from 'node:crypto'
-
 import {
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
+  type CollectionBeforeReadHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
   type FieldAccess,
-  type FieldHook,
   type PayloadRequest,
 } from 'payload'
 
@@ -17,12 +15,10 @@ import {
   COVER_POSITION_MIN,
   NOTE_CONTENT_MAX_BYTES,
   NOTE_CONTENT_TOO_LARGE_MESSAGE,
-  NOTE_SLUG_MAX_LENGTH,
-  NOTE_SLUG_RESERVED,
   NOTE_TITLE_MAX_LENGTH,
   NOTE_VISIBILITIES,
 } from '@/constants'
-import { slugFromTitle, slugifyNote, slugifyText } from '@/utilities/note-slug'
+import { newNoteId, NOTE_ID_PATTERN } from '@/utilities/note-id'
 
 import {
   hasNoteLink,
@@ -35,7 +31,7 @@ import {
   newNoteSecret,
   or,
 } from './note-access'
-import { noteBySlugEndpoint } from './note-by-slug'
+import { noteBySecretEndpoint } from './note-by-secret'
 import { claimNotesEndpoint } from './note-claim'
 import { isAdminUser } from './Users'
 
@@ -90,89 +86,33 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
   return data
 }
 
+/** Opens a note's own cover and icon for the rest of the request (Media's `read` access). */
+const openNoteImages = (req: PayloadRequest, note: { cover?: unknown; icon?: unknown } | undefined) => {
+  const ids = [note?.cover, note?.icon]
+    .map((media) => (media && typeof media === 'object' && 'id' in media ? media.id : media))
+    .filter(Boolean)
+  req.context.noteImages = [...((req.context.noteImages as unknown[] | undefined) ?? []), ...ids]
+}
+
+/** Whoever may read a note sees its cover and icon. */
+const showNoteImages: CollectionBeforeReadHook = ({ doc, req }) => {
+  openNoteImages(req, doc)
+  return doc
+}
+
 /**
  * A user can only put their own uploads on a note (Media's `read` access, which checks the cover and icon on every
  * save), but the ones already there stay valid, e.g. a cover an admin picked for them.
  */
 const keepNoteImages: CollectionBeforeValidateHook = ({ data, originalDoc, req }) => {
-  req.context.noteImages ??= [originalDoc?.cover, originalDoc?.icon]
-    .map((media) => (media && typeof media === 'object' ? media.id : media))
-    .filter(Boolean)
+  openNoteImages(req, originalDoc)
   return data
-}
-
-/** Where `noteSlug` leaves the slug it picked for the slug field's own hook (`useNoteSlug`) to apply. */
-const NOTE_SLUG_CONTEXT = 'noteSlug'
-
-/** Whether `slug` is free: not reserved and not used by any other note (every note, whatever the caller may read). */
-const isSlugFree = async ({ id, req, slug }: { id?: number | string; req: PayloadRequest; slug: string }) => {
-  if (NOTE_SLUG_RESERVED.includes(slug)) return false
-  const { totalDocs } = await req.payload.count({
-    collection: 'notes',
-    overrideAccess: true,
-    req,
-    where:
-      id === undefined
-        ? { slug: { equals: slug } }
-        : { and: [{ slug: { equals: slug } }, { id: { not_equals: id } }] },
-  })
-  return totalDocs === 0
-}
-
-/**
- * A free slug from `base`: `base`, then `base-2` and `base-3`, then `base` with a short random ending (cut so the
- * whole slug stays within NOTE_SLUG_MAX_LENGTH), so any number of notes can share a title.
- */
-const uniqueNoteSlug = async ({ base, id, req }: { base: string; id?: number | string; req: PayloadRequest }) => {
-  for (const slug of [base, `${base}-2`, `${base}-3`]) {
-    if (await isSlugFree({ id, req, slug })) return slug
-  }
-  const stem = base.slice(0, NOTE_SLUG_MAX_LENGTH - 5).replace(/[-_]+$/g, '') || 'note'
-  let slug = stem
-  for (let attempt = 0; attempt < 5; attempt++) {
-    slug = `${stem}-${randomBytes(4).readUInt32BE(0).toString(36).slice(-4).padStart(4, '0')}`
-    if (await isSlugFree({ id, req, slug })) return slug
-  }
-  return slug
-}
-
-/**
- * A note's slug follows its title (the first line of text, sent by the website on every save): it is made from the
- * title on create and again whenever the title changes, so the note lives at `/<slug>`. A slug typed by hand (admin,
- * API, MCP) wins over the title: the slug field cleans it up and checks it is free. Picked against every note, not only
- * the ones the caller may read, so a guest never gets a slug that another guest's note already has.
- *
- * While a note is shared (Link or Public) a new title leaves the slug as it is, so the link people have keeps working.
- */
-const noteSlug: CollectionBeforeChangeHook = async ({ data, operation, originalDoc, req }) => {
-  const stored = typeof originalDoc?.slug === 'string' ? originalDoc.slug : undefined
-  const typed = typeof data.slug === 'string' ? data.slug : undefined
-  if (typed && typed !== stored && slugifyText(typed)) {
-    return data
-  }
-  const title = typeof data.title === 'string' ? data.title : undefined
-  const titleChanged = title !== undefined && (operation === 'create' || title !== originalDoc?.title)
-  const shared = originalDoc?.visibility === 'link' || originalDoc?.visibility === 'public'
-  if (stored && (!titleChanged || shared)) {
-    return data
-  }
-  const slug = await uniqueNoteSlug({ base: slugFromTitle(title ?? ''), id: originalDoc?.id, req })
-  req.context[NOTE_SLUG_CONTEXT] = slug
-  return data
-}
-
-/** The slug field's last `beforeChange` hook: applies the slug `noteSlug` picked, over Payload's own. */
-const useNoteSlug: FieldHook = ({ context, value }) => {
-  const slug = context[NOTE_SLUG_CONTEXT]
-  if (typeof slug !== 'string') return value
-  delete context[NOTE_SLUG_CONTEXT]
-  return slug
 }
 
 /**
  * Sends a new guest note's secret back in the create response, the only time it leaves the server (the `secret`
  * field itself is never readable). Payload's carts do this in `afterRead`; Ink does it in `afterChange` of the create,
- * so the secret cannot end up on another note read during the same request (e.g. the slug's uniqueness check).
+ * so the secret cannot end up on another note read during the same request.
  */
 const returnNewSecret: CollectionAfterChangeHook = ({ doc, operation, req }) => {
   const secret = req.context.newNoteSecret
@@ -188,15 +128,15 @@ export const Notes: CollectionConfig = {
   admin: {
     // The title comes from the note's first block (set by the website on every save); notes without one show their id
     useAsTitle: 'title',
-    defaultColumns: ['title', 'slug', 'owner', 'updatedAt'],
+    defaultColumns: ['title', 'id', 'owner', 'updatedAt'],
     // Grid / card views show the note's icon
     useAsThumbnail: 'icon',
   },
   /*
    * Rules in ./note-access.ts. Anyone can create a note; a visitor who is not logged in creates a guest note.
    * A note is read by its owner (or the holder of a guest note's secret); by everyone once it is Public; and by whoever
-   * opens its link while it is Link (GET /api/notes/by-slug/:slug). A user changes and deletes only their own notes, an admin every note
-   * (a note with no owner: admins only), and the holder of a guest note's secret only that note.
+   * asks for it by its id, as its link does, while it is Link. A user changes and deletes only their own notes, an
+   * admin every note (a note with no owner: admins only), and the holder of a guest note's secret only that note.
    */
   access: {
     create: or(isAdmin, isLoggedIn, isGuest),
@@ -205,18 +145,32 @@ export const Notes: CollectionConfig = {
     update: or(isAdmin, isOwner, hasNoteSecretAccess),
   },
   // POST /api/notes/claim: a logged-in user takes over the guest notes made in this browser (./note-claim.ts)
-  // GET /api/notes/by-slug/:slug: the note at a link (./note-by-slug.ts)
-  endpoints: [claimNotesEndpoint, noteBySlugEndpoint],
+  // GET /api/notes/by-secret: a guest note's id, for browsers that know its old one (./note-by-secret.ts)
+  endpoints: [claimNotesEndpoint, noteBySecretEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
-    beforeChange: [ownerOrGuestSecret, noteSlug],
+    beforeChange: [ownerOrGuestSecret],
+    beforeRead: [showNoteImages],
     beforeValidate: [keepNoteImages],
   },
   versions: false,
   fields: [
     {
-      // Set by the website from the note's first block on every save ("Untitled" when it is empty). The slug keeps
-      // the value it was created with.
+      // The note's address is `/<id>`. Random, so it never clashes with another note's, even one made on a device that
+      // is offline: such a device may pick the id itself and send it with the note.
+      name: 'id',
+      type: 'text',
+      required: true,
+      defaultValue: () => newNoteId(),
+      validate: (value: unknown) =>
+        (typeof value === 'string' && NOTE_ID_PATTERN.test(value)) ||
+        'A note id is 11 letters and numbers.',
+      hooks: { beforeDuplicate: [() => newNoteId()] },
+      access: { update: () => false },
+      admin: { hidden: true },
+    },
+    {
+      // Set by the website from the note's first block on every save ("Untitled" when it is empty).
       name: 'title',
       type: 'text',
       maxLength: NOTE_TITLE_MAX_LENGTH,
@@ -240,12 +194,13 @@ export const Notes: CollectionConfig = {
       },
     },
     {
-      // Native Payload slug field (unique + indexed). Made from the title (`noteSlug` above), or typed by hand and
-      // cleaned up by src/utilities/note-slug.ts. The note's page is `/<slug>`.
+      // The note's address before ids were short texts, `/<slug>`: links people have still lead to the note
+      // (src/app/(frontend)/[noteId]/page.tsx). Kept as it was; new notes have none.
       name: 'slug',
-      type: 'slug',
-      slugify: slugifyNote,
-      hooks: { beforeChange: [useNoteSlug] },
+      type: 'text',
+      unique: true,
+      access: { create: () => false, update: () => false },
+      admin: { hidden: true },
     },
     {
       // "Who can see" in Share, for everyone who may change the note: no account needed, a guest shares too.

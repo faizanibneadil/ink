@@ -85,7 +85,7 @@ const Segmented = <T extends string>({
 /** How long the copy button shows "Copied". */
 const COPIED_FOR = 2000
 
-/** The note's address: the slug in the address bar follows the title (NotePage.tsx), so it is read when needed. */
+/** The note's address. */
 const noteLink = () => window.location.origin + window.location.pathname
 
 /**

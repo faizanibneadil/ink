@@ -22,7 +22,7 @@ const MCP_AUTHORIZE_PATH = '/mcp/oauth/authorize'
 
 let payload: Payload
 const userIds: number[] = []
-const noteIds: number[] = []
+const noteIds: string[] = []
 
 const restPost = REST_POST(config)
 const restGet = REST_GET(config)
@@ -350,23 +350,23 @@ describe('MCP server (/api/mcp)', () => {
   })
 
   describe('notes', () => {
-    it('creates a note with the slug cleaned up', async () => {
+    it('creates a note', async () => {
       const { result } = await callTool('createDocuments', {
-        documents: [{ data: { slug: `${RUN} Lecture One` } }],
+        documents: [{ data: { title: `${RUN} Lecture One` } }],
         slug: 'notes',
       })
       expect(result?.isError).toBe(false)
-      const id = (result?.structuredContent as { docs: { id: number }[] }).docs[0].id
+      const id = (result?.structuredContent as { docs: { id: string }[] }).docs[0].id
       noteIds.push(id)
 
       const note = await payload.findByID({ collection: 'notes', id, overrideAccess: true })
-      expect(note.slug).toBe(`${RUN}-lecture-one`)
+      expect(note.title).toBe(`${RUN} Lecture One`)
     })
 
     it('finds, counts and updates the note', async () => {
       const [id] = noteIds
       const found = await callTool('findDocuments', { slug: 'notes', where: { id: { equals: id } } })
-      expect(found.result?.content[0].text).toContain(`${RUN}-lecture-one`)
+      expect(found.result?.content[0].text).toContain(`${RUN} Lecture One`)
 
       const counted = await callTool('countDocuments', { slug: 'notes', where: { id: { equals: id } } })
       expect(counted.result?.content[0].text).toContain('contains 1 matching')

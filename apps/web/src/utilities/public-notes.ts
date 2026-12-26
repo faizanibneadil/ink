@@ -31,7 +31,7 @@ export const findPublicNotes = async (query: string, page: number) => {
     limit: SEARCH_PAGE_SIZE,
     overrideAccess: true, // for the cover and icon; the first condition keeps every other note out
     page,
-    select: { cover: true, coverPosition: true, icon: true, slug: true, title: true },
+    select: { cover: true, coverPosition: true, icon: true, title: true },
     sort: '-updatedAt',
     where: {
       and: [
@@ -42,12 +42,11 @@ export const findPublicNotes = async (query: string, page: number) => {
   })
   return {
     hasNextPage,
-    notes: docs.map(({ cover, coverPosition, icon, id, slug, title }) => ({
+    notes: docs.map(({ cover, coverPosition, icon, id, title }) => ({
       cover: urlOf(cover),
       coverPosition,
       icon: urlOf(icon),
       id,
-      slug,
       title: title ?? '',
     })),
     total: totalDocs,

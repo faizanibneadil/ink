@@ -1,10 +1,9 @@
-import { GUEST_NOTES_STORAGE_KEY } from './constants'
+import { GUEST_NOTES_STORAGE_KEY, OLD_GUEST_NOTES_STORAGE_KEY } from './constants'
 
 /**
  * The guest notes made in this browser, kept in localStorage under GUEST_NOTES_STORAGE_KEY: each note's id, its
- * secret (sent back once by `POST /api/notes`, the only way to open the note again), its title and its slug (the note
- * is at `/<slug>`), so the sidebar lists them without a request per note. Notes stored before slugs were kept have
- * none until the sidebar looks them up. Browser only. Every read and write is in try/catch (storage may be blocked or
+ * secret (sent back once by `POST /api/notes`, the only way to open the note again) and its title, so the
+ * sidebar lists them without a request per note. Browser only. Every read and write is in try/catch (storage may be blocked or
  * full); a stored value that is not a valid list reads as empty.
  *
  * Only client.ts sends a secret anywhere, and only in the `x-ink-note-secret` header.
@@ -12,9 +11,8 @@ import { GUEST_NOTES_STORAGE_KEY } from './constants'
 
 export type GuestNote = {
   createdAt: string
-  id: number
+  id: string
   secret: string
-  slug?: string
   title: string
 }
 
@@ -27,11 +25,9 @@ const isGuestNote = (value: unknown): value is GuestNote => {
   if (!value || typeof value !== 'object') return false
   const entry = value as Record<string, unknown>
   return (
-    typeof entry.id === 'number' &&
-    Number.isSafeInteger(entry.id) &&
+    typeof entry.id === 'string' &&
     typeof entry.secret === 'string' &&
     typeof entry.title === 'string' &&
-    (entry.slug === undefined || typeof entry.slug === 'string') &&
     typeof entry.createdAt === 'string'
   )
 }
@@ -82,29 +78,47 @@ const write = (notes: GuestNote[]) => {
   window.dispatchEvent(new Event(GUEST_NOTES_EVENT))
 }
 
-export const getGuestNote = (id: number): GuestNote | undefined =>
+export const getGuestNote = (id: string): GuestNote | undefined =>
   listGuestNotes().find((note) => note.id === id)
 
 export const addGuestNote = (entry: GuestNote) =>
   write([...listGuestNotes().filter((note) => note.id !== entry.id), entry])
 
-export const getGuestNoteBySlug = (slug: string): GuestNote | undefined =>
-  listGuestNotes().find((note) => note.slug === slug)
-
-/** Updates a stored guest note's title and/or slug (nothing is written when they are unchanged). */
-export const updateGuestNote = (id: number, changes: { slug?: string; title?: string }) => {
+/** Updates a stored guest note's title (nothing is written when it is unchanged). */
+export const updateGuestNote = (id: string, title: string) => {
   const notes = listGuestNotes()
-  const changed = (note: GuestNote) =>
-    (changes.title !== undefined && note.title !== changes.title) ||
-    (changes.slug !== undefined && note.slug !== changes.slug)
-  if (!notes.some((note) => note.id === id && changed(note))) return
-  write(notes.map((note) => (note.id === id ? { ...note, ...changes } : note)))
+  if (!notes.some((note) => note.id === id && note.title !== title)) return
+  write(notes.map((note) => (note.id === id ? { ...note, title } : note)))
 }
 
-export const removeGuestNotes = (ids: number[]) => {
+export const removeGuestNotes = (ids: string[]) => {
   const notes = listGuestNotes()
   const kept = notes.filter((note) => !ids.includes(note.id))
   if (kept.length !== notes.length) write(kept)
+}
+
+type OldGuestNote = Omit<GuestNote, 'id'>
+
+/** The guest notes stored when note ids were numbers. */
+export const listOldGuestNotes = (): OldGuestNote[] => {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(OLD_GUEST_NOTES_STORAGE_KEY) ?? '[]')
+    // The old id is of no use any more: '' stands in for it in the check
+    return Array.isArray(value) ? value.filter((entry) => isGuestNote({ ...entry, id: '' })) : []
+  } catch {
+    return []
+  }
+}
+
+/** Takes one note off the old list, once it is in the new one (or gone from the server). */
+export const removeOldGuestNote = (secret: string) => {
+  const kept = listOldGuestNotes().filter((note) => note.secret !== secret)
+  try {
+    if (kept.length) localStorage.setItem(OLD_GUEST_NOTES_STORAGE_KEY, JSON.stringify(kept))
+    else localStorage.removeItem(OLD_GUEST_NOTES_STORAGE_KEY)
+  } catch {
+    // Storage blocked or full: tried again on the next load
+  }
 }
 
 /** Calls `onChange` when the list changes, in this tab or another one. For useSyncExternalStore. */

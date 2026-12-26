@@ -2,7 +2,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react'
 
 import { listGuestNotes } from '@ink/editor'
-import { claimGuestNotes, getMe, type SessionUser } from '@/utilities/notes-api'
+import { claimGuestNotes, getMe, type SessionUser, upgradeGuestNotes } from '@/utilities/notes-api'
 
 export type Session = {
   /** True until the visitor is known, and while guest notes are being claimed into their account. */
@@ -26,6 +26,8 @@ export const SessionProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     let cancelled = false
     const load = async () => {
+      // First: everything after it finds the notes under the ids they have now
+      await upgradeGuestNotes().catch(() => {})
       const user = await getMe().catch(() => null)
       if (user && listGuestNotes().length) await claimGuestNotes().catch(() => {})
       if (!cancelled) setSession({ loading: false, user })

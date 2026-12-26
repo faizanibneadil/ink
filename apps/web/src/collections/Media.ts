@@ -51,21 +51,16 @@ export const Media: CollectionConfig = {
   /*
    * The files themselves are open to anyone who has their address (note covers and icons, the site's logo). The list of
    * them is not, it would show the pictures of Private notes: a user finds only the files they uploaded, and
-   * `noteImages` in the request's context opens a note's own cover and icon, by id (./notes.ts) or all that come with
-   * it (`true`, ./note-by-slug.ts). Users upload (the default for `create`); only admins change or delete a file.
+   * `noteImages` in the request's context opens the cover and icon of the notes it reads, by id (./notes.ts). Users
+   * upload (the default for `create`); only admins change or delete a file.
    */
   access: {
     delete: adminOnly,
     read: ({ isReadingStaticFile, req }): AccessResult => {
-      const { noteImages } = req.context ?? {}
-      if (isReadingStaticFile || noteImages === true || isAdminUser(req.user)) return true
-      if (!req.user) return false
-      return {
-        or: [
-          { 'createdBy.value': { equals: req.user.id } },
-          { id: { in: Array.isArray(noteImages) ? noteImages : [] } },
-        ],
-      }
+      if (isReadingStaticFile || isAdminUser(req.user)) return true
+      const noteImages = { id: { in: (req.context?.noteImages as number[] | undefined) ?? [] } }
+      if (!req.user) return noteImages.id.in.length > 0 && noteImages
+      return { or: [{ 'createdBy.value': { equals: req.user.id } }, noteImages] }
     },
     update: adminOnly,
   },

@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
-import { GUEST_NOTES_STORAGE_KEY } from '../../src/constants.js'
+import { GUEST_NOTES_STORAGE_KEY, OLD_GUEST_NOTES_STORAGE_KEY } from '../../src/constants.js'
 import config from '../../src/payload.config.js'
 import { deleteAccount, seedAccount, type TestAccount } from '../helpers/loginAs'
 import { createNoteSeeder } from '../helpers/seedNotes'
@@ -20,7 +20,7 @@ const member: TestAccount = {
 }
 const other: TestAccount = { password: 'e2e-pass-1234', role: 'user', username: `e2e-other-${RUN}` }
 
-const noteIds: number[] = []
+const noteIds: string[] = []
 const seed = createNoteSeeder()
 /** The address of a note of `other`, shared by link: a page with a note that is not the visitor's. */
 let sharedUrl: string
@@ -37,24 +37,8 @@ test.afterAll(async () => {
 
 const editor = (page: Page) => page.locator('.bn-editor')
 
-/** A note's address: `/<slug>` (any path but the home page and /login). */
-const isNotePath = (url: URL) =>
-  /^\/[a-z0-9][a-z0-9_-]*$/.test(url.pathname) && url.pathname !== '/login'
-
-/** The id of the note at the page's address. */
-const noteIdAt = async (page: Page) => {
-  const slug = new URL(page.url()).pathname.slice(1)
-  const payload = await getPayload({ config })
-  const { docs } = await payload.find({
-    collection: 'notes',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    where: { slug: { equals: slug } },
-  })
-  expect(docs).toHaveLength(1)
-  return docs[0].id
-}
+/** A note's address: `/<id>`, 11 letters and numbers. */
+const isNotePath = (url: URL) => /^\/[0-9A-Za-z]{11}$/.test(url.pathname)
 
 /** Opens the sidebar and clicks New; resolves to the new note's id once its page is open. */
 const newNote = async (page: Page) => {
@@ -62,7 +46,7 @@ const newNote = async (page: Page) => {
   const before = page.url()
   await page.getByRole('button', { name: 'New', exact: true }).click()
   await page.waitForURL((url) => url.href !== before && isNotePath(url))
-  const id = await noteIdAt(page)
+  const id = new URL(page.url()).pathname.slice(1)
   noteIds.push(id)
   await expect(editor(page)).toBeVisible()
   return id
@@ -96,7 +80,7 @@ test.describe('Guest notes', () => {
   test.beforeAll(async () => {
     await seedAccount(member)
     const { id } = await seedAccount(other)
-    sharedUrl = `${BASE}/${(await seed.note(`Shared ${RUN}`, { owner: id })).slug}`
+    sharedUrl = `${BASE}/${(await seed.note(`Shared ${RUN}`, { owner: id })).id}`
   })
 
   test('a guest writes a note, reloads, and keeps it after logging in', async ({
@@ -108,12 +92,12 @@ test.describe('Guest notes', () => {
 
     await write(page, ['Shopping list', 'Milk and bread'])
 
-    // The note's address is its slug, made from the title; the secret is only in this browser, never in the URL
-    await expect(page).toHaveURL(/\/shopping-list(-[0-9a-z]+)?$/)
-    const path = new URL(page.url()).pathname
+    // The note's address is its id, whatever its title; the secret is only in this browser, never in the URL
+    const path = `/${id}`
+    await expect(page).toHaveURL(`${BASE}${path}`)
     const stored = JSON.parse((await guestNotes(page)) ?? '[]')
     expect(stored).toEqual([
-      expect.objectContaining({ id, slug: path.slice(1), title: 'Shopping list' }),
+      expect.objectContaining({ id, title: 'Shopping list' }),
     ])
     expect(stored[0].secret).toMatch(/^[0-9a-f]{40}$/)
 
@@ -176,10 +160,8 @@ test.describe('Guest notes', () => {
     await page.waitForURL(`${BASE}/`)
 
     await page.goto(sharedUrl)
-    await newNote(page)
+    const path = `/${await newNote(page)}`
     await write(page, ['Member note', 'Only mine'])
-    await expect(page).toHaveURL(/\/member-note(-[0-9a-z]+)?$/)
-    const path = new URL(page.url()).pathname
     expect(await guestNotes(page)).toBeNull()
     await page.reload()
     await expect(editor(page)).toContainText('Only mine')
@@ -241,9 +223,33 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText('Keep me')
   })
 
+  test('from before short ids: an old link and a guest note this browser stored still open', async ({
+    page,
+  }) => {
+    const secret = Date.now().toString(16).padStart(40, '0')
+    const { id } = await seed.note(`Old guest note ${RUN}`, {
+      content: [{ content: `Old guest note ${RUN}`, type: 'heading' }],
+      secret,
+      slug: `old-guest-${RUN}`,
+      visibility: 'private',
+    })
+    const old = [{ createdAt: '2026-12-20T00:00:00.000Z', id: 12, secret, slug: `old-guest-${RUN}`, title: 'Old' }]
+    await page.goto(BASE)
+    await page.evaluate(([key, notes]) => localStorage.setItem(key!, notes!), [
+      OLD_GUEST_NOTES_STORAGE_KEY,
+      JSON.stringify(old),
+    ])
+    await page.goto(`${BASE}/old-guest-${RUN}`)
+    await expect(page).toHaveURL(`${BASE}/${id}`)
+    await expect(editor(page)).toContainText(`Old guest note ${RUN}`)
+    await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
+    expect(JSON.parse((await guestNotes(page)) ?? '[]')).toEqual([expect.objectContaining({ id, secret })])
+    expect(await page.evaluate((key) => localStorage.getItem(key), OLD_GUEST_NOTES_STORAGE_KEY)).toBeNull()
+  })
+
   test('a note that does not exist is a 404', async ({ page }) => {
     expect((await page.goto(`${BASE}/no-such-note-${RUN}`))?.status()).toBe(404)
-    expect((await page.goto(`${BASE}/Not_A_Slug`))?.status()).toBe(404)
+    expect((await page.goto(`${BASE}/AAAAAAAAAAA`))?.status()).toBe(404)
   })
 
   test('/login only follows a path on this site', async ({ page }) => {

@@ -23,7 +23,7 @@ const RUN = `notes-int-${Date.now()}`
 let payload: Payload
 let admin: User
 const mediaIds: number[] = []
-const noteIds: number[] = []
+const noteIds: string[] = []
 
 const createMedia = async (name: string, data: Buffer, mimetype: string): Promise<Media> => {
   const doc = await payload.create({
@@ -42,8 +42,7 @@ const createNote = async (
 ): Promise<Note> => {
   const doc = await payload.create({
     collection: 'notes',
-    // The slug field cleans up the text (src/utilities/note-slug.ts)
-    data: { slug: text, ...data } as RequiredDataFromCollectionSlug<'notes'>,
+    data: { title: text, ...data } as RequiredDataFromCollectionSlug<'notes'>,
     overrideAccess: true,
   })
   noteIds.push(doc.id)
@@ -174,19 +173,6 @@ describe('Notes: cover, icon, cover position', () => {
     expect(field?.type).toBe('ui')
     const note = await createNote(`${RUN} ui field`)
     expect('note' in note).toBe(false)
-  })
-
-  it('the slug (the note URL) does not change when the header changes', async () => {
-    const note = await createNote(`${RUN} stable slug`)
-    const slug = note.slug
-    expect(slug).toBeTruthy()
-    const afterHeader = await payload.update({
-      collection: 'notes',
-      data: { cover: image.id, icon: image2.id },
-      id: note.id,
-      overrideAccess: true,
-    })
-    expect(afterHeader.slug).toBe(slug)
   })
 
   it('deleting the media clears the cover / icon instead of failing', async () => {

@@ -12,14 +12,14 @@ import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api
 /** The note written on this page, for this tab only: a refresh or the way back from Google opens it again. */
 const keptNoteId = () => {
   try {
-    return Number(sessionStorage.getItem(LANDING_NOTE_STORAGE_KEY)) || null
+    return sessionStorage.getItem(LANDING_NOTE_STORAGE_KEY)
   } catch {
     return null
   }
 }
-const keepNoteId = (id: number) => {
+const keepNoteId = (id: string) => {
   try {
-    sessionStorage.setItem(LANDING_NOTE_STORAGE_KEY, String(id))
+    sessionStorage.setItem(LANDING_NOTE_STORAGE_KEY, id)
   } catch {
     // Storage refused (private mode): the note is still in the visitor's list (the sidebar)
   }
@@ -79,7 +79,7 @@ const OpenNote = ({
   const autosave = useNoteAutosave({
     client: ink,
     guest,
-    note: note && { id: note.id, slug: note.slug },
+    note: note && { id: note.id },
     onCreated: ({ id }) => keepNoteId(id),
     onSaved: announceSavedNote,
   })

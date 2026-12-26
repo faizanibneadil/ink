@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createInkClient } from '../src/client'
-import { INK_URL, NOTE_SECRET_HEADER } from '../src/constants'
+import { INK_URL, NOTE_SECRET_HEADER, OLD_GUEST_NOTES_STORAGE_KEY } from '../src/constants'
 import { getGuestNote, listGuestNotes } from '../src/guest-notes'
 import { noteTitleFrom } from '../src/note-title'
 
@@ -22,7 +22,7 @@ describe('createInkClient', () => {
 
   it('sends notes to Ink itself by default', async () => {
     fetchMock.mockResolvedValue(
-      json({ doc: { createdAt: 'now', id: 1, slug: 'hello', title: 'Hello' } }),
+      json({ doc: { createdAt: 'now', id: 'one', title: 'Hello' } }),
     )
     await createInkClient().createNote('Hello')
     expect(String(fetchMock.mock.calls[0]![0])).toBe(`${INK_URL}/api/notes?depth=0`)
@@ -31,36 +31,56 @@ describe('createInkClient', () => {
   it('keeps a guest note and its secret, and sends the secret only in a header', async () => {
     const client = createInkClient({ baseUrl: 'https://ink.test/' })
     fetchMock.mockResolvedValueOnce(
-      json({ doc: { createdAt: 'now', id: 7, secret: 's3cret', slug: 'theory', title: 'Theory' } }),
+      json({ doc: { createdAt: 'now', id: 'seven', secret: 's3cret', title: 'Theory' } }),
     )
-    expect(await client.createNote('Theory')).toEqual({ id: 7, slug: 'theory' })
-    expect(getGuestNote(7)).toMatchObject({ secret: 's3cret', slug: 'theory' })
+    expect(await client.createNote('Theory')).toEqual({ id: 'seven' })
+    expect(getGuestNote('seven')).toMatchObject({ secret: 's3cret' })
 
-    fetchMock.mockResolvedValueOnce(json({ doc: { slug: 'theory-2' } }))
-    expect(await client.saveNote(7, { content: [], title: 'Theory 2' })).toBe('theory-2')
+    fetchMock.mockResolvedValueOnce(json({ doc: {} }))
+    await client.saveNote('seven', { content: [], title: 'Theory 2' })
     const [url, init] = fetchMock.mock.calls[1]!
-    expect(String(url)).toBe('https://ink.test/api/notes/7?depth=0')
+    expect(String(url)).toBe('https://ink.test/api/notes/seven?depth=0')
     expect(String(url)).not.toContain('s3cret')
     expect(new Headers(init!.headers).get(NOTE_SECRET_HEADER)).toBe('s3cret')
   })
 
-  it("brings a guest note's stored slug and title up to date when it loads", async () => {
+  it("brings a guest note's stored title up to date when it loads", async () => {
     const client = createInkClient({ baseUrl: '' })
     fetchMock.mockResolvedValueOnce(
-      json({ doc: { createdAt: 'now', id: 7, secret: 's3cret', slug: 'theory', title: 'Theory' } }),
+      json({ doc: { createdAt: 'now', id: 'seven', secret: 's3cret', title: 'Theory' } }),
     )
     await client.createNote('Theory')
-    fetchMock.mockResolvedValueOnce(json({ id: 7, owner: null, slug: 'proof', title: 'Proof' }))
-    await client.getNote(7)
+    fetchMock.mockResolvedValueOnce(json({ id: 'seven', owner: null, title: 'Proof' }))
+    await client.getNote('seven')
     expect(listGuestNotes()).toEqual([
-      expect.objectContaining({ id: 7, secret: 's3cret', slug: 'proof', title: 'Proof' }),
+      expect.objectContaining({ id: 'seven', secret: 's3cret', title: 'Proof' }),
     ])
+  })
+
+  it('moves guest notes stored under a number to their new id, and keeps the ones it cannot ask for', async () => {
+    const old = ['a', 'gone', 'b'].map((secret, id) => ({ createdAt: 'then', id, secret, slug: 's', title: secret }))
+    localStorage.setItem(OLD_GUEST_NOTES_STORAGE_KEY, JSON.stringify(old))
+    const kept = () => JSON.parse(localStorage.getItem(OLD_GUEST_NOTES_STORAGE_KEY) ?? '[]') as typeof old
+    const client = createInkClient({ baseUrl: '' })
+
+    fetchMock.mockResolvedValueOnce(json({ id: 'newA' }))
+    fetchMock.mockResolvedValueOnce(json({ id: null }))
+    fetchMock.mockResolvedValueOnce(json({}, 500))
+    await client.upgradeGuestNotes()
+    expect(new Headers(fetchMock.mock.calls[0]![1]!.headers).get(NOTE_SECRET_HEADER)).toBe('a')
+    expect(listGuestNotes()).toEqual([{ createdAt: 'then', id: 'newA', secret: 'a', title: 'a' }])
+    expect(kept().map(({ secret }) => secret)).toEqual(['b'])
+
+    fetchMock.mockResolvedValueOnce(json({ id: 'newB' }))
+    await client.upgradeGuestNotes()
+    expect(listGuestNotes().map(({ id }) => id)).toEqual(['newA', 'newB'])
+    expect(kept()).toEqual([])
   })
 
   it('sends its own headers (an API key) with every request', async () => {
     const client = createInkClient({ baseUrl: '', headers: { Authorization: 'users API-Key k' } })
     fetchMock.mockResolvedValue(
-      json({ doc: { createdAt: 'now', id: 2, slug: 'mine', title: 'Mine' } }),
+      json({ doc: { createdAt: 'now', id: 'two', title: 'Mine' } }),
     )
     await client.createNote('Mine')
     const [url, init] = fetchMock.mock.calls[0]!
@@ -73,11 +93,11 @@ describe('createInkClient', () => {
   it('reads a missing or forbidden note as null and throws on other errors', async () => {
     const client = createInkClient()
     fetchMock.mockResolvedValueOnce(json({}, 404))
-    expect(await client.getNote(1)).toBeNull()
+    expect(await client.getNote('one')).toBeNull()
     fetchMock.mockResolvedValueOnce(json({ errors: [{ message: 'Boom' }] }, 500))
-    await expect(client.getNote(1)).rejects.toMatchObject({ message: 'Boom', status: 500 })
+    await expect(client.getNote('one')).rejects.toMatchObject({ message: 'Boom', status: 500 })
     fetchMock.mockRejectedValueOnce(new TypeError('offline'))
-    await expect(client.getNote(1)).rejects.toMatchObject({ status: 0 })
+    await expect(client.getNote('one')).rejects.toMatchObject({ status: 0 })
   })
 })
 

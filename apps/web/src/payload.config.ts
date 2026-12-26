@@ -137,8 +137,7 @@ export default buildConfig({
             count: adminOnlyTool,
             create: {
               ...adminOnlyTool,
-              description:
-                'Create notes. Send a `slug` (cleaned up by the app, see src/utilities/note-slug.ts).',
+              description: 'Create notes. Leave out `id`: the app gives each note its own. The note is at `/<id>`.',
             },
             delete: false,
             duplicate: adminOnlyTool,
