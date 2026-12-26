@@ -14,7 +14,7 @@ export type SaveStatus = 'error' | 'saved' | 'saving'
 export const SAVE_DELAY = 1000
 
 /** A saved note, as `onSaved` gets it. */
-export type SavedNote = { guest: boolean; id: number; slug: string | null; title: string }
+export type SavedNote = { guest: boolean; id: string; title: string }
 
 export type NoteAutosaveOptions = {
   /** The Ink client the note is saved with (createInkClient). */
@@ -27,10 +27,10 @@ export type NoteAutosaveOptions = {
    * The note being edited, or `null` for a note not created yet: the first change creates it (a guest's in this
    * browser, a logged-in user's in their account), with the edited document.
    */
-  note: { id: number; slug: string } | null
+  note: { id: string } | null
   /** Called once the note is created (only for `note: null`). */
-  onCreated?: (note: { guest: boolean; id: number; slug: string }) => void
-  /** Called after every save, with the note's slug (which follows its title) and title. */
+  onCreated?: (note: { guest: boolean; id: string }) => void
+  /** Called after every save, with the note's id and title. */
   onSaved?: (note: SavedNote) => void
 }
 
@@ -53,12 +53,11 @@ export const useNoteAutosave = ({
 }: NoteAutosaveOptions) => {
   const [status, setStatus] = useState<SaveStatus | null>(null)
   // The note's id and whether it is one of this browser's guest notes: unknown for a new note until created
-  const [noteId, setNoteId] = useState<number | null>(note?.id ?? null)
+  const [noteId, setNoteId] = useState<string | null>(note?.id ?? null)
   const [guest, setGuest] = useState(guestAtStart)
-  const idRef = useRef<number | null>(note?.id ?? null)
+  const idRef = useRef<string | null>(note?.id ?? null)
   const guestRef = useRef(guestAtStart)
-  const slugRef = useRef<string | null>(note?.slug ?? null)
-  const creating = useRef<Promise<number> | null>(null)
+  const creating = useRef<Promise<string> | null>(null)
   // The newest document not sent yet; `null` when everything is saved or on its way
   const pending = useRef<unknown[] | null>(null)
   // The save going on, until everything pending is sent
@@ -71,18 +70,17 @@ export const useNoteAutosave = ({
   })
 
   /** The note's id, creating the note first for a new note (once, however many changes ask). */
-  const ensureId = useCallback(async (): Promise<number> => {
+  const ensureId = useCallback(async (): Promise<string> => {
     if (idRef.current !== null) return idRef.current
     creating.current ??= latest.current.client
       .createNote(pending.current ? noteTitleFrom(pending.current) : NOTE_UNTITLED)
       .then(
-        ({ id, slug }) => {
+        ({ id }) => {
           idRef.current = id
-          slugRef.current = slug
           guestRef.current = Boolean(getGuestNote(id))
           setNoteId(id)
           setGuest(guestRef.current)
-          latest.current.onCreated?.({ guest: guestRef.current, id, slug })
+          latest.current.onCreated?.({ guest: guestRef.current, id })
           return id
         },
         (error: unknown) => {
@@ -93,11 +91,9 @@ export const useNoteAutosave = ({
     return creating.current
   }, [])
 
-  const saved = useCallback((id: number, title: string, savedSlug: string | null) => {
-    const slug = savedSlug ?? slugRef.current
-    slugRef.current = slug
-    if (guestRef.current) updateGuestNote(id, { slug: slug ?? undefined, title })
-    latest.current.onSaved?.({ guest: guestRef.current, id, slug, title })
+  const saved = useCallback((id: string, title: string) => {
+    if (guestRef.current) updateGuestNote(id, title)
+    latest.current.onSaved?.({ guest: guestRef.current, id, title })
   }, [])
 
   /** Sends what is pending now. Resolves to whether everything is saved. */
@@ -109,18 +105,17 @@ export const useNoteAutosave = ({
         pending.current = null
         const title = noteTitleFrom(content)
         setStatus('saving')
-        let id: number
-        let slug: string | null
+        let id: string
         try {
           id = await ensureId()
-          slug = await latest.current.client.saveNote(id, { content, title })
+          await latest.current.client.saveNote(id, { content, title })
         } catch {
           // Keep the document: the newest one is sent on retry or with the next change
           pending.current ??= content
           setStatus('error')
           return
         }
-        saved(id, title, slug)
+        saved(id, title)
         if (!pending.current) setStatus('saved')
       }
     }
@@ -156,7 +151,7 @@ export const useNoteAutosave = ({
       pending.current = null
       clearTimeout(timer.current)
       latest.current.client.saveNote(id, data, { keepalive: true }).then(
-        (slug) => saved(id, data.title, slug),
+        () => saved(id, data.title),
         () => {
           pending.current ??= content
         },

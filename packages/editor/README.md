@@ -10,7 +10,7 @@ opens in Ink's own editor with every block intact. Built for places like a playg
 | --- | --- |
 | `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. `options` sets the Ink URL and headers. |
 | `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
-| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `getNoteBySlug`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `getMe`. |
+| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `upgradeGuestNotes`, `getMe`. |
 | `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. |
 | `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
 | `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
@@ -42,7 +42,7 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
    'use client'
    import { InkNoteEditor } from '@ink/editor'
 
-   export function TheoryPanel({ noteId, onNoteId }: { noteId?: number; onNoteId: (id: number) => void }) {
+   export function TheoryPanel({ noteId, onNoteId }: { noteId?: string; onNoteId: (id: string) => void }) {
      return (
        <InkNoteEditor
          noteId={noteId}                         // edit an existing Ink note, or leave it out for a new one
@@ -76,7 +76,7 @@ Keep keys on a server: point `baseUrl` at your own backend route that adds the h
 than shipping a key to the browser.
 
 A new note is Private: only requests with its account's key (or a guest note's secret) read it by its id. To show it to
-others, its owner, or the guest who made it, picks Public in Ink's Share (readable by id and by slug) or Link (readable only by its slug, `getNoteBySlug`).
+others, its owner, or the guest who made it, picks Link or Public in Ink's Share: either way it is readable by its id, and only Public notes are listed.
 
 ## Develop
 

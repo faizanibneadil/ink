@@ -17,9 +17,9 @@ export type InkNoteEditorProps = Pick<EditorProps, 'onWidthChange' | 'toolbarSlo
   /** A new note's starting document (ignored with `noteId`). */
   initialContent?: NoteBlock[]
   /** The Ink note to edit. Without it, the first change creates a new note on Ink. */
-  noteId?: number
-  /** Called with the new note's id and slug once the first change has created it (its page is `<Ink>/<slug>`). */
-  onNoteCreated?: (note: { guest: boolean; id: number; slug: string }) => void
+  noteId?: string
+  /** Called with the new note's id once the first change has created it (its page is `<Ink>/<id>`). */
+  onNoteCreated?: (note: { guest: boolean; id: string }) => void
   /** Called after every save. */
   onSaved?: (note: SavedNote) => void
   /** Called as saving starts, ends or fails. */
@@ -160,7 +160,7 @@ const ConnectedEditor = ({
   const { onChange, retry, status } = useNoteAutosave({
     client,
     guest: note ? Boolean(getGuestNote(note.id)) && note.owner === null : false,
-    note: note ? { id: note.id, slug: note.slug } : null,
+    note: note ? { id: note.id } : null,
     onCreated: onNoteCreated,
     onSaved,
   })

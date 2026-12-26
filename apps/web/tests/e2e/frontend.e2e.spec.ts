@@ -5,7 +5,7 @@ import { createNoteSeeder } from '../helpers/seedNotes'
 
 /*
  * The website (src/app/(frontend)): its own root layout, separate from the Payload admin (src/app/(payload), at
- * `/payload`). The landing page is at `/` (its note: landing.e2e.spec.ts), each note at its `/<slug>`: the same
+ * `/payload`). The landing page is at `/` (its note: landing.e2e.spec.ts), each note at its `/<id>`: the same
  * design, with the sidebar behind the button before the site's name. Nothing of the Payload admin is loaded on `/`.
  */
 
@@ -29,7 +29,7 @@ test.describe('Frontend', () => {
       ],
       owner: id,
     })
-    noteUrl = `${BASE}/${note.slug}`
+    noteUrl = `${BASE}/${note.id}`
   })
   test.afterAll(async () => {
     await seed.cleanup()

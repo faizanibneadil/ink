@@ -368,7 +368,7 @@ export interface Tag {
  * via the `definition` "notes".
  */
 export interface Note {
-  id: number;
+  id: string;
   title?: string | null;
   content?:
     | {
@@ -379,7 +379,7 @@ export interface Note {
     | number
     | boolean
     | null;
-  slug: string;
+  slug?: string | null;
   visibility?: ('private' | 'link' | 'public') | null;
   cover?: (number | null) | Media;
   /**
@@ -442,7 +442,7 @@ export interface PayloadLockedDocument {
       } | null)
     | ({
         relationTo: 'notes';
-        value: number | Note;
+        value: string | Note;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -617,6 +617,7 @@ export interface TagsSelect<T extends boolean = true> {
  * via the `definition` "notes_select".
  */
 export interface NotesSelect<T extends boolean = true> {
+  id?: T;
   title?: T;
   content?: T;
   slug?: T;

@@ -19,26 +19,23 @@ import {
   listGuestNotesOnServer,
   type SavedNote,
   subscribeToGuestNotes,
-  updateGuestNote,
 } from '@ink/editor'
-import { createNote, getNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
+import { createNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 
 /**
- * Fired on `window` when the note page saves a logged-in user's note, with `{ id, slug, title }` as `detail`, so the
+ * Fired on `window` when the note page saves a logged-in user's note, with `{ id, title }` as `detail`, so the
  * sidebar's list shows the new title (and order) without asking the server again. Guest notes update through
  * @ink/editor (guest-notes.ts) instead.
  */
 const NOTE_SAVED_EVENT = 'ink-note-saved'
 
-type NoteSavedDetail = { id: number; slug: string; title: string }
+type NoteSavedDetail = { id: string; title: string }
 
 /** Tells the sidebar's list about a saved note of a logged-in user (a guest's is updated by useNoteAutosave). */
-export const announceSavedNote = ({ guest, id, slug, title }: SavedNote) => {
-  if (guest || !slug) return
-  window.dispatchEvent(
-    new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, slug, title } }),
-  )
+export const announceSavedNote = ({ guest, id, title }: SavedNote) => {
+  if (guest) return
+  window.dispatchEvent(new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, title } }))
 }
 
 const ignoreClick = (event: MouseEvent) => event.preventDefault()
@@ -98,10 +95,10 @@ export const refreshMyNotes = () => {
 if (typeof window !== 'undefined') {
   window.addEventListener(NOTE_SAVED_EVENT, (event) => {
     if (!myNotes) return
-    const { id, slug, title } = (event as CustomEvent<NoteSavedDetail>).detail
+    const { id, title } = (event as CustomEvent<NoteSavedDetail>).detail
     myNotes = {
       ...myNotes,
-      notes: [{ id, slug, title }, ...myNotes.notes.filter((note) => note.id !== id)],
+      notes: [{ id, title }, ...myNotes.notes.filter((note) => note.id !== id)],
     }
     emitMyNotes()
   })
@@ -124,20 +121,11 @@ const useNoteList = (): NoteListItem[] | null => {
     if (user) loadMyNotes(user.id)
   }, [user])
 
-  // Guest notes stored before notes had slugs: look each one's slug up once, with its secret
-  useEffect(() => {
-    for (const { id } of guestNotes.filter((note) => note.slug === undefined)) {
-      getNote(id)
-        .then((note) => note && updateGuestNote(id, { slug: note.slug }))
-        .catch(() => {})
-    }
-  }, [guestNotes])
-
   const guestList = useMemo(
     () =>
       [...guestNotes]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .map(({ id, slug, title }) => ({ id, slug: slug ?? '', title })),
+        .map(({ id, title }) => ({ id, title })),
     [guestNotes],
   )
 
@@ -162,9 +150,9 @@ export const Sidebar = () => {
     setCreating(true)
     setCreateError(false)
     try {
-      const { id, slug } = await createNote()
-      announceSavedNote({ guest: !user, id, slug, title: NOTE_UNTITLED })
-      router.push(`/${slug}`)
+      const { id } = await createNote()
+      announceSavedNote({ guest: !user, id, title: NOTE_UNTITLED })
+      router.push(`/${id}`)
     } catch {
       setCreateError(true)
     } finally {
@@ -230,8 +218,8 @@ export const Sidebar = () => {
             {notes?.length === 0 && (
               <li className="px-2 py-1.5 text-sm text-muted-foreground">No notes yet</li>
             )}
-            {notes?.map(({ id, slug, title }) => {
-              const href = `/${slug}`
+            {notes?.map(({ id, title }) => {
+              const href = `/${id}`
               const current = pathname === href
               return (
                 <li className="group/note relative" key={id}>

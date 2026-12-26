@@ -27,7 +27,7 @@ export type LoadedNote = InkNote
 /** A note in the sidebar's list. */
 export type NoteListItem = InkNoteListItem
 
-export const { claimGuestNotes, createNote, getMe, getNote, getNoteBySlug, listMyNotes, saveNote } =
+export const { claimGuestNotes, createNote, getMe, getNote, listMyNotes, upgradeGuestNotes } =
   ink
 
 /** Whether `note` is one of this browser's guest notes, and whether the visitor may edit it (`user`: `null` for a guest). */
@@ -67,7 +67,7 @@ export const login = async (username: string, password: string) => {
 
 /** Changes a note's settings (who can see it, its cover and icon), as its owner, an admin or the guest who made it. */
 export const updateNote = async (
-  id: number,
+  id: string,
   data: { cover?: number; icon?: number; visibility?: NoteVisibility },
 ) => {
   const guest = getGuestNote(id)

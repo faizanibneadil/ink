@@ -55,7 +55,7 @@ test('REST: images are accepted; SVG, text, HTML and disguised files are refused
   ] as const) {
     const response = await postMedia(page, { buffer: fs.readFileSync(path.join(FIXTURES, name)), mimeType, name: `${RUN}-${name}` })
     expect(response.status(), name).toBe(201)
-    seed.adopt('media', ((await response.json()) as { doc: Media }).doc.id)
+    seed.adopt(((await response.json()) as { doc: Media }).doc.id)
   }
   const accepted = await countMine(page)
   expect(accepted).toBe(5)

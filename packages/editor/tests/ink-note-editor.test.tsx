@@ -15,7 +15,7 @@ beforeEach(() => {
   fetchMock.mockImplementation(
     async () =>
       new Response(
-        JSON.stringify({ content: [], id: 5, owner: null, slug: 'theory', title: 'Theory' }),
+        JSON.stringify({ content: [], id: 'aB3dE5gH7jK', owner: null, title: 'Theory' }),
       ),
   )
 })
@@ -29,7 +29,7 @@ it('takes createInkClient options as a prop, and an inline options object does n
   const root = createRoot(container)
   const render = (baseUrl: string) =>
     act(async () => {
-      root.render(<InkNoteEditor noteId={5} options={{ baseUrl, headers: { 'X-Test': '1' } }} />)
+      root.render(<InkNoteEditor noteId="aB3dE5gH7jK" options={{ baseUrl, headers: { 'X-Test': '1' } }} />)
     })
 
   await render('https://ink.test')
@@ -37,13 +37,13 @@ it('takes createInkClient options as a prop, and an inline options object does n
   await render('https://ink.test')
   expect(fetchMock).toHaveBeenCalledTimes(1)
   const [url, init] = fetchMock.mock.calls[0]!
-  expect(String(url)).toBe('https://ink.test/api/notes/5?depth=0')
+  expect(String(url)).toBe('https://ink.test/api/notes/aB3dE5gH7jK?depth=1')
   expect(new Headers(init!.headers).get('X-Test')).toBe('1')
   expect(container.querySelector('[data-testid="editor"]')).not.toBeNull()
 
   // Another value: loads from there
   await render('https://other.test')
   expect(fetchMock).toHaveBeenCalledTimes(2)
-  expect(String(fetchMock.mock.calls[1]![0])).toBe('https://other.test/api/notes/5?depth=0')
+  expect(String(fetchMock.mock.calls[1]![0])).toBe('https://other.test/api/notes/aB3dE5gH7jK?depth=1')
   await act(async () => root.unmount())
 })

@@ -26,13 +26,13 @@ const render = async () => {
 
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  createNote.mockReset().mockResolvedValue({ id: 1, slug: 'one' })
-  saveNote.mockReset().mockResolvedValue('one')
+  createNote.mockReset().mockResolvedValue({ id: 'one' })
+  saveNote.mockReset().mockResolvedValue()
 })
 
 it('flush() resolves once the change made during a save is saved too', async () => {
   const { current, root } = await render()
-  let endFirst = (_slug: string) => {}
+  let endFirst = () => {}
   saveNote.mockImplementationOnce(() => new Promise((resolve) => (endFirst = resolve)))
 
   let flushed: boolean | undefined
@@ -46,7 +46,7 @@ it('flush() resolves once the change made during a save is saved too', async () 
   })
   expect(flushed).toBeUndefined()
 
-  await act(async () => endFirst('one'))
+  await act(async () => endFirst())
   expect(flushed).toBe(true)
   expect(createNote).toHaveBeenCalledTimes(1)
   expect(saveNote.mock.calls.map(([, { title }]) => title)).toEqual(['One', 'Two'])

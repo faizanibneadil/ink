@@ -21,14 +21,14 @@ export const FIXTURE_IMAGES = {
 export const createNoteSeeder = () => {
   let payload: Payload | undefined
   const media: number[] = []
-  const notes: number[] = []
+  const notes: string[] = []
 
   const getClient = async () => (payload ??= await getPayload({ config }))
 
   return {
     /** Deletes this record too in `cleanup()` (e.g. a file the page uploaded during a test). */
-    adopt(collection: 'media' | 'notes', id: number) {
-      ;(collection === 'media' ? media : notes).push(id)
+    adopt(id: number) {
+      media.push(id)
     },
     async cleanup() {
       const client = await getClient()
@@ -62,13 +62,12 @@ export const createNoteSeeder = () => {
     },
     async note(
       title: string,
-      data: { content?: unknown[]; cover?: number; coverPosition?: number; icon?: number; owner?: number; visibility?: Note['visibility'] } = {},
+      data: { content?: unknown[]; cover?: number; coverPosition?: number; icon?: number; owner?: number; secret?: string; slug?: string; visibility?: Note['visibility'] } = {},
     ): Promise<Note> {
       const doc = await (await getClient()).create({
         collection: 'notes',
-        // The slug field cleans up the title (src/utilities/note-slug.ts)
         // Link: anyone can open it at its address, as the tests do
-        data: { slug: title, visibility: 'link', ...data } as RequiredDataFromCollectionSlug<'notes'>,
+        data: { title, visibility: 'link', ...data } as RequiredDataFromCollectionSlug<'notes'>,
         overrideAccess: true,
       })
       notes.push(doc.id)

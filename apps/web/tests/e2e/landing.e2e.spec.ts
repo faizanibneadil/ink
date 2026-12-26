@@ -97,7 +97,7 @@ test('a visitor writes on the page: one private guest note, and the address stay
 
   // The sidebar lists it at once, and opens it at its own address
   await openFromSidebar(page, title)
-  await expect(page).toHaveURL(new RegExp(`/landing-${RUN}$`))
+  await expect(page).toHaveURL(`${BASE}/${stored!.id}`)
   await expect(editor(page)).toContainText(title)
 })
 
@@ -113,7 +113,8 @@ test('a refresh right after a new title keeps the note, and the sidebar opens it
   await expect(page).toHaveURL(`${BASE}/`)
 
   await openFromSidebar(page, `Early ${RUN} later`)
-  await expect(page).toHaveURL(new RegExp(`/early-${RUN}-later$`))
+  const [stored] = await notesTitled(`Early ${RUN} later`)
+  await expect(page).toHaveURL(`${BASE}/${stored!.id}`)
   await expect(editor(page)).toContainText(`Early ${RUN} later`)
 })
 
@@ -151,7 +152,8 @@ test('ads: the same beside a note on the landing page and at its own address; no
   await expectAds(page)
 
   await page.setViewportSize({ height: 800, width: 1280 })
-  await page.goto(`${BASE}/long-${RUN}`)
+  const [stored] = await notesTitled(`Long ${RUN}`)
+  await page.goto(`${BASE}/${stored!.id}`)
   await expect(page.getByRole('region', { name: 'Note', exact: true })).toBeVisible()
   await expectAds(page)
 
@@ -166,7 +168,7 @@ test('only a failed save says so, and Retry saves the note', async ({ page }) =>
   const title = `Offline ${RUN}`
   await page.goto(BASE)
   let fail = true
-  await page.route('**/api/notes/*?depth=0', (route) =>
+  await page.route('**/api/notes/*?depth=*', (route) =>
     route.request().method() === 'PATCH' && fail ? route.abort() : route.continue(),
   )
   await editor(page).click({ position: { x: 20, y: 20 } })

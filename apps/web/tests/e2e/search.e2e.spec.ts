@@ -24,15 +24,13 @@ const member: TestAccount = {
 const TITLE = `Findable ${RUN}`
 
 const seed = createNoteSeeder()
-let slug: string
+let id: string
 let owner: number
 
 test.beforeAll(async () => {
   owner = (await seedAccount(member)).id
-  const payload = await getPayload({ config })
   const note = await seed.note(TITLE, { owner, visibility: 'private' })
-  slug = note.slug
-  await payload.update({ collection: 'notes', data: { title: TITLE }, id: note.id, overrideAccess: true })
+  id = note.id
 })
 test.afterAll(async () => {
   await seed.cleanup()
@@ -43,7 +41,7 @@ test.afterAll(async () => {
 
 test('a note made Public in Share is found in search, with its cover, icon and title', async ({ browser, page }) => {
   await loginAs(page, member)
-  await page.goto(`${BASE}/${slug}`)
+  await page.goto(`${BASE}/${id}`)
   await page.getByLabel('Note cover').setInputFiles(ICON)
   await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible()
   await page.getByLabel('Note icon').setInputFiles(ICON)
@@ -76,18 +74,16 @@ test('a note made Public in Share is found in search, with its cover, icon and t
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   }
   await card.click()
-  await expect(visitor).toHaveURL(`${BASE}/${slug}`)
+  await expect(visitor).toHaveURL(`${BASE}/${id}`)
   await expect(visitor.locator('.bn-editor')).toHaveAttribute('contenteditable', 'false')
   await expect(visitor.getByRole('button', { name: 'Change cover' })).toHaveCount(0)
   await visitor.context().close()
 })
 
 test('ads: at both sides of the results, only the right one sticky; narrower, one above them', async ({ page }) => {
-  const payload = await getPayload({ config })
   for (let n = 0; n < 24; n++) {
     const title = `Adcard ${RUN} ${n}`
-    const { id } = await seed.note(title, { visibility: 'public' })
-    await payload.update({ collection: 'notes', data: { title }, id, overrideAccess: true })
+    await seed.note(title, { visibility: 'public' })
   }
   const ads = page.getByRole('complementary', { name: 'Advertisement' })
 

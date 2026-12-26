@@ -2,9 +2,10 @@ import { INK_URL, NOTE_CLAIM_MAX, NOTE_SECRET_HEADER, NOTE_UNTITLED } from './co
 import {
   addGuestNote,
   getGuestNote,
-  getGuestNoteBySlug,
   listGuestNotes,
+  listOldGuestNotes,
   removeGuestNotes,
+  removeOldGuestNote,
   updateGuestNote,
 } from './guest-notes'
 
@@ -16,21 +17,21 @@ import {
 /** A note as the editor uses it. `owner` is the owning user's id, `null` for a guest note. */
 export type InkNote = {
   content?: unknown
-  /** The address of the note's cover picture. Only set by `getNoteBySlug`, like `icon`. */
+  /** The address of the note's cover picture. */
   cover?: string | null
   /** How far down the cover its middle is shown (percent). */
   coverPosition?: number | null
   icon?: string | null
-  id: number
+  /** 11 letters and numbers; the note's page is `<Ink>/<id>`. */
+  id: string
   owner: number | null
-  slug: string
   title?: string | null
   /** Who may open the note: its owner, anyone with its link, or everyone. */
   visibility?: 'link' | 'private' | 'public' | null
 }
 
 /** A note in a list of notes. */
-export type InkNoteListItem = { id: number; slug: string; title: string }
+export type InkNoteListItem = { id: string; title: string }
 
 /** What the editor needs of the logged-in user. */
 export type InkUser = { id: number; role?: string; username?: string }
@@ -94,10 +95,9 @@ type RawNote = {
   coverPosition?: number | null
   createdAt: string
   icon?: unknown
-  id: number
+  id: string
   owner?: unknown
   secret?: string
-  slug: string
   title?: string | null
   visibility?: InkNote['visibility']
 }
@@ -114,13 +114,12 @@ const loaded = (note: RawNote): InkNote => ({
   icon: urlOf(note.icon),
   id: note.id,
   owner: idOf(note.owner),
-  slug: note.slug,
   title: note.title,
   visibility: note.visibility,
 })
 
 /** The secret header for a guest note stored in this browser; none for any other note. */
-const noteHeaders = (id: number): Record<string, string> => {
+const noteHeaders = (id: string): Record<string, string> => {
   const guest = getGuestNote(id)
   return guest ? { [NOTE_SECRET_HEADER]: guest.secret } : {}
 }
@@ -147,15 +146,17 @@ export const createInkClient = ({
     }
   }
 
-  /** A note, or `null` when it does not exist or may not be read by its id (only its owner or everyone may). */
-  const getNote = async (id: number): Promise<InkNote | null> => {
-    const res = await request(`/api/notes/${id}?depth=0`, { headers: noteHeaders(id) })
+  /** The note at `/<id>`, or `null` when there is none the visitor may read. */
+  const getNote = async (id: string): Promise<InkNote | null> => {
+    const res = await request(`/api/notes/${encodeURIComponent(id)}?depth=1`, {
+      headers: noteHeaders(id),
+    })
     if (res.status === 404 || res.status === 403) return null
     if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
     const note = loaded((await res.json()) as RawNote)
-    // A save sent as the page closed can give the note a slug this browser never heard of: without it the note's own
-    // address would not find its secret (getNoteBySlug). Nothing is stored for a note that is not a guest's here
-    updateGuestNote(id, { slug: note.slug, title: note.title || NOTE_UNTITLED })
+    // A save sent as the page closed can give the note a title this browser never heard of. Nothing is stored for a note
+    // that is not a guest's here
+    updateGuestNote(id, note.title || NOTE_UNTITLED)
     return note
   }
 
@@ -166,10 +167,10 @@ export const createInkClient = ({
     request,
 
     /**
-     * Creates a note with `title` (its slug is made from it on the server). A guest's note is stored in this browser
+     * Creates a note with `title`. A guest's note is stored in this browser
      * with its secret (the only time the server sends it); a logged-in user's note belongs to them.
      */
-    createNote: async (title: string = NOTE_UNTITLED): Promise<{ id: number; slug: string }> => {
+    createNote: async (title: string = NOTE_UNTITLED): Promise<{ id: string }> => {
       const res = await request('/api/notes?depth=0', {
         body: JSON.stringify({ title }),
         method: 'POST',
@@ -181,41 +182,22 @@ export const createInkClient = ({
           createdAt: doc.createdAt,
           id: doc.id,
           secret: doc.secret,
-          slug: doc.slug,
           title: doc.title || NOTE_UNTITLED,
         })
       }
-      return { id: doc.id, slug: doc.slug }
+      return { id: doc.id }
     },
 
     getNote,
 
     /**
-     * The note at `/<slug>`, or `null` when there is none the visitor may read. One of this browser's guest notes is
-     * loaded by its id, with its secret; any other note is looked up by slug, which also opens
-     * a note shared by its link.
-     */
-    getNoteBySlug: async (slug: string): Promise<InkNote | null> => {
-      const guest = getGuestNoteBySlug(slug)
-      if (guest) {
-        const note = await getNote(guest.id)
-        if (note) return note
-      }
-      const res = await request(`/api/notes/by-slug/${encodeURIComponent(slug)}`)
-      if (res.status === 404) return null
-      if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load the note"), res.status)
-      return loaded((await res.json()) as RawNote)
-    },
-
-    /**
-     * Saves a note's content and title; resolves to the note's slug, which follows the title. `keepalive` lets the
-     * request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
+     * Saves a note's content and title. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
      */
     saveNote: async (
-      id: number,
+      id: string,
       data: { content: unknown; title: string },
       { keepalive = false }: { keepalive?: boolean } = {},
-    ): Promise<string | null> => {
+    ): Promise<void> => {
       const res = await request(`/api/notes/${id}?depth=0`, {
         body: JSON.stringify(data),
         headers: noteHeaders(id),
@@ -223,12 +205,6 @@ export const createInkClient = ({
         method: 'PATCH',
       })
       if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
-      try {
-        const { doc } = (await res.json()) as { doc?: { slug?: unknown } }
-        return typeof doc?.slug === 'string' ? doc.slug : null
-      } catch {
-        return null
-      }
     },
 
     /** A user's own notes, last changed first. */
@@ -236,7 +212,6 @@ export const createInkClient = ({
       const params = new URLSearchParams({
         depth: '0',
         limit: '100',
-        'select[slug]': 'true',
         'select[title]': 'true',
         sort: '-updatedAt',
         'where[owner][equals]': String(userId),
@@ -245,7 +220,7 @@ export const createInkClient = ({
       if (!res.ok)
         throw new ApiError(await errorMessage(res, "Couldn't load your notes"), res.status)
       const { docs } = (await res.json()) as { docs: RawNote[] }
-      return docs.map((doc) => ({ id: doc.id, slug: doc.slug, title: doc.title || NOTE_UNTITLED }))
+      return docs.map((doc) => ({ id: doc.id, title: doc.title || NOTE_UNTITLED }))
     },
 
     /**
@@ -263,10 +238,28 @@ export const createInkClient = ({
         })
         if (res.status !== 200) return
         const { claimed = [], failed = [] } = (await res.json()) as {
-          claimed?: number[]
-          failed?: number[]
+          claimed?: string[]
+          failed?: string[]
         }
         removeGuestNotes([...claimed, ...failed])
+      }
+    },
+
+    /**
+     * Guest notes this browser stored when note ids were numbers: asks for each one's new id, with its secret, and moves
+     * it to today's list. Call it before anything that uses the list. A note that can't be asked for now stays for the
+     * next try.
+     */
+    upgradeGuestNotes: async () => {
+      for (const { createdAt, secret, title } of listOldGuestNotes()) {
+        const res = await request('/api/notes/by-secret', { headers: { [NOTE_SECRET_HEADER]: secret } })
+        if (res.status !== 200) return
+        const { id } = (await res.json()) as { id: string | null }
+        if (id) {
+          addGuestNote({ createdAt, id, secret, title })
+          if (!getGuestNote(id)) return // Storage full: the old list still has the secret
+        }
+        removeOldGuestNote(secret)
       }
     },
 

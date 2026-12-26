@@ -71,16 +71,13 @@ export const hasNoteSecretAccess: Access = ({ req }) => {
 export const isPublicNote: Access = () => ({ visibility: { equals: 'public' } })
 
 /**
- * The one note whose link the visitor opened, unless it is Private. Only GET /api/notes/by-slug/:slug sets
- * `linkSlug` (./note-by-slug.ts): asking for a list or for an id never shows a "Link" note, so ids cannot be counted
- * through to find them.
+ * The one note asked for by its id, unless it is Private: having the id is having the link (ids are random,
+ * src/utilities/note-id.ts). Payload passes `id` only when a single note is read, so a list never shows a "Link" note.
  */
-export const hasNoteLink: Access = ({ req }): AccessResult => {
-  const slug = req.context?.linkSlug
-  return typeof slug === 'string'
-    ? { and: [{ slug: { equals: slug } }, { visibility: { in: ['link', 'public'] } }] }
+export const hasNoteLink: Access = ({ id }): AccessResult =>
+  typeof id === 'string'
+    ? { and: [{ id: { equals: id } }, { visibility: { in: ['link', 'public'] } }] }
     : false
-}
 
 /** A new guest note's secret: 20 random bytes as hex (Payload's carts use `crypto.randomBytes(20)` the same way). */
 export const newNoteSecret = (): string => randomBytes(NOTE_SECRET_BYTES).toString('hex')
