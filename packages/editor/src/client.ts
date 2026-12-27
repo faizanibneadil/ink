@@ -225,8 +225,8 @@ export const createInkClient = ({
 
     /**
      * Moves every guest note stored in this browser into the logged-in user's account (`POST /api/notes/claim`, at
-     * most NOTE_CLAIM_MAX per request). Claimed and failed notes leave the list; on a network error or any other
-     * answer the rest stay for the next try.
+     * most NOTE_CLAIM_MAX per request). Claimed notes and failed ones (not a guest's any more) leave the list; the
+     * rest, and all of them on a network error or any other answer, stay for the next try.
      */
     claimGuestNotes: async () => {
       const notes = listGuestNotes()

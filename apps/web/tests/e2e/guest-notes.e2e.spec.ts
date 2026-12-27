@@ -247,6 +247,28 @@ test.describe('Guest notes', () => {
     expect(await page.evaluate((key) => localStorage.getItem(key), OLD_GUEST_NOTES_STORAGE_KEY)).toBeNull()
   })
 
+  test('a sync that fails at login keeps the note in this browser, and the next page load syncs it', async ({
+    page,
+  }) => {
+    await page.goto(sharedUrl)
+    const id = await newNote(page)
+    await write(page, ['Sync me later'])
+
+    await page.route('**/api/notes/claim', (route) => route.abort())
+    await page.locator('header').getByRole('link', { name: 'Sign in' }).click()
+    await login(page, member)
+    await page.waitForURL(`${BASE}/${id}`)
+    await expect(editor(page)).toContainText('Sync me later')
+    expect(JSON.parse((await guestNotes(page)) ?? '[]')).toEqual([expect.objectContaining({ id })])
+
+    await page.unroute('**/api/notes/claim')
+    await page.reload()
+    await expect(editor(page)).toContainText('Sync me later')
+    expect(await guestNotes(page)).toBeNull()
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
+    await expect(page.getByRole('link', { name: 'Sync me later' })).toBeVisible()
+  })
+
   test('a note that does not exist is a 404', async ({ page }) => {
     expect((await page.goto(`${BASE}/no-such-note-${RUN}`))?.status()).toBe(404)
     expect((await page.goto(`${BASE}/AAAAAAAAAAA`))?.status()).toBe(404)
