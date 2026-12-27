@@ -1,4 +1,5 @@
 import {
+  APIError,
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
   type CollectionBeforeReadHook,
@@ -15,6 +16,7 @@ import {
   COVER_POSITION_MIN,
   NOTE_CONTENT_MAX_BYTES,
   NOTE_CONTENT_TOO_LARGE_MESSAGE,
+  NOTE_SHARED_ACCESS,
   NOTE_TITLE_MAX_LENGTH,
   NOTE_VISIBILITIES,
 } from '@/constants'
@@ -23,11 +25,13 @@ import { newNoteId, NOTE_ID_PATTERN } from '@/utilities/note-id'
 import {
   hasNoteLink,
   hasNoteSecretAccess,
+  hasNoteWriteLink,
   isAdmin,
   isGuest,
   isLoggedIn,
   isOwner,
   isPublicNote,
+  managesNote,
   newNoteSecret,
   or,
 } from './note-access'
@@ -110,6 +114,23 @@ const keepNoteImages: CollectionBeforeValidateHook = ({ data, originalDoc, req }
 }
 
 /**
+ * Counts the changes of a note's text (`revision`), and refuses to replace text the sender has not seen: several people
+ * can write in a shared note, and each save sends all of it. The editor says which revision it started from in
+ * `?revision=`; without it (the API, "Keep mine") the text is replaced.
+ */
+const countRevision: CollectionBeforeChangeHook = ({ data, operation, originalDoc, req }) => {
+  if (operation !== 'update') return data
+  if (JSON.stringify(data.content ?? null) === JSON.stringify(originalDoc.content ?? null)) return data
+  const current = originalDoc.revision ?? 0
+  const seen = req.query?.revision
+  if (seen !== undefined && Number(seen) !== current) {
+    throw new APIError('This note was changed somewhere else.', 409, null, true)
+  }
+  data.revision = current + 1
+  return data
+}
+
+/**
  * Sends a new guest note's secret back in the create response, the only time it leaves the server (the `secret`
  * field itself is never readable). Payload's carts do this in `afterRead`; Ink does it in `afterChange` of the create,
  * so the secret cannot end up on another note read during the same request.
@@ -137,19 +158,20 @@ export const Notes: CollectionConfig = {
    * A note is read by its owner (or the holder of a guest note's secret); by everyone once it is Public; and by whoever
    * asks for it by its id, as its link does, while it is Link. A user changes and deletes only their own notes, an
    * admin every note (a note with no owner: admins only), and the holder of a guest note's secret only that note.
+   * Whoever may open a shared note by its id may also change its text while `sharedAccess` is `write`.
    */
   access: {
     create: or(isAdmin, isLoggedIn, isGuest),
     delete: or(isAdmin, isOwner, hasNoteSecretAccess),
     read: or(isAdmin, isOwner, hasNoteSecretAccess, isPublicNote, hasNoteLink),
-    update: or(isAdmin, isOwner, hasNoteSecretAccess),
+    update: or(isAdmin, isOwner, hasNoteSecretAccess, hasNoteWriteLink),
   },
   // POST /api/notes/claim: a logged-in user takes over the guest notes made in this browser (./note-claim.ts)
   // GET /api/notes/by-secret: a guest note's id, for browsers that know its old one (./note-by-secret.ts)
   endpoints: [claimNotesEndpoint, noteBySecretEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
-    beforeChange: [ownerOrGuestSecret],
+    beforeChange: [ownerOrGuestSecret, countRevision],
     beforeRead: [showNoteImages],
     beforeValidate: [keepNoteImages],
   },
@@ -209,7 +231,25 @@ export const Notes: CollectionConfig = {
       defaultValue: 'private',
       index: true,
       options: [...NOTE_VISIBILITIES],
+      access: { update: managesNote },
       admin: { position: 'sidebar' },
+    },
+    {
+      // "What they can do" in Share: only counts while the note is Link or Public.
+      name: 'sharedAccess',
+      type: 'select',
+      defaultValue: 'read',
+      options: [...NOTE_SHARED_ACCESS],
+      access: { update: managesNote },
+      admin: { position: 'sidebar' },
+    },
+    {
+      // How many times the text was changed (countRevision)
+      name: 'revision',
+      type: 'number',
+      defaultValue: 0,
+      access: { create: () => false, update: () => false },
+      admin: { hidden: true },
     },
     {
       // Page header: wide cover photo + icon
@@ -217,6 +257,7 @@ export const Notes: CollectionConfig = {
       type: 'upload',
       relationTo: 'media',
       filterOptions: imagesOnly,
+      access: { update: managesNote },
       admin: { position: 'sidebar' },
     },
     {
@@ -226,6 +267,7 @@ export const Notes: CollectionConfig = {
       defaultValue: COVER_POSITION_DEFAULT,
       min: COVER_POSITION_MIN,
       max: COVER_POSITION_MAX,
+      access: { update: managesNote },
       admin: {
         position: 'sidebar',
         description: 'Vertical position of the cover photo, 0 (top) to 100 (bottom).',
@@ -237,6 +279,7 @@ export const Notes: CollectionConfig = {
       type: 'upload',
       relationTo: 'media',
       filterOptions: imagesOnly,
+      access: { update: managesNote },
       admin: { position: 'sidebar' },
     },
     {

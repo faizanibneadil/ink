@@ -381,6 +381,8 @@ export interface Note {
     | null;
   slug?: string | null;
   visibility?: ('private' | 'link' | 'public') | null;
+  sharedAccess?: ('read' | 'write') | null;
+  revision?: number | null;
   cover?: (number | null) | Media;
   /**
    * Vertical position of the cover photo, 0 (top) to 100 (bottom).
@@ -622,6 +624,8 @@ export interface NotesSelect<T extends boolean = true> {
   content?: T;
   slug?: T;
   visibility?: T;
+  sharedAccess?: T;
+  revision?: T;
   cover?: T;
   coverPosition?: T;
   icon?: T;

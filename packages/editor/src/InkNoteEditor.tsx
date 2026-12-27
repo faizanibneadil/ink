@@ -35,6 +35,7 @@ export type InkNoteEditorProps = Pick<EditorProps, 'onWidthChange' | 'toolbarSlo
 }
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
+  conflict: 'Changed somewhere else',
   error: "Couldn't save",
   saved: 'Saved',
   saving: 'Saving…',
@@ -77,18 +78,21 @@ export const InkNoteEditor = ({
     noteId === undefined ? { kind: 'ready', note: null } : { kind: 'loading' },
   )
   const [attempt, setAttempt] = useState(0)
+  // The note made here, once it has to be loaded again
+  const [createdId, setCreatedId] = useState<string>()
+  const openId = noteId ?? createdId
 
   useEffect(() => {
-    if (noteId === undefined) return
+    if (openId === undefined) return
     let cancelled = false
-    client.getNote(noteId).then(
+    client.getNote(openId).then(
       (note) => !cancelled && setLoaded(note ? { kind: 'ready', note } : { kind: 'missing' }),
       () => !cancelled && setLoaded({ kind: 'error' }),
     )
     return () => {
       cancelled = true
     }
-  }, [attempt, client, noteId])
+  }, [attempt, client, openId])
 
   if (loaded.kind === 'loading') {
     return (
@@ -136,6 +140,11 @@ export const InkNoteEditor = ({
       note={loaded.note}
       onNoteCreated={onNoteCreated}
       onSaved={onSaved}
+      onReload={(id) => {
+        setCreatedId(id)
+        setLoaded({ kind: 'loading' })
+        setAttempt((n) => n + 1)
+      }}
       onStatusChange={onStatusChange}
       showStatus={showStatus}
     />
@@ -149,6 +158,7 @@ const ConnectedEditor = ({
   initialContent,
   note,
   onNoteCreated,
+  onReload,
   onSaved,
   onStatusChange,
   showStatus,
@@ -156,11 +166,13 @@ const ConnectedEditor = ({
 }: Omit<InkNoteEditorProps, 'noteId' | 'options'> & {
   client: InkClient
   note: InkNote | null
+  /** Loads the note again. */
+  onReload: (id: string) => void
 }) => {
-  const { onChange, retry, status } = useNoteAutosave({
+  const { discard, noteId, onChange, overwrite, retry, status } = useNoteAutosave({
     client,
     guest: note ? Boolean(getGuestNote(note.id)) && note.owner === null : false,
-    note: note ? { id: note.id } : null,
+    note,
     onCreated: onNoteCreated,
     onSaved,
   })
@@ -193,6 +205,23 @@ const ConnectedEditor = ({
             <Button onClick={retry} size="xs" variant="link">
               Retry
             </Button>
+          )}
+          {status === 'conflict' && (
+            <>
+              <Button
+                onClick={() => {
+                  discard()
+                  if (noteId !== null) onReload(noteId)
+                }}
+                size="xs"
+                variant="link"
+              >
+                Load that version
+              </Button>
+              <Button onClick={overwrite} size="xs" variant="link">
+                Keep mine
+              </Button>
+            </>
           )}
         </div>
       )}

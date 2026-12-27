@@ -25,6 +25,10 @@ export type InkNote = {
   /** 11 letters and numbers; the note's page is `<Ink>/<id>`. */
   id: string
   owner: number | null
+  /** How many times its text was changed: sent back when saving, so nobody's newer text is replaced unseen. */
+  revision?: number | null
+  /** What others may do while it is Link or Public: read it, or change its text too. */
+  sharedAccess?: 'read' | 'write' | null
   title?: string | null
   /** Who may open the note: its owner, anyone with its link, or everyone. */
   visibility?: 'link' | 'private' | 'public' | null
@@ -97,7 +101,9 @@ type RawNote = {
   icon?: unknown
   id: string
   owner?: unknown
+  revision?: number | null
   secret?: string
+  sharedAccess?: InkNote['sharedAccess']
   title?: string | null
   visibility?: InkNote['visibility']
 }
@@ -114,6 +120,8 @@ const loaded = (note: RawNote): InkNote => ({
   icon: urlOf(note.icon),
   id: note.id,
   owner: idOf(note.owner),
+  revision: note.revision,
+  sharedAccess: note.sharedAccess,
   title: note.title,
   visibility: note.visibility,
 })
@@ -191,20 +199,24 @@ export const createInkClient = ({
     getNote,
 
     /**
-     * Saves a note's content and title. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
+     * Saves a note's content and title; resolves to its new revision. With `revision`, the one the content started
+     * from, it throws an ApiError with status 409 when the note was changed since; without it, that is replaced. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
      */
     saveNote: async (
       id: string,
       data: { content: unknown; title: string },
-      { keepalive = false }: { keepalive?: boolean } = {},
-    ): Promise<void> => {
-      const res = await request(`/api/notes/${id}?depth=0`, {
+      { keepalive = false, revision }: { keepalive?: boolean; revision?: number } = {},
+    ): Promise<number | undefined> => {
+      const seen = revision === undefined ? '' : `&revision=${revision}`
+      const res = await request(`/api/notes/${id}?depth=0${seen}`, {
         body: JSON.stringify(data),
         headers: noteHeaders(id),
         keepalive,
         method: 'PATCH',
       })
       if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
+      const { doc } = (await res.json()) as { doc?: RawNote }
+      return doc?.revision ?? undefined
     },
 
     /** A user's own notes, last changed first. */

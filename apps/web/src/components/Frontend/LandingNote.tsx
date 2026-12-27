@@ -1,12 +1,17 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { useNoteAutosave } from '@ink/editor'
 
 import { NoteCanvas } from '@/components/Frontend/NoteCanvas'
 import { useSession } from '@/components/Frontend/SessionProvider'
+import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
+import { SiteHeader } from '@/components/Frontend/SiteHeader'
+import { WithAds } from '@/components/Frontend/WithAds'
 import { LANDING_NOTE_STORAGE_KEY } from '@/constants'
+import type { SiteImage } from '@/utilities/getSiteSettings'
 import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api'
 
 /** The note written on this page, for this tab only: a refresh or the way back from Google opens it again. */
@@ -26,13 +31,15 @@ const keepNoteId = (id: string) => {
 }
 
 /**
- * The landing page's note: an empty page, ready to write in. The address stays `/`. Nothing is stored until the first
+ * The landing page's header and note: an empty page, ready to write in. The address stays `/`. Nothing is stored until the first
  * change, which creates the note, a guest's in this browser or a logged-in user's in their account; it is then saved as
- * on the note page (useNoteAutosave), without a word unless a save fails.
+ * on the note page (useNoteAutosave), without a word unless a save fails. From then on the header has its Share button.
  */
-export const LandingNote = () => {
+export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | null }) => {
   const { loading, user } = useSession()
   const [kept, setKept] = useState<LoadedNote | null>(null)
+  // Where the open note puts its Share button: the header stays as it is when the kept note replaces the empty one
+  const [shareSlot, setShareSlot] = useState<HTMLElement | null>(null)
   // The visitor wrote in the empty note before the kept one had loaded: leave theirs alone
   const written = useRef(false)
   const onWrite = useCallback(() => {
@@ -46,7 +53,7 @@ export const LandingNote = () => {
     let cancelled = false
     getNote(id).then(
       (note) => {
-        if (!cancelled && !written.current && note && noteAccess(note, user).editable) {
+        if (!cancelled && !written.current && note && noteAccess(note, user).manages) {
           setKept(note)
         }
       },
@@ -58,12 +65,20 @@ export const LandingNote = () => {
   }, [loading, user])
 
   return (
-    <OpenNote
-      guest={kept !== null && noteAccess(kept, user).guest}
-      key={kept?.id ?? 'empty'}
-      note={kept}
-      onWrite={onWrite}
-    />
+    <>
+      <SiteHeader {...site} next="/">
+        <div className="contents" ref={setShareSlot} />
+      </SiteHeader>
+      <WithAds width={700}>
+        <OpenNote
+          guest={kept !== null && noteAccess(kept, user).guest}
+          key={kept?.id ?? 'empty'}
+          note={kept}
+          onWrite={onWrite}
+          shareSlot={shareSlot}
+        />
+      </WithAds>
+    </>
   )
 }
 
@@ -71,15 +86,17 @@ const OpenNote = ({
   guest,
   note,
   onWrite,
+  shareSlot,
 }: {
   guest: boolean
   note: LoadedNote | null
   onWrite: () => void
+  shareSlot: HTMLElement | null
 }) => {
   const autosave = useNoteAutosave({
     client: ink,
     guest,
-    note: note && { id: note.id },
+    note,
     onCreated: ({ id }) => keepNoteId(id),
     onSaved: announceSavedNote,
   })
@@ -93,12 +110,25 @@ const OpenNote = ({
   )
 
   return (
-    <NoteCanvas
-      className="pt-[72px] max-[760px]:pt-9"
-      content={note?.content}
-      label="Your note"
-      onChange={onChange}
-      save={autosave}
-    />
+    <>
+      {shareSlot &&
+        autosave.noteId !== null &&
+        createPortal(
+          <SharePopover
+            access={autosave.guest ? 'guest' : 'owner'}
+            cover={note?.cover}
+            flush={autosave.flush}
+            note={note ?? { id: autosave.noteId }}
+          />,
+          shareSlot,
+        )}
+      <NoteCanvas
+        className="pt-[72px] max-[760px]:pt-9"
+        content={note?.content}
+        label="Your note"
+        onChange={onChange}
+        save={autosave}
+      />
+    </>
   )
 }
