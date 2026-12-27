@@ -31,7 +31,8 @@ const parseClaim = (data: unknown): ClaimEntry[] | null => {
  * only where both its id and its secret match (access is overridden because the secret is checked in the query
  * itself), and gets the user as `owner` and no secret: it is then an ordinary note of that user and the old secret no
  * longer works. Who can see it stays as it was, so a link the guest shared keeps working. A note that does not match
- * (wrong secret, already claimed, deleted) is left as it is.
+ * (wrong secret, already claimed, deleted) is left as it is and is `failed`. A note that matched but could not be saved
+ * is in neither list: the browser forgets the secrets of the notes in both, and must keep this one to try again.
  *
  * Answers `{ claimed: string[], failed: string[] }`; 401 when nobody is logged in, 400 for a malformed body.
  */
@@ -64,7 +65,7 @@ export const claimNotesEndpoint: Endpoint = {
         continue
       }
       // One update matching id AND secret: a note claimed in the meantime no longer matches, so it keeps its owner
-      const { docs } = await req.payload.update({
+      const { docs, errors } = await req.payload.update({
         collection: 'notes',
         data: { owner: user.id, secret: null },
         depth: 0,
@@ -72,6 +73,8 @@ export const claimNotesEndpoint: Endpoint = {
         req,
         where: { and: [{ id: { equals: id } }, { secret: { equals: secret } }] },
       })
+      // Payload reports a note it could not save here instead of throwing: not claimed, but still the guest's
+      if (errors.length) continue
       ;(docs.length ? claimed : failed).push(id)
     }
     return Response.json({ claimed, failed })

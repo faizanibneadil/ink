@@ -1,6 +1,6 @@
 import { GRAPHQL_POST, REST_DELETE, REST_GET, REST_PATCH, REST_POST } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { NOTE_SECRET_HEADER } from '@/constants'
 import config from '@/payload.config'
@@ -600,6 +600,18 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
     expect((await claim([note], alice.token)).body).toEqual({ claimed: [], failed: [note.id] })
     expect((await claim([note], bob.token)).body).toEqual({ claimed: [], failed: [note.id] })
     expect(idOf((await stored(note.id)).owner)).toBe(alice.user.id)
+  })
+
+  it('a note the database could not save is in neither list, so the browser keeps it and tries again', async () => {
+    const broken = await createGuestNote(`${RUN} claim broken`)
+    const fine = await createGuestNote(`${RUN} claim fine`)
+    const update = vi.spyOn(payload.db, 'updateOne').mockRejectedValueOnce(new Error('D1 is busy'))
+    const res = await claim([broken, fine], alice.token)
+    update.mockRestore()
+    expect(res.body).toEqual({ claimed: [fine.id], failed: [] })
+    expect((await stored(broken.id)).secret).toBe(broken.secret)
+
+    expect((await claim([broken], alice.token)).body.claimed).toEqual([broken.id])
   })
 
   it('rejects a malformed body (400)', async () => {

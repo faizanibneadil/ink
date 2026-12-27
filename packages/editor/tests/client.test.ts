@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createInkClient } from '../src/client'
 import { INK_URL, NOTE_SECRET_HEADER, OLD_GUEST_NOTES_STORAGE_KEY } from '../src/constants'
-import { getGuestNote, listGuestNotes } from '../src/guest-notes'
+import { addGuestNote, getGuestNote, listGuestNotes } from '../src/guest-notes'
 import { noteTitleFrom } from '../src/note-title'
 
 const json = (body: unknown, status = 200) =>
@@ -75,6 +75,23 @@ describe('createInkClient', () => {
     await client.upgradeGuestNotes()
     expect(listGuestNotes().map(({ id }) => id)).toEqual(['newA', 'newB'])
     expect(kept()).toEqual([])
+  })
+
+  it('claiming forgets only the notes the server answered for', async () => {
+    const ids = ['mine', 'gone', 'busy']
+    const stored = () => listGuestNotes().map(({ id }) => id)
+    for (const id of ids) addGuestNote({ createdAt: 'now', id, secret: id, title: id })
+    const client = createInkClient({ baseUrl: '' })
+
+    fetchMock.mockResolvedValueOnce(json({}, 500))
+    await client.claimGuestNotes()
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    await expect(client.claimGuestNotes()).rejects.toMatchObject({ status: 0 })
+    expect(stored()).toEqual(ids)
+
+    fetchMock.mockResolvedValueOnce(json({ claimed: ['mine'], failed: ['gone'] }))
+    await client.claimGuestNotes()
+    expect(stored()).toEqual(['busy'])
   })
 
   it('sends its own headers (an API key) with every request', async () => {
