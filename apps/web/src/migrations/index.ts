@@ -14,6 +14,7 @@ import * as migration_20261209_205738_note_title_content from './20261209_205738
 import * as migration_20261210_055013_google_sign_in from './20261210_055013_google_sign_in';
 import * as migration_20261223_034300_note_visibility from './20261223_034300_note_visibility';
 import * as migration_20261226_043254_short_note_ids from './20261226_043254_short_note_ids';
+import * as migration_20261227_113016_note_shared_access from './20261227_113016_note_shared_access';
 
 export const migrations = [
   {
@@ -94,6 +95,11 @@ export const migrations = [
   {
     up: migration_20261226_043254_short_note_ids.up,
     down: migration_20261226_043254_short_note_ids.down,
-    name: '20261226_043254_short_note_ids'
+    name: '20261226_043254_short_note_ids',
+  },
+  {
+    up: migration_20261227_113016_note_shared_access.up,
+    down: migration_20261227_113016_note_shared_access.down,
+    name: '20261227_113016_note_shared_access'
   },
 ];

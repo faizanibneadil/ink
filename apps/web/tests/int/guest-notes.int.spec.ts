@@ -630,3 +630,92 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
     expect((await stored(note.id)).secret).toBe(note.secret)
   })
 })
+
+describe('Read and write sharing', () => {
+  const text = (value: string) => [{ content: value, type: 'paragraph' }]
+  const patch = (id: string, body: object, call: Call = {}, query = '') =>
+    api('PATCH', `/notes/${id}${query}`, { ...call, body })
+
+  it('shared notes are read-only until their owner allows writing', async () => {
+    const note = await seedNote(`${RUN} read only`, { owner: alice.user.id, visibility: 'link' })
+    expect(note.sharedAccess).toBe('read')
+    for (const visibility of ['link', 'public'] as const) {
+      await patch(note.id, { sharedAccess: 'read', visibility }, alice)
+      expect((await patch(note.id, { content: text('no') })).status).toBe(403)
+      expect((await patch(note.id, { sharedAccess: 'write' }, bob)).status).toBe(403)
+
+      await patch(note.id, { sharedAccess: 'write' }, alice)
+      expect((await patch(note.id, { content: text(`guest ${visibility}`) })).status).toBe(200)
+      expect((await patch(note.id, { content: text(`bob ${visibility}`) }, bob)).status).toBe(200)
+      expect((await stored(note.id)).content).toEqual(text(`bob ${visibility}`))
+    }
+    // Private again: closed, whatever `sharedAccess` still says
+    await patch(note.id, { visibility: 'private' }, alice)
+    expect((await stored(note.id)).sharedAccess).toBe('write')
+    expect((await patch(note.id, { content: text('late') }, bob)).status).toBe(403)
+  })
+
+  it('someone who may write changes the text only, and cannot delete or list the note', async () => {
+    const before = await seedNote(`${RUN} writable`, {
+      owner: alice.user.id,
+      sharedAccess: 'write',
+      visibility: 'link',
+    })
+    const body = {
+      coverPosition: 5,
+      owner: bob.user.id,
+      revision: 99,
+      sharedAccess: 'read',
+      title: `${RUN} new title`,
+      visibility: 'public',
+    }
+    for (const call of [{}, bob]) expect((await patch(before.id, body, call)).status).toBe(200)
+    const after = await stored(before.id)
+    expect(after).toMatchObject({
+      coverPosition: before.coverPosition,
+      revision: 0,
+      sharedAccess: 'write',
+      title: `${RUN} new title`,
+      visibility: 'link',
+    })
+    expect(idOf(after.owner)).toBe(alice.user.id)
+    expect((await api('DELETE', `/notes/${before.id}`, { token: bob.token })).status).toBe(403)
+
+    // A bulk update names no note, so a link opens nothing there
+    await api('PATCH', `/notes?where[id][equals]=${before.id}`, {
+      body: { title: 'bulk' },
+      token: bob.token,
+    })
+    expect((await stored(before.id)).title).toBe(`${RUN} new title`)
+  })
+
+  it('a guest shares their note for writing, and only the holder of its secret manages it', async () => {
+    const { doc: note } = (await api('POST', '/notes', { body: { title: `${RUN} guest writable` } })).body
+    noteIds.push(note.id)
+    const headers = { [NOTE_SECRET_HEADER]: note.secret }
+    const shared = { sharedAccess: 'write', visibility: 'link' }
+    expect((await patch(note.id, shared, { headers })).body.doc).toMatchObject(shared)
+    expect((await patch(note.id, { content: text('friend'), visibility: 'private' })).status).toBe(200)
+    expect(await stored(note.id)).toMatchObject({ content: text('friend'), visibility: 'link' })
+    await patch(note.id, { visibility: 'private' }, { headers })
+    expect((await stored(note.id)).visibility).toBe('private')
+  })
+
+  it('a save that started from older text is refused, unless it says nothing about it', async () => {
+    const note = await seedNote(`${RUN} two writers`, {
+      owner: alice.user.id,
+      sharedAccess: 'write',
+      visibility: 'link',
+    })
+    const first = await patch(note.id, { content: text('alice') }, alice, '?revision=0')
+    expect(first.body.doc.revision).toBe(1)
+    expect((await patch(note.id, { content: text('bob') }, bob, '?revision=0')).status).toBe(409)
+    expect((await stored(note.id)).content).toEqual(text('alice'))
+
+    // The same text again (its answer got lost) and other settings are no conflict
+    expect((await patch(note.id, { content: text('alice') }, alice, '?revision=0')).status).toBe(200)
+    expect((await patch(note.id, { coverPosition: 7 }, alice)).body.doc.revision).toBe(1)
+    expect((await patch(note.id, { content: text('bob') }, bob, '?revision=1')).status).toBe(200)
+    expect((await patch(note.id, { content: text('keep mine') }, alice)).body.doc.revision).toBe(3)
+  })
+})

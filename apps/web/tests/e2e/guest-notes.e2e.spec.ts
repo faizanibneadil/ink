@@ -205,7 +205,7 @@ test.describe('Guest notes', () => {
     const id = await newNote(page)
 
     let fail = true
-    await page.route(`**/api/notes/${id}?depth=0`, (route) =>
+    await page.route(`**/api/notes/${id}?depth=0*`, (route) =>
       route.request().method() === 'PATCH' && fail ? route.abort() : route.continue(),
     )
     await editor(page).click()

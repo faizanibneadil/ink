@@ -204,3 +204,68 @@ test('signing in from the landing page returns to it and moves the note into the
   expect(stored).toMatchObject({ visibility: 'private' })
   expect(stored!.owner).toBeTruthy()
 })
+
+test('a note is shared from the landing page: read only first, then others write in it too', async ({
+  browser,
+  page,
+}) => {
+  const title = `Shared ${RUN}`
+  await page.goto(BASE)
+  await expect(editor(page)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0)
+  await write(page, title)
+  const [stored] = await notesTitled(title)
+  const url = `${BASE}/${stored!.id}`
+
+  const choose = async (name: string) => {
+    const saved = nextSave(page)
+    await page.getByRole('radio', { name }).click()
+    await saved
+    await expect(page.getByRole('radio', { name })).toBeEnabled()
+  }
+  await page.getByRole('button', { name: 'Share' }).click()
+  await expect(page.getByRole('radio', { name: 'Private' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Read only' })).toHaveCount(0)
+  await choose('Link')
+  // The note's own address, although this page is `/`
+  await expect(page.getByRole('textbox', { name: 'Link' })).toHaveValue(url)
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked()
+
+  const friend = await (await browser.newContext()).newPage()
+  await friend.goto(url)
+  await expect(editor(friend)).toContainText(title)
+  await expect(editor(friend)).toHaveAttribute('contenteditable', 'false')
+
+  await choose('Read and write')
+  await page.keyboard.press('Escape')
+  await friend.reload()
+  await expect(editor(friend)).toHaveAttribute('contenteditable', 'true')
+  const addLine = async (on: Page, text: string) => {
+    await editor(on).click()
+    await on.keyboard.press('ControlOrMeta+End')
+    await on.keyboard.press('Enter')
+    await on.keyboard.type(text)
+  }
+  const saved = nextSave(friend)
+  await addLine(friend, 'From a friend')
+  await saved
+  // Someone who only writes in it does not decide who can see it
+  await friend.getByRole('button', { name: 'Share' }).click()
+  await expect(friend.getByRole('textbox', { name: 'Link' })).toHaveValue(url)
+  await expect(friend.getByRole('radio')).toHaveCount(0)
+
+  // The first page has not seen the friend's line: its next save does not replace it without asking
+  await addLine(page, 'Too late')
+  const alert = note(page).getByRole('alert')
+  await expect(alert).toContainText('This note was changed somewhere else.')
+  await alert.getByRole('button', { name: 'Load that version' }).click()
+  await expect(editor(page)).toContainText('From a friend')
+  await expect(editor(page)).not.toContainText('Too late')
+
+  // Changing to another level of sharing starts at Read only again
+  await page.getByRole('button', { name: 'Share' }).click()
+  await expect(page.getByRole('radio', { name: 'Read and write' })).toBeChecked()
+  await choose('Public')
+  await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked()
+  await friend.context().close()
+})

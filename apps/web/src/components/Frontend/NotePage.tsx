@@ -10,7 +10,6 @@ import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
-import type { NoteVisibility } from '@/constants'
 import type { SiteImage } from '@/utilities/getSiteSettings'
 import { getNote, ink, type LoadedNote, noteAccess, updateNote } from '@/utilities/notes-api'
 import { Button } from '@ink/ui/components/button'
@@ -22,12 +21,12 @@ type State =
   | { kind: 'error' }
   | { kind: 'loading' }
   | { kind: 'missing' }
-  | { editable: boolean; guest: boolean; kind: 'ready'; note: LoadedNote }
+  | (ReturnType<typeof noteAccess> & { kind: 'ready'; note: LoadedNote })
 
 /**
  * The note at `/<id>`, loaded in the browser: with its secret when it is one of this browser's guest notes
- * (src/utilities/notes-api.ts adds the header), with the login cookie otherwise. Editable for the holder of a guest note's secret, the note's owner and admins; read-only for
- * everyone else.
+ * (src/utilities/notes-api.ts adds the header), with the login cookie otherwise. Editable for the holder of a guest note's secret, the note's owner and admins, and for
+ * everyone who can open it when it is shared as "Read and write"; read-only for everyone else.
  */
 export const NotePage = ({ noteId, ...site }: Site & { noteId: string }) => {
   const { loading, user } = useSession()
@@ -63,6 +62,7 @@ export const NotePage = ({ noteId, ...site }: Site & { noteId: string }) => {
         {...site}
         editable={state.editable}
         guest={state.guest}
+        manages={state.manages}
         key={state.note.id}
         note={state.note}
       />
@@ -120,24 +120,26 @@ const Page = ({
 const NoteDocument = ({
   editable,
   guest: guestAtStart,
+  manages,
   note,
   ...site
 }: Site & {
   editable: boolean
   guest: boolean
+  manages: boolean
   note: LoadedNote
 }) => {
   const autosave = useNoteAutosave({
     client: ink,
     guest: guestAtStart,
-    note: { id: note.id },
-    onSaved: announceSavedNote,
+    note,
+    // The sidebar lists the visitor's own notes only
+    onSaved: manages ? announceSavedNote : undefined,
   })
   const { flush, guest } = autosave
 
   // Its cover and icon: only an account's note has them to change (uploading needs a login). Sharing needs none
-  const canChangeImages = editable && !guest
-  const [visibility, setVisibility] = useState<NoteVisibility>(note.visibility ?? 'private')
+  const canChangeImages = manages && !guest
   const [images, setImages] = useState({ cover: note.cover ?? null, icon: note.icon ?? null })
   const change = useCallback(
     async (data: Parameters<typeof updateNote>[1]) => {
@@ -155,13 +157,10 @@ const NoteDocument = ({
       noteId={note.id}
       share={
         <SharePopover
-          access={guest ? 'guest' : editable ? 'owner' : 'reader'}
+          access={guest ? 'guest' : manages ? 'owner' : 'reader'}
           cover={images.cover}
-          onChange={async (next) => {
-            await change({ visibility: next })
-            setVisibility(next)
-          }}
-          visibility={visibility}
+          flush={flush}
+          note={note}
         />
       }
     >

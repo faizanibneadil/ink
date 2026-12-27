@@ -12,6 +12,16 @@ const NEW_NOTE: NoteBlock[] = [{ props: { level: 1 }, type: 'heading' }, { type:
 /** A note's column: bare text in the middle of the page, as wide on the landing page as at the note's own address. */
 export const noteColumn = 'mx-auto w-full max-w-[748px] px-6 max-[760px]:px-5'
 
+const AlertButton = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
+  <button
+    className="flex min-h-11 cursor-pointer items-center rounded-md px-2 font-medium underline outline-none focus-visible:outline-2 focus-visible:outline-green-700"
+    onClick={onClick}
+    type="button"
+  >
+    {children}
+  </button>
+)
+
 /** The note itself, on the landing page and at its own address. Saving is silent; only a failed save says so. */
 export const NoteCanvas = ({
   children,
@@ -20,7 +30,7 @@ export const NoteCanvas = ({
   editable = true,
   label,
   onChange,
-  save: { flush, retry, status },
+  save: { discard, flush, overwrite, retry, status },
 }: {
   children?: ReactNode
   className?: string
@@ -29,7 +39,10 @@ export const NoteCanvas = ({
   editable?: boolean
   label: string
   onChange: (document: unknown[]) => void
-  save: Pick<ReturnType<typeof useNoteAutosave>, 'flush' | 'retry' | 'status'>
+  save: Pick<
+    ReturnType<typeof useNoteAutosave>,
+    'discard' | 'flush' | 'overwrite' | 'retry' | 'status'
+  >
 }) => {
   useEffect(() => {
     const save = () => void flush()
@@ -59,13 +72,24 @@ export const NoteCanvas = ({
           role="alert"
         >
           <span className="text-destructive">Couldn&apos;t save your note.</span>
-          <button
-            className="flex min-h-11 cursor-pointer items-center rounded-md px-2 font-medium underline outline-none focus-visible:outline-2 focus-visible:outline-green-700"
-            onClick={retry}
-            type="button"
+          <AlertButton onClick={retry}>Retry</AlertButton>
+        </div>
+      )}
+      {status === 'conflict' && (
+        <div
+          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-x-3 self-start rounded-[12px] border border-border bg-background py-1 pr-2 pl-4"
+          role="alert"
+        >
+          <span className="text-destructive">This note was changed somewhere else.</span>
+          <AlertButton
+            onClick={() => {
+              discard()
+              window.location.reload()
+            }}
           >
-            Retry
-          </button>
+            Load that version
+          </AlertButton>
+          <AlertButton onClick={overwrite}>Keep mine</AlertButton>
         </div>
       )}
     </section>

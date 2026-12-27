@@ -56,6 +56,10 @@ export const NOTE_SLUG_SUFFIX_ROOM = 4
 export const NOTE_VISIBILITIES = ['private', 'link', 'public'] as const
 export type NoteVisibility = (typeof NOTE_VISIBILITIES)[number]
 
+/** What others may do with a Link or Public note (`notes.sharedAccess`), as picked in Share: read it, or change it too. */
+export const NOTE_SHARED_ACCESS = ['read', 'write'] as const
+export type NoteSharedAccess = (typeof NOTE_SHARED_ACCESS)[number]
+
 /** Cards on one page of the search page (`/search`). */
 export const SEARCH_PAGE_SIZE = 60
 

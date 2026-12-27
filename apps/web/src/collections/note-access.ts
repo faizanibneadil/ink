@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 
-import type { Access, AccessResult, Where } from 'payload'
+import type { Access, AccessResult, FieldAccess, PayloadRequest, Where } from 'payload'
 import { combineWhereConstraints } from 'payload/shared'
 
 import { NOTE_SECRET_BYTES, NOTE_SECRET_HEADER } from '@/constants'
@@ -53,6 +53,12 @@ const SECRET_PATTERN = new RegExp(`^[0-9a-f]{${NOTE_SECRET_BYTES * 2}}$`)
 export const isNoteSecret = (value: unknown): value is string =>
   typeof value === 'string' && SECRET_PATTERN.test(value)
 
+/** The guest note secret a request holds, if any. */
+const noteSecretOf = (req: PayloadRequest): string | null => {
+  const secret = req.context?.noteSecret ?? req.headers?.get(NOTE_SECRET_HEADER)
+  return isNoteSecret(secret) ? secret : null
+}
+
 /**
  * The guest note whose secret the request holds: Payload's `hasCartSecretAccess`, for notes. The secret comes from
  * `req.context.noteSecret` (set by server code) or the `x-ink-note-secret` header. Payload's `?secret=` query
@@ -60,11 +66,8 @@ export const isNoteSecret = (value: unknown): value is string =>
  * Always a Where query or `false`, never `true`.
  */
 export const hasNoteSecretAccess: Access = ({ req }) => {
-  const secret = req.context?.noteSecret ?? req.headers?.get(NOTE_SECRET_HEADER)
-  if (!isNoteSecret(secret)) {
-    return false
-  }
-  return { secret: { equals: secret } }
+  const secret = noteSecretOf(req)
+  return secret !== null && { secret: { equals: secret } }
 }
 
 /** The notes made Public in Share: anyone may list and read them. */
@@ -78,6 +81,24 @@ export const hasNoteLink: Access = ({ id }): AccessResult =>
   typeof id === 'string'
     ? { and: [{ id: { equals: id } }, { visibility: { in: ['link', 'public'] } }] }
     : false
+
+/** The one note asked for by its id, when its owner lets everyone who can open it change it too ("Read and write"). */
+export const hasNoteWriteLink: Access = (args): AccessResult => {
+  const link = hasNoteLink(args) as Where | false
+  return link && { and: [link, { sharedAccess: { equals: 'write' } }] }
+}
+
+/**
+ * For the fields only the note's owner, its guest or an admin may change: someone who writes in a shared note changes
+ * its text, not who can see it or its cover. `doc` is the stored note, with its secret.
+ */
+export const managesNote: FieldAccess = ({ doc, req }) => {
+  if (isAdminUser(req.user)) return true
+  const owner = doc?.owner && typeof doc.owner === 'object' ? doc.owner.id : doc?.owner
+  if (req.user && owner === req.user.id) return true
+  const secret = noteSecretOf(req)
+  return secret !== null && doc?.secret === secret
+}
 
 /** A new guest note's secret: 20 random bytes as hex (Payload's carts use `crypto.randomBytes(20)` the same way). */
 export const newNoteSecret = (): string => randomBytes(NOTE_SECRET_BYTES).toString('hex')

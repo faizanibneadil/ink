@@ -2,16 +2,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { InkClient } from './client'
-import { fitsKeepalive } from './client'
+import { ApiError, fitsKeepalive } from './client'
 import { NOTE_UNTITLED } from './constants'
 import { getGuestNote, updateGuestNote } from './guest-notes'
 import { noteTitleFrom } from './note-title'
 
-/** Where a note's saving stands: shown next to its title. */
-export type SaveStatus = 'error' | 'saved' | 'saving'
+/** Where a note's saving stands. `conflict`: its text was changed somewhere else since it was loaded here. */
+export type SaveStatus = 'conflict' | 'error' | 'saved' | 'saving'
 
 /** How long after the last change a note is saved (ms). */
 export const SAVE_DELAY = 1000
+
+const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409
 
 /** A saved note, as `onSaved` gets it. */
 export type SavedNote = { guest: boolean; id: string; title: string }
@@ -27,7 +29,7 @@ export type NoteAutosaveOptions = {
    * The note being edited, or `null` for a note not created yet: the first change creates it (a guest's in this
    * browser, a logged-in user's in their account), with the edited document.
    */
-  note: { id: string } | null
+  note: { id: string; revision?: number | null } | null
   /** Called once the note is created (only for `note: null`). */
   onCreated?: (note: { guest: boolean; id: string }) => void
   /** Called after every save, with the note's id and title. */
@@ -38,7 +40,8 @@ export type NoteAutosaveOptions = {
  * Saves a note as it is edited: about `delay` after the last change, one request at a time (a change made while a save
  * runs is sent when it ends), and once more when the tab is closed or hidden or the component unmounts. A failed save
  * keeps the document and sets `status` to `'error'`; `retry()` or the next change tries again. A note not created yet
- * is created by its first change. The title is the document's first line (noteTitleFrom).
+ * is created by its first change. A save never replaces text written somewhere else since the note was loaded: `status`
+ * is then `'conflict'` until `overwrite()` (keep this text) or `discard()` (drop it, before loading the note again). The title is the document's first line (noteTitleFrom).
  *
  * Pass the returned `onChange` to the editor's `onChange`. Await `flush()` before opening the note somewhere else, so
  * that it loads with its last change.
@@ -60,6 +63,8 @@ export const useNoteAutosave = ({
   const creating = useRef<Promise<string> | null>(null)
   // The newest document not sent yet; `null` when everything is saved or on its way
   const pending = useRef<unknown[] | null>(null)
+  // The revision the document started from; `undefined` when not known, and the next save replaces what is there
+  const revision = useRef(note?.revision ?? undefined)
   // The save going on, until everything pending is sent
   const saving = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -96,6 +101,11 @@ export const useNoteAutosave = ({
     latest.current.onSaved?.({ guest: guestRef.current, id, title })
   }, [])
 
+  const setRevision = useCallback((next: number | undefined) => {
+    // Answers can arrive in another order than the saves
+    if (next !== undefined) revision.current = Math.max(next, revision.current ?? 0)
+  }, [])
+
   /** Sends what is pending now. Resolves to whether everything is saved. */
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current)
@@ -108,11 +118,13 @@ export const useNoteAutosave = ({
         let id: string
         try {
           id = await ensureId()
-          await latest.current.client.saveNote(id, { content, title })
-        } catch {
+          setRevision(
+            await latest.current.client.saveNote(id, { content, title }, { revision: revision.current }),
+          )
+        } catch (error) {
           // Keep the document: the newest one is sent on retry or with the next change
           pending.current ??= content
-          setStatus('error')
+          setStatus(isConflict(error) ? 'conflict' : 'error')
           return
         }
         saved(id, title)
@@ -126,7 +138,7 @@ export const useNoteAutosave = ({
     }
     await saving.current
     return pending.current === null
-  }, [ensureId, saved])
+  }, [ensureId, saved, setRevision])
 
   const onChange = useCallback(
     (document: unknown[]) => {
@@ -150,10 +162,18 @@ export const useNoteAutosave = ({
       if (!fitsKeepalive(data)) return
       pending.current = null
       clearTimeout(timer.current)
-      latest.current.client.saveNote(id, data, { keepalive: true }).then(
-        () => saved(id, data.title),
-        () => {
+      // While a save runs its new revision is not known here, so this one goes without
+      const started = saving.current ? undefined : revision.current
+      revision.current = undefined
+      latest.current.client.saveNote(id, data, { keepalive: true, revision: started }).then(
+        (next) => {
+          setRevision(next)
+          saved(id, data.title)
+        },
+        (error: unknown) => {
+          revision.current ??= started
           pending.current ??= content
+          if (isConflict(error)) setStatus('conflict')
         },
       )
     }
@@ -166,9 +186,21 @@ export const useNoteAutosave = ({
       // Unmounting (e.g. moving to another page of the site): save what is left, whatever its size
       void flush()
     }
-  }, [flush, saved])
+  }, [flush, saved, setRevision])
 
   const retry = useCallback(() => void flush(), [flush])
 
-  return { flush, guest, noteId, onChange, retry, status }
+  /** After a conflict: saves this text over the other one. */
+  const overwrite = useCallback(() => {
+    revision.current = undefined
+    void flush()
+  }, [flush])
+
+  /** After a conflict: forgets the text not saved. */
+  const discard = useCallback(() => {
+    pending.current = null
+    clearTimeout(timer.current)
+  }, [])
+
+  return { discard, flush, guest, noteId, onChange, overwrite, retry, status }
 }

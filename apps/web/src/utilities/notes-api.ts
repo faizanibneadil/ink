@@ -7,7 +7,7 @@ import {
   type InkUser,
 } from '@ink/editor'
 
-import { NOTE_SECRET_HEADER, type NoteVisibility } from '@/constants'
+import { NOTE_SECRET_HEADER, type NoteSharedAccess, type NoteVisibility } from '@/constants'
 
 /*
  * The website's calls to Payload's REST API: @ink/editor's Ink client on the same origin (so the `payload-token` cookie
@@ -30,13 +30,15 @@ export type NoteListItem = InkNoteListItem
 export const { claimGuestNotes, createNote, getMe, getNote, listMyNotes, upgradeGuestNotes } =
   ink
 
-/** Whether `note` is one of this browser's guest notes, and whether the visitor may edit it (`user`: `null` for a guest). */
+/**
+ * What the visitor may do with `note` (`user`: `null` for a guest). `guest`: it is one of this browser's guest notes;
+ * `manages`: it is theirs, or they are an admin; `editable`: they may write in it, also because it is shared so.
+ */
 export const noteAccess = (note: LoadedNote, user: SessionUser | null) => {
   const guest = Boolean(getGuestNote(note.id)) && note.owner === null
-  return {
-    editable: guest || (user !== null && (user.role === 'admin' || note.owner === user.id)),
-    guest,
-  }
+  const manages = guest || (user !== null && (user.role === 'admin' || note.owner === user.id))
+  const shared = note.visibility === 'link' || note.visibility === 'public'
+  return { editable: manages || (shared && note.sharedAccess === 'write'), guest, manages }
 }
 
 /** Payload's error message from a response body, if it has one. */
@@ -65,10 +67,15 @@ export const login = async (username: string, password: string) => {
   }
 }
 
-/** Changes a note's settings (who can see it, its cover and icon), as its owner, an admin or the guest who made it. */
+/** Changes a note's settings (who can see it and write in it, its cover and icon), as its owner, an admin or the guest who made it. */
 export const updateNote = async (
   id: string,
-  data: { cover?: number; icon?: number; visibility?: NoteVisibility },
+  data: {
+    cover?: number
+    icon?: number
+    sharedAccess?: NoteSharedAccess
+    visibility?: NoteVisibility
+  },
 ) => {
   const guest = getGuestNote(id)
   const res = await ink.request(`/api/notes/${id}?depth=0`, {
