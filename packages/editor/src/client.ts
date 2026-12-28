@@ -106,6 +106,33 @@ const idOf = (value: unknown): number | null =>
       ? Number(value.id)
       : null
 
+/** Notes in one page of `findNotes`. */
+const FIND_PAGE_SIZE = 30
+
+/** Most words of a search that count, and the most bytes of each: D1 refuses a LIKE pattern over 50 bytes. */
+const FIND_MAX_WORDS = 8
+const FIND_MAX_WORD_BYTES = 48
+
+/** Most ids asked for at once by `getTitles`: D1 takes at most 100 values in one query. */
+const TITLES_PAGE_SIZE = 50
+
+const searchWords = (query: string) =>
+  query
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, FIND_MAX_WORDS)
+    .map((word) => {
+      let cut = word
+      while (new TextEncoder().encode(cut).byteLength > FIND_MAX_WORD_BYTES) cut = cut.slice(0, -1)
+      return cut
+    })
+
+/** Whether a note's title has every word of `query`, in any order and case. */
+export const titleMatches = (title: string, query: string) => {
+  const text = title.toLowerCase()
+  return searchWords(query).every((word) => text.includes(word.toLowerCase()))
+}
+
 type RawNote = {
   content?: unknown
   createdAt: string
@@ -224,6 +251,88 @@ export const createInkClient = ({
     return doc?.revision ?? undefined
   }
 
+  /** One page of notes' ids and titles. */
+  const listNotes = async (query: Record<string, string>) => {
+    const params = new URLSearchParams({ depth: '0', 'select[title]': 'true', ...query })
+    const res = await request(`/api/notes?${params}`)
+    if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't load your notes"), res.status)
+    const { docs, hasNextPage } = (await res.json()) as { docs: RawNote[]; hasNextPage: boolean }
+    return {
+      hasMore: hasNextPage,
+      notes: docs.map((doc) => ({ id: doc.id, title: doc.title || NOTE_UNTITLED })),
+    }
+  }
+
+  /** The logged-in user (login cookie or API key), or `null` for a guest. */
+  const getMe = async (): Promise<InkUser | null> => {
+    const res = await request('/api/users/me?depth=0')
+    if (!res.ok) return null
+    const { user } = (await res.json()) as {
+      user: { id: number; role?: string | null; username?: string | null } | null
+    }
+    return user
+      ? { id: user.id, role: user.role ?? undefined, username: user.username ?? undefined }
+      : null
+  }
+
+  /**
+   * What the editor of the note `noteId` needs to link to the visitor's other notes: a user's own notes from the
+   * server, a guest's from this browser's list. `userId`: who is logged in (`null`: nobody); without it, Ink is asked.
+   */
+  const noteLinks = ({
+    noteId = null,
+    userId,
+  }: { noteId?: string | null; userId?: number | null } = {}): NoteLinkSource => {
+    let me = userId
+    const getUserId = async () => (me === undefined ? (me = (await getMe())?.id ?? null) : me)
+    // `baseUrl` may be a backend that forwards to Ink (`/api/ink`): notes' pages are not there
+    const site = root.startsWith('/') ? INK_URL : root
+
+    return {
+      findNotes: async (query, page) => {
+        const owner = await getUserId()
+        if (owner === null) {
+          const notes = listGuestNotes()
+            .filter(({ id, title }) => id !== noteId && titleMatches(title, query))
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .map(({ id, title }) => ({ id, title }))
+          return { hasMore: false, notes }
+        }
+        const where: Record<string, string> = { 'where[and][0][owner][equals]': String(owner) }
+        if (noteId !== null) where['where[and][1][id][not_equals]'] = noteId
+        searchWords(query).forEach((word, index) => {
+          where[`where[and][${index + 2}][title][contains]`] = word
+        })
+        return listNotes({
+          limit: String(FIND_PAGE_SIZE),
+          page: String(page),
+          sort: '-updatedAt,id',
+          ...where,
+        })
+      },
+      getTitles: async (ids) => {
+        const owner = await getUserId()
+        if (owner === null) {
+          return listGuestNotes()
+            .filter(({ id }) => ids.includes(id))
+            .map(({ id, title }) => ({ id, title }))
+        }
+        const pages: Promise<{ notes: InkNoteListItem[] }>[] = []
+        for (let start = 0; start < ids.length; start += TITLES_PAGE_SIZE) {
+          pages.push(
+            listNotes({
+              limit: String(TITLES_PAGE_SIZE),
+              'where[id][in]': ids.slice(start, start + TITLES_PAGE_SIZE).join(','),
+              'where[owner][equals]': String(owner),
+            }),
+          )
+        }
+        return (await Promise.all(pages)).flatMap(({ notes }) => notes)
+      },
+      noteUrl: (id) => `${site}/${encodeURIComponent(id)}`,
+    }
+  }
+
   return {
     baseUrl: root,
 
@@ -255,20 +364,14 @@ export const createInkClient = ({
     },
 
     /** A user's own notes, last changed first. */
-    listMyNotes: async (userId: number): Promise<InkNoteListItem[]> => {
-      const params = new URLSearchParams({
-        depth: '0',
-        limit: '100',
-        'select[title]': 'true',
-        sort: '-updatedAt',
-        'where[owner][equals]': String(userId),
-      })
-      const res = await request(`/api/notes?${params}`)
-      if (!res.ok)
-        throw new ApiError(await errorMessage(res, "Couldn't load your notes"), res.status)
-      const { docs } = (await res.json()) as { docs: RawNote[] }
-      return docs.map((doc) => ({ id: doc.id, title: doc.title || NOTE_UNTITLED }))
-    },
+    listMyNotes: async (userId: number): Promise<InkNoteListItem[]> =>
+      (
+        await listNotes({
+          limit: '100',
+          sort: '-updatedAt',
+          'where[owner][equals]': String(userId),
+        })
+      ).notes,
 
     /**
      * Moves every guest note stored in this browser into the logged-in user's account (`POST /api/notes/claim`, at
@@ -331,17 +434,9 @@ export const createInkClient = ({
       }
     },
 
-    /** The logged-in user (login cookie or API key), or `null` for a guest. */
-    getMe: async (): Promise<InkUser | null> => {
-      const res = await request('/api/users/me?depth=0')
-      if (!res.ok) return null
-      const { user } = (await res.json()) as {
-        user: { id: number; role?: string | null; username?: string | null } | null
-      }
-      return user
-        ? { id: user.id, role: user.role ?? undefined, username: user.username ?? undefined }
-        : null
-    },
+    getMe,
+
+    noteLinks,
   }
 }
 
