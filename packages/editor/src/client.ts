@@ -37,6 +37,19 @@ export type InkNote = {
 /** A note in a list of notes. */
 export type InkNoteListItem = { id: string; title: string }
 
+/** What the editor needs to link a note to others: `noteLinks()` of an InkClient makes one. */
+export type NoteLinkSource = {
+  /**
+   * One page (from 1) of the visitor's notes whose title has every word of `query`, last changed first. Without it,
+   * links show and open, but typing `#` lists nothing.
+   */
+  findNotes?: (query: string, page: number) => Promise<{ hasMore: boolean; notes: InkNoteListItem[] }>
+  /** Today's titles of the visitor's own notes among `ids`. */
+  getTitles?: (ids: string[]) => Promise<InkNoteListItem[]>
+  /** The address of a note's page. */
+  noteUrl: (id: string) => string
+}
+
 /** What the editor needs of the logged-in user. */
 export type InkUser = { id: number; role?: string; username?: string }
 

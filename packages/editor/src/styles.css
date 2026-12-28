@@ -35,6 +35,33 @@
   accent-color: var(--primary);
 }
 
+/* A link to another note (note-link.tsx) */
+.note-editor.bn-container .note-link {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.note-editor.bn-container .note-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.note-editor.bn-container .note-link:focus-visible {
+  outline: 2px solid var(--ring);
+  border-radius: 2px;
+}
+
+.note-editor.bn-container .note-link svg {
+  display: inline;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.2em;
+  vertical-align: -0.125em;
+}
+
 /* The code block is shadcn's Code Block (CodeBlock.tsx), so drop BlockNote's own dark box around it */
 .note-editor.bn-container .bn-block-content[data-content-type='codeBlock'] {
   background-color: transparent;

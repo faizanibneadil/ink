@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import {
   BlockNoteSchema,
   defaultBlockSpecs,
+  defaultInlineContentSpecs,
   defaultStyleSpecs,
   type PartialBlock,
 } from '@blocknote/core'
@@ -27,7 +28,10 @@ import { BlockNoteView } from '@blocknote/shadcn'
 import { TextTIcon } from '@phosphor-icons/react'
 
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+import type { NoteLinkSource } from './client'
+import { INK_URL } from './constants'
 import { Font, NOTE_FONTS } from './editor-fonts'
+import { NoteLink, NoteLinks } from './note-link'
 import { NoteToolbar, type NoteWidth } from './NoteToolbar'
 import { TableExtendButton } from './TableExtendButton'
 
@@ -51,10 +55,11 @@ const fileBlockSpecs = () => {
 
 /*
  * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), and BlockNote's default
- * styles plus the Font style (editor-fonts.tsx)
+ * styles plus the Font style (editor-fonts.tsx). `noteLink` is a link to another note (note-link.tsx)
  */
 const schema = BlockNoteSchema.create({
   blockSpecs: { ...fileBlockSpecs(), codeBlock: createShadcnCodeBlock() },
+  inlineContentSpecs: { ...defaultInlineContentSpecs, noteLink: NoteLink },
   styleSpecs: { ...defaultStyleSpecs, font: Font },
 })
 
@@ -116,7 +121,10 @@ const slashMenuItems = (editor: typeof schema.BlockNoteEditor) =>
   )
 
 /** A block of a note, as the editor takes it in `initialContent` (and as `editor.document` gives it back). */
-export type NoteBlock = PartialBlock<typeof schema.blockSchema>
+export type NoteBlock = PartialBlock<
+  typeof schema.blockSchema,
+  typeof schema.inlineContentSchema
+>
 
 /**
  * Whether the site is dark: the `dark` class on <html> (shadcn's dark mode; in Ink set by the theme toggle or the
@@ -139,6 +147,11 @@ export type EditorProps = {
    * Empty or missing: one empty paragraph (BlockNote refuses an empty list).
    */
   initialContent?: NoteBlock[] | null
+  /**
+   * The notes this one can link to (`createInkClient().noteLinks()`): typing `#` lists them. Without it `#` is only
+   * text, and links already in the note open on INK_URL.
+   */
+  noteLinks?: NoteLinkSource
   /** Called with the whole document (`editor.document`) after every change. */
   onChange?: (document: unknown[]) => void
   /** Called from the bottom toolbar's width buttons; without it, the toolbar has none. */
@@ -162,6 +175,7 @@ export const Editor = ({
   autoFocus = false,
   editable = true,
   initialContent,
+  noteLinks,
   onChange,
   onWidthChange,
   theme,
@@ -170,7 +184,13 @@ export const Editor = ({
 }: EditorProps) => {
   const editor = useCreateBlockNote({
     autofocus: autoFocus && 'start',
-    extensions: [codeHighlightingExtension],
+    extensions: [
+      codeHighlightingExtension,
+      NoteLinks({
+        menu: Boolean(noteLinks?.findNotes),
+        noteUrl: noteLinks?.noteUrl ?? ((id) => `${INK_URL}/${encodeURIComponent(id)}`),
+      }),
+    ],
     initialContent: initialContent?.length ? initialContent : undefined,
     schema,
   })

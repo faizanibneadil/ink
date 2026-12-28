@@ -184,6 +184,16 @@ describe('createInkClient', () => {
 describe('noteTitleFrom', () => {
   it("is the first block's text, or Untitled", () => {
     expect(noteTitleFrom([{ content: [{ text: '  Two  sum ', type: 'text' }] }])).toBe('Two sum')
+    expect(
+      noteTitleFrom([
+        {
+          content: [
+            { text: 'After ', type: 'text' },
+            { props: { noteId: 'aB3dE5gH7jK', title: 'Graphs' }, type: 'noteLink' },
+          ],
+        },
+      ]),
+    ).toBe('After Graphs')
     expect(noteTitleFrom([{ type: 'table' }])).toBe('Untitled')
     expect(noteTitleFrom([])).toBe('Untitled')
   })
