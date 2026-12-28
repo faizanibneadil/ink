@@ -49,8 +49,9 @@ export const LoginForm = ({
     const form = new FormData(event.currentTarget)
     setSubmitting(true)
     setError(null)
+    let userId: number
     try {
-      await login(String(form.get('username') ?? ''), String(form.get('password') ?? ''))
+      userId = await login(String(form.get('username') ?? ''), String(form.get('password') ?? ''))
     } catch (cause) {
       setError(
         cause instanceof Error && cause.message !== 'Network error'
@@ -60,7 +61,7 @@ export const LoginForm = ({
       setSubmitting(false)
       return
     }
-    await claimGuestNotes().catch(() => {})
+    await claimGuestNotes(userId).catch(() => {})
     window.location.assign(next)
   }
 

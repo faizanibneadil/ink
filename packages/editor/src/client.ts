@@ -8,6 +8,8 @@ import {
   removeOldGuestNote,
   updateGuestNote,
 } from './guest-notes'
+import { noteTitleFrom } from './note-title'
+import { listUnsavedNotes, removeUnsavedNote } from './unsaved-notes'
 
 /*
  * Calls to Ink's REST API (Payload's, at `<baseUrl>/api`). This is the only module that sends a guest note's secret:
@@ -25,6 +27,8 @@ export type InkNote = {
   /** What others may do while it is Link: read it, or change its text too. */
   sharedAccess?: 'read' | 'write' | null
   title?: string | null
+  /** `content` is this user's text kept in this browser, not saved yet (unsaved-notes.ts). */
+  unsaved?: boolean
   /** Who may open the note: its owner, anyone with its link, or everyone. */
   visibility?: 'link' | 'private' | null
 }
@@ -152,56 +156,65 @@ export const createInkClient = ({
     return note
   }
 
+  /**
+   * Creates a note with `title`. A guest's note is stored in this browser
+   * with its secret (the only time the server sends it); a logged-in user's note belongs to them. `userId`: the user
+   * the page knows, so that a guest note made because their login had ended is only claimed by them.
+   */
+  const createNote = async (
+    title: string = NOTE_UNTITLED,
+    { content, userId }: { content?: unknown[]; userId?: number } = {},
+  ): Promise<{ id: string }> => {
+    const res = await request('/api/notes?depth=0', {
+      body: JSON.stringify({ content, title }),
+      method: 'POST',
+    })
+    if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't create a note"), res.status)
+    const { doc } = (await res.json()) as { doc: RawNote }
+    if (typeof doc.secret === 'string') {
+      addGuestNote({
+        createdAt: doc.createdAt,
+        id: doc.id,
+        secret: doc.secret,
+        title: doc.title || NOTE_UNTITLED,
+        userId,
+      })
+    }
+    return { id: doc.id }
+  }
+
+  /**
+   * Saves a note's content and title; resolves to its new revision. With `revision`, the one the content started
+   * from, it throws an ApiError with status 409 when the note was changed since; without it, that is replaced. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
+   */
+  const saveNote = async (
+    id: string,
+    data: { content: unknown; title: string },
+    { keepalive = false, revision }: { keepalive?: boolean; revision?: number } = {},
+  ): Promise<number | undefined> => {
+    const seen = revision === undefined ? '' : `&revision=${revision}`
+    const res = await request(`/api/notes/${id}?depth=0${seen}`, {
+      body: JSON.stringify(data),
+      headers: noteHeaders(id),
+      keepalive,
+      method: 'PATCH',
+    })
+    if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
+    const { doc } = (await res.json()) as { doc?: RawNote }
+    return doc?.revision ?? undefined
+  }
+
   return {
     baseUrl: root,
 
     /** Calls the API at `path` (e.g. `/api/users/me`) with the client's headers and credentials. */
     request,
 
-    /**
-     * Creates a note with `title`. A guest's note is stored in this browser
-     * with its secret (the only time the server sends it); a logged-in user's note belongs to them.
-     */
-    createNote: async (title: string = NOTE_UNTITLED): Promise<{ id: string }> => {
-      const res = await request('/api/notes?depth=0', {
-        body: JSON.stringify({ title }),
-        method: 'POST',
-      })
-      if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't create a note"), res.status)
-      const { doc } = (await res.json()) as { doc: RawNote }
-      if (typeof doc.secret === 'string') {
-        addGuestNote({
-          createdAt: doc.createdAt,
-          id: doc.id,
-          secret: doc.secret,
-          title: doc.title || NOTE_UNTITLED,
-        })
-      }
-      return { id: doc.id }
-    },
+    createNote,
 
     getNote,
 
-    /**
-     * Saves a note's content and title; resolves to its new revision. With `revision`, the one the content started
-     * from, it throws an ApiError with status 409 when the note was changed since; without it, that is replaced. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
-     */
-    saveNote: async (
-      id: string,
-      data: { content: unknown; title: string },
-      { keepalive = false, revision }: { keepalive?: boolean; revision?: number } = {},
-    ): Promise<number | undefined> => {
-      const seen = revision === undefined ? '' : `&revision=${revision}`
-      const res = await request(`/api/notes/${id}?depth=0${seen}`, {
-        body: JSON.stringify(data),
-        headers: noteHeaders(id),
-        keepalive,
-        method: 'PATCH',
-      })
-      if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
-      const { doc } = (await res.json()) as { doc?: RawNote }
-      return doc?.revision ?? undefined
-    },
+    saveNote,
 
     /**
      * Deletes a note for good. A guest's leaves this browser's list too, also when the server no longer has it; on any
@@ -240,10 +253,11 @@ export const createInkClient = ({
     /**
      * Moves every guest note stored in this browser into the logged-in user's account (`POST /api/notes/claim`, at
      * most NOTE_CLAIM_MAX per request). Claimed notes and failed ones (not a guest's any more) leave the list; the
-     * rest, and all of them on a network error or any other answer, stay for the next try.
+     * rest, and all of them on a network error or any other answer, stay for the next try. So do notes made after
+     * another user's login had ended (`userId`: who is logged in).
      */
-    claimGuestNotes: async () => {
-      const notes = listGuestNotes()
+    claimGuestNotes: async (userId?: number) => {
+      const notes = listGuestNotes().filter((note) => note.userId === undefined || note.userId === userId)
       for (let start = 0; start < notes.length; start += NOTE_CLAIM_MAX) {
         const batch = notes.slice(start, start + NOTE_CLAIM_MAX)
         const res = await request('/api/notes/claim', {
@@ -256,6 +270,26 @@ export const createInkClient = ({
           failed?: string[]
         }
         removeGuestNotes([...claimed, ...failed])
+      }
+    },
+
+    /**
+     * Saves the text this browser kept when `userId`'s login had ended, once they are logged in again. Text of a note
+     * changed somewhere else since stays kept: opening the note asks which one to keep. A note that is gone, or not
+     * theirs to write in any more, becomes a new note. The rest (a network error) stays for the next try.
+     */
+    syncUnsavedNotes: async (userId: number) => {
+      for (const { content, id, revision } of listUnsavedNotes(userId)) {
+        const title = noteTitleFrom(content)
+        try {
+          await saveNote(id, { content, title }, { revision }).catch(async (error: unknown) => {
+            if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) throw error
+            await createNote(title, { content, userId })
+          })
+          removeUnsavedNote(userId, id)
+        } catch {
+          // Still kept
+        }
       }
     },
 

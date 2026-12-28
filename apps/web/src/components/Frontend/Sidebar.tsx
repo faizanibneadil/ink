@@ -156,7 +156,7 @@ export const Sidebar = () => {
     setCreating(true)
     setCreateError(false)
     try {
-      const { id } = await createNote()
+      const { id } = await createNote(NOTE_UNTITLED, { userId: user?.id })
       announceSavedNote({ guest: !user, id, title: NOTE_UNTITLED })
       router.push(`/${id}`)
     } catch {

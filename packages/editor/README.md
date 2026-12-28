@@ -10,7 +10,7 @@ opens in Ink's own editor with every block intact. Built for places like a playg
 | --- | --- |
 | `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. `options` sets the Ink URL and headers. |
 | `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
-| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `upgradeGuestNotes`, `getMe`. |
+| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `syncUnsavedNotes`, `upgradeGuestNotes`, `getMe`. |
 | `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. |
 | `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
 | `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
