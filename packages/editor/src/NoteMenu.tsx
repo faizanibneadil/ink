@@ -141,6 +141,8 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
   const [query, setQuery] = useState('')
   const { loadMore, notes, retry, status } = useFoundNotes(findNotes, query)
   const [scrollTo, setScrollTo] = useState<{ index: number } | null>(null)
+  /** Enter was pressed before the search was answered: its first note is picked when it arrives. */
+  const [pickFirst, setPickFirst] = useState(false)
 
   const close = () => store.setState((state) => ({ ...state, menuAt: null }))
 
@@ -166,9 +168,14 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
     })
   }
 
+  useEffect(() => {
+    if (pickFirst && status === 'ready' && notes[0]) pick(notes[0])
+  })
+
   return (
     <Combobox
-      autoHighlight
+      // Also before anything is searched for: Base UI's root takes 'always', only its type doesn't say so
+      autoHighlight={'always' as never}
       filter={null}
       inputValue={query}
       itemToStringLabel={(note: InkNoteListItem) => note.title}
@@ -183,6 +190,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
           return
         }
         setQuery(value)
+        setPickFirst(false)
         setScrollTo({ index: 0 })
       }}
       onItemHighlighted={(_note, { index, reason }) => {
@@ -215,6 +223,10 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
         <ComboboxInput
           aria-label="Search your notes"
           onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing && status === 'loading' && !notes.length) {
+              event.preventBaseUIHandler()
+              setPickFirst(true)
+            }
             if (event.key !== 'Backspace' || query) return
             event.preventDefault()
             close()
