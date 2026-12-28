@@ -79,13 +79,16 @@ const NoteLinkView = ({ editor, inlineContent: { props } }: Props) => {
  */
 export const NoteLink = createReactInlineContentSpec(config, {
   render: NoteLinkView,
-  // Copied into another app: an ordinary link, with its whole address
+  // Copied into another app: an ordinary link, with its whole address. In a <span>, which BlockNote marks as a noteLink:
+  // a marked <a> would be pasted back as BlockNote's own link
   toExternalHTML: ({ editor, inlineContent: { props } }) => {
     const { noteUrl, store } = editor.getExtension(NoteLinks)!
     return (
-      <a href={new URL(noteUrl(props.noteId), window.location.href).href}>
-        {store.state.titles[props.noteId] || props.title || NOTE_UNTITLED}
-      </a>
+      <span>
+        <a href={new URL(noteUrl(props.noteId), window.location.href).href}>
+          {store.state.titles[props.noteId] || props.title || NOTE_UNTITLED}
+        </a>
+      </span>
     )
   },
 })

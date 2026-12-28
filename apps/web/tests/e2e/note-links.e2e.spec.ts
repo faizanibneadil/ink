@@ -71,6 +71,17 @@ test('a user finds a note by its title and links to it', async ({ context, page 
   await expect(noteLink(page)).toHaveAttribute('href', `/${target.id}`)
   await save
 
+  // Copied and pasted, it is still a link to the note
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.press('ControlOrMeta+c')
+  await page.keyboard.press('End')
+  const pasted = saved(page)
+  await page.keyboard.press('ControlOrMeta+v')
+  await expect(noteLink(page)).toHaveCount(2)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(noteLink(page)).toHaveCount(1)
+  await pasted
+
   const payload = await getPayload({ config })
   await payload.update({
     collection: 'notes',
