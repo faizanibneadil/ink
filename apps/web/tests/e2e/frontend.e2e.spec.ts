@@ -43,9 +43,7 @@ test.describe('Frontend', () => {
     await expect(page).toHaveTitle('Ink')
     await expect(page.locator('.bn-editor')).toBeVisible()
     await expect(page.locator('#sidebar')).toHaveCount(0)
-    // Nothing under the note
     await expect(page.getByRole('link', { name: 'Your notes' })).toHaveCount(0)
-    await expect(page.locator('footer')).toHaveCount(0)
   })
 
   test('no page links to the Payload dashboard: it is opened by its address', async ({ page }) => {

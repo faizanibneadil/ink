@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useNoteAutosave } from '@ink/editor'
@@ -34,8 +34,16 @@ const keepNoteId = (id: string) => {
  * The landing page's header and note: an empty page, ready to write in. The address stays `/`. Nothing is stored until the first
  * change, which creates the note, a guest's in this browser or a logged-in user's in their account; it is then saved as
  * on the note page (useNoteAutosave), without a word unless a save fails. From then on the header has its Share button.
+ * `children` stand under the note.
  */
-export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | null }) => {
+export const LandingNote = ({
+  children,
+  ...site
+}: {
+  children?: ReactNode
+  googleEnabled: boolean
+  logo: SiteImage | null
+}) => {
   const { loading, user } = useSession()
   const [kept, setKept] = useState<LoadedNote | null>(null)
   // Counts the notes deleted while open here, each replaced by a new empty one
@@ -85,6 +93,7 @@ export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | nu
           onWrite={onWrite}
           shareSlot={shareSlot}
         />
+        {children}
       </WithAds>
     </>
   )

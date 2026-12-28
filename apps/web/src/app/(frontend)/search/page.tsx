@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { NoteCard } from '@/components/Frontend/NoteCard'
-import { SiteFooter } from '@/components/Frontend/SiteFooter'
+import { footerLink, SiteFooter } from '@/components/Frontend/SiteFooter'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import { getSiteSettings } from '@/utilities/getSiteSettings'
@@ -101,7 +101,11 @@ export default async function SearchPage({
           {content}
         </div>
       )}
-      <SiteFooter />
+      <SiteFooter>
+        <Link className={footerLink} href="/login">
+          Log in with a password
+        </Link>
+      </SiteFooter>
     </div>
   )
 }
