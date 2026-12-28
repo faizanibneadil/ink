@@ -169,12 +169,14 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
   const pick = (note: InkNoteListItem) => {
     store.setState(({ titles }) => ({ menuAt: null, titles: new Map(titles).set(note.id, note.title) }))
     editor.focus()
+    // The ones of the #: typing goes on in the same bold, colour or font
+    const styles = editor.getActiveStyles()
     // One change, so one undo step
     editor.transact((tr) => {
       tr.delete(at, at + 1)
       editor.insertInlineContent([
         { props: { noteId: note.id, title: note.title }, type: 'noteLink' },
-        ' ',
+        { styles, text: ' ', type: 'text' },
       ] as never)
     })
   }
