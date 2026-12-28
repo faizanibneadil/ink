@@ -2,7 +2,7 @@ import { REST_GET } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { GOOGLE_TOKEN_URL } from '@/constants'
+import { GOOGLE_TOKEN_URL, LOGIN_DURATION } from '@/constants'
 import config from '@/payload.config'
 import { GOOGLE_COOKIES, profileFromIdToken, usernameBaseFromEmail } from '@/utilities/google-oauth'
 import { safeNext } from '@/utilities/safe-next'
@@ -185,7 +185,10 @@ describe('GET /api/users/auth/google/callback', () => {
 
     // The cookie is a real Payload login
     const me = await get('/users/me', token, { Origin: ORIGIN })
-    expect(((await me.json()) as { user?: { id: number } }).user?.id).toBe(docs[0].id)
+    const session = (await me.json()) as { exp: number; user?: { id: number } }
+    expect(session.user?.id).toBe(docs[0].id)
+    // It lasts as long as a password login
+    expect(Math.abs(session.exp - Date.now() / 1000 - LOGIN_DURATION)).toBeLessThan(60)
   })
 
   it('signs the same Google account in to the same user, and gives a second account a free username', async () => {

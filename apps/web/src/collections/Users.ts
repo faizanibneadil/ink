@@ -1,6 +1,6 @@
 import type { Access, CollectionConfig, FieldAccess } from 'payload'
 
-import { USER_ROLES } from '@/constants'
+import { LOGIN_DURATION, USER_ROLES } from '@/constants'
 import type { User } from '@/payload-types'
 
 import { googleAuthEndpoint, googleCallbackEndpoint } from './users/google-auth'
@@ -59,6 +59,8 @@ export const Users: CollectionConfig = {
     ],
   },
   auth: {
+    // The cookie, its token and the session on the server (Payload's `useSessions`), for Google logins too
+    tokenExpiration: LOGIN_DURATION,
     // Per-user API keys ("Enable API Key" on the user's page). MCP clients authenticate to `/api/mcp` with the header
     // `Authorization: users API-Key <key>` (see src/mcp.ts). An API key acts as that user, with that user's role.
     useAPIKey: true,
