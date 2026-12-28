@@ -38,8 +38,8 @@ export default function AboutPage() {
       </p>
       <h2>Contact</h2>
       <p>
-        For questions, or to report a public note, contact us through{' '}
-        <a href="https://devslix.com">devslix.com</a>.
+        For questions, or to report a public note, write to{' '}
+        <a href="mailto:support@devslix.com">support@devslix.com</a>.
       </p>
     </InfoPage>
   )
