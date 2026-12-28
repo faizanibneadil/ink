@@ -11,7 +11,6 @@ import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import { LANDING_NOTE_STORAGE_KEY, NOTE_DELETED_EVENT } from '@/constants'
-import type { SiteImage } from '@/utilities/getSiteSettings'
 import { ink, type LoadedNote, noteAccess, openNote } from '@/utilities/notes-api'
 
 /** The note written on this page, for this tab only: a refresh or the way back from Google opens it again. */
@@ -42,7 +41,6 @@ export const LandingNote = ({
 }: {
   children?: ReactNode
   googleEnabled: boolean
-  logo: SiteImage | null
 }) => {
   const { loading, user } = useSession()
   const [kept, setKept] = useState<LoadedNote | null>(null)

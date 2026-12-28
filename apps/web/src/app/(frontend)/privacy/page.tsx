@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { InfoPage } from '@/components/Frontend/InfoPage'
 import { pageMetadata } from '@/utilities/page-metadata'
 
-// The logo and the Google secrets are read per request, like on the landing page
+// The Google secrets are read per request, like on the landing page
 export const dynamic = 'force-dynamic'
 
 export const metadata = pageMetadata({
