@@ -9,20 +9,25 @@ const SHARE_IMAGE = '/og.png'
  */
 export const pageMetadata = ({
   description,
-  image = SHARE_IMAGE,
   index = true,
   path,
   title,
 }: {
   description?: string
-  image?: string
   index?: boolean
   path: string
   title: string
 }): Metadata => ({
   ...(index ? { alternates: { canonical: path } } : { robots: { index: false } }),
   description,
-  openGraph: { description, images: [image], siteName: 'Ink', title, type: 'website', url: path },
+  openGraph: {
+    description,
+    images: [SHARE_IMAGE],
+    siteName: 'Ink',
+    title,
+    type: 'website',
+    url: path,
+  },
   title,
   twitter: { card: 'summary_large_image' },
 })
