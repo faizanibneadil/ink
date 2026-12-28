@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 import { getPayload } from 'payload'
 
-import { GUEST_NOTES_STORAGE_KEY } from '../../src/constants.js'
+import { GUEST_NOTES_STORAGE_KEY, NOTE_SECRET_HEADER } from '../../src/constants.js'
 import config from '../../src/payload.config.js'
 import { deleteAccount, seedAccount, type TestAccount } from '../helpers/loginAs'
 import { createNoteSeeder } from '../helpers/seedNotes'
@@ -279,4 +279,15 @@ test("a guest links to a note of this browser's list", async ({ page }) => {
       ),
     )
     .toEqual(['Recipes', 'Recipes'])
+
+  // Not left behind in the database
+  const made = await page.evaluate(
+    (key) =>
+      (JSON.parse(localStorage.getItem(key)!) as { id: string; secret: string }[]).find(({ id }) => id !== 'guestNote01')!,
+    GUEST_NOTES_STORAGE_KEY,
+  )
+  const deleted = await page.request.delete(`${BASE}/api/notes/${made.id}`, {
+    headers: { [NOTE_SECRET_HEADER]: made.secret },
+  })
+  expect(deleted.ok()).toBe(true)
 })
