@@ -1,6 +1,5 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
-import { cache } from 'react'
 
 import { SEARCH_PAGE_SIZE } from '@/constants'
 
@@ -19,11 +18,8 @@ const words = (query: string) =>
       return cut
     })
 
-/**
- * One page of the Public notes whose title has every word of `query` (all of them without one), last changed first.
- * One query per request: the search page and its metadata both ask.
- */
-export const findPublicNotes = cache(async (query: string, page: number) => {
+/** One page of the Public notes whose title has every word of `query` (all of them without one), last changed first. */
+export const findPublicNotes = async (query: string, page: number) => {
   const payload = await getPayload({ config })
   const { docs, hasNextPage, totalDocs } = await payload.find({
     collection: 'notes',
@@ -45,22 +41,6 @@ export const findPublicNotes = cache(async (query: string, page: number) => {
     notes: docs.map(({ id, title }) => ({ id, title: title ?? '' })),
     total: totalDocs,
   }
-})
-
-/** Every Public note's address and last change, newest first, for the sitemap. */
-export const listPublicNotes = async () => {
-  const payload = await getPayload({ config })
-  const { docs } = await payload.find({
-    collection: 'notes',
-    depth: 0,
-    limit: 5000, // shortcut: older notes are only found through /search, split the sitemap when there are more
-    overrideAccess: true, // the condition below keeps every other note out
-    pagination: false,
-    select: { updatedAt: true },
-    sort: '-updatedAt',
-    where: { visibility: { equals: 'public' } },
-  })
-  return docs
 }
 
 export type PublicNote = Awaited<ReturnType<typeof findPublicNotes>>['notes'][number]

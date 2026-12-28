@@ -40,8 +40,8 @@ export default {
   headers: async () => [
     // Search engines get the site at ink.devslix.com only, not its copies (Previews, `ink.*.workers.dev`)
     { has: [{ type: 'host', value: '.*\\.workers\\.dev' }], headers: noindex, source: '/:path*' },
-    // A note's data, which its page loads: the page says whether it may be in search engines
-    { headers: noindex, source: '/api/notes/:path*' },
+    // Notes and their images stay out of search engines, and nothing else here belongs there
+    { headers: noindex, source: '/api/:path*' },
     // Payload asks the browser for its color scheme on every page, which costs a first visit one more request: only its
     // admin uses the answer
     ...((await payloadHeaders?.()) ?? []).map((rule) => ({ ...rule, source: '/payload/:path*' })),

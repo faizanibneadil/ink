@@ -29,7 +29,7 @@ const QUESTIONS = [
   ],
   [
     'Who can see my note?',
-    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, or to Public, so it can also be found in the search here and on Google.',
+    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, or to Public, so it can also be found in Ink’s own search. Notes are kept out of Google and other search engines.',
   ],
   [
     'Where are my notes kept?',
