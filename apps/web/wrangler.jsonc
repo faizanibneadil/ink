@@ -66,6 +66,28 @@
       "bucket_name": "ink",
     },
   ],
+  // How many notes a visitor may create and save per minute (src/collections/note-limits.ts,
+  // https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/). Counted separately in each Cloudflare
+  // location and approximately, so a little more can get through. Keep NOTE_SAVE_LIMIT above 60: one tab can autosave
+  // almost once a second (SAVE_DELAY in packages/editor).
+  // `namespace_id`: any number not used by another limiter in the Cloudflare account. Same limits under `previews`.
+  "ratelimits": [
+    {
+      "name": "GUEST_NOTE_CREATE_LIMIT",
+      "namespace_id": "460101",
+      "simple": { "limit": 5, "period": 60 },
+    },
+    {
+      "name": "USER_NOTE_CREATE_LIMIT",
+      "namespace_id": "460102",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "NOTE_SAVE_LIMIT",
+      "namespace_id": "460103",
+      "simple": { "limit": 120, "period": 60 },
+    },
+  ],
   // Worker Previews (https://developers.cloudflare.com/workers/previews/), created by CI for every
   // branch with `wrangler preview`. Previews do not inherit the production bindings above: they use
   // the separate `ink-preview` D1 database and R2 bucket, shared by all Previews.
@@ -82,6 +104,23 @@
       {
         "binding": "R2",
         "bucket_name": "ink-preview",
+      },
+    ],
+    "ratelimits": [
+      {
+        "name": "GUEST_NOTE_CREATE_LIMIT",
+        "namespace_id": "460111",
+        "simple": { "limit": 5, "period": 60 },
+      },
+      {
+        "name": "USER_NOTE_CREATE_LIMIT",
+        "namespace_id": "460112",
+        "simple": { "limit": 20, "period": 60 },
+      },
+      {
+        "name": "NOTE_SAVE_LIMIT",
+        "namespace_id": "460113",
+        "simple": { "limit": 120, "period": 60 },
       },
     ],
   },

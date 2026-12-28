@@ -112,19 +112,26 @@ describe('Media: images only', () => {
     expect(doc.filesize).toBe(MAX_IMAGE_BYTES)
   })
 
-  it('a user uploads, but sees only their own files and changes none', async () => {
+  it('only admins upload; a user sees only files that are theirs from before, and changes none', async () => {
     const user = (await payload.create({
       collection: 'users',
       data: { password: 'test1234', role: 'user', username: `${RUN}-user` },
       overrideAccess: true,
     })) as User
     const asUser = { overrideAccess: false, user } as const
-    const doc = await payload.create({
-      ...asUser,
+    const count = () => payload.count({ collection: 'media', overrideAccess: true, where: { alt: { like: RUN } } })
+    const before = await count()
+    const cover = {
       collection: 'media',
       data: { alt: `${RUN} cover` },
       file: { data: fixture('icon.png'), mimetype: 'image/png', name: `${RUN}-cover.png`, size: fixture('icon.png').length },
-    })
+    } as const
+    await expect(payload.create({ ...cover, ...asUser })).rejects.toThrow()
+    await expect(payload.create({ ...cover, overrideAccess: false })).rejects.toThrow()
+    expect((await count()).totalDocs).toBe(before.totalDocs)
+
+    // Uploaded when users still could
+    const doc = await payload.create({ ...cover, overrideAccess: true, user })
     created.push(doc.id)
     expect(doc.url).toBeTruthy()
     await expect(payload.count({ collection: 'media', overrideAccess: false })).rejects.toThrow()

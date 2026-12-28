@@ -1,6 +1,6 @@
 import type { Access, AccessResult, CollectionBeforeOperationHook, CollectionConfig } from 'payload'
 
-import { createFolderField, createTagField, ValidationError } from 'payload'
+import { ValidationError } from 'payload'
 
 import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, TOO_LARGE_MESSAGE } from '@/constants'
 
@@ -29,10 +29,11 @@ export const Media: CollectionConfig = {
   },
   /*
    * The files themselves are open to anyone who has their address (the site's logo and icon). The list of them is
-   * not: a user finds only the files they uploaded. Users upload (the default for `create`); only admins change or
+   * not: a user finds only the files they uploaded before uploading became admins-only. Only admins upload, change or
    * delete a file.
    */
   access: {
+    create: adminOnly,
     delete: adminOnly,
     read: ({ isReadingStaticFile, req }): AccessResult => {
       if (isReadingStaticFile || isAdminUser(req.user)) return true
@@ -46,8 +47,6 @@ export const Media: CollectionConfig = {
       type: 'text',
       required: true,
     },
-    createFolderField({ relationTo: 'folders' }),
-    createTagField({ relationTo: 'tags' }),
   ],
   upload: {
     // Images only, for everyone (admins too). Payload checks the file's content, not only its name / declared type,

@@ -10,8 +10,8 @@ opens in Ink's own editor with every block intact. Built for places like a playg
 | --- | --- |
 | `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. `options` sets the Ink URL and headers. |
 | `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
-| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `upgradeGuestNotes`, `getMe`. |
-| `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. |
+| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `syncUnsavedNotes`, `upgradeGuestNotes`, `getMe`. |
+| `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. Ink answers 429 to too many new notes or saves in a minute (`limited`, saved again by itself) and takes at most 1 MB per note (`too-large`). A backend that forwards all its visitors to Ink counts as one visitor. |
 | `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
 | `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
 | `@ink/editor/styles.css` | The editor's CSS (reads your shadcn theme variables). |

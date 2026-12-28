@@ -16,6 +16,15 @@ export const NOTE_SECRET_HEADER = 'x-ink-note-secret'
 /** Most guest notes one `POST /api/notes/claim` request may claim. */
 export const NOTE_CLAIM_MAX = 50
 
+/**
+ * Largest note content (`notes.content`, BlockNote's document as JSON): 1 MB of UTF-8, half of the 2 MB D1 allows for a
+ * row (https://developers.cloudflare.com/d1/platform/limits/).
+ */
+export const NOTE_CONTENT_MAX_BYTES = 1_000_000
+
+export const NOTE_CONTENT_TOO_LARGE_MESSAGE =
+  'This note is too large to save. The maximum is 1 MB.'
+
 /** Longest note title (`notes.title`). The editor sets it from the note's first block on every save. */
 export const NOTE_TITLE_MAX_LENGTH = 200
 
@@ -30,3 +39,6 @@ export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes-v2'
 
 /** The same list from when note ids were numbers. Emptied by `upgradeGuestNotes` (client.ts). */
 export const OLD_GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
+
+/** Start of the localStorage keys of text kept while a login has ended: `<prefix><user id>:<note id>` (unsaved-notes.ts). */
+export const UNSAVED_NOTES_STORAGE_PREFIX = 'ink-unsaved-note:'

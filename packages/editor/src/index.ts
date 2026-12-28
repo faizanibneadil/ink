@@ -36,6 +36,15 @@ export {
 export { InkNoteEditor, type InkNoteEditorProps } from './InkNoteEditor'
 export { noteTitleFrom } from './note-title'
 export {
+  getUnsavedNote,
+  hasUnsavedNote,
+  keepUnsavedNote,
+  listUnsavedNotes,
+  removeUnsavedNote,
+  type UnsavedNote,
+} from './unsaved-notes'
+export {
+  LIMIT_RETRY_DELAY,
   type NoteAutosaveOptions,
   SAVE_DELAY,
   type SavedNote,

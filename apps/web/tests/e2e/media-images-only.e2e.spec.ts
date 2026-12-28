@@ -9,7 +9,7 @@ import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
 
 /*
  * The Media collection accepts images only (PNG, JPEG, GIF, WebP, AVIF up to 10 MB) on the server, for everyone:
- * members through REST and admins in the Payload admin.
+ * admins through REST and in the Payload admin. Nobody else uploads.
  */
 
 const BASE = 'http://localhost:3000'
@@ -22,8 +22,9 @@ const FIXTURES = path.dirname(FIXTURE_IMAGES.icon)
 test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async () => {
-  await seedAccount(member)
+  // The admin first: the first user of an empty database becomes an admin
   await seedAccount(admin)
+  await seedAccount(member)
 })
 
 test.afterAll(async () => {
@@ -44,8 +45,19 @@ const countMine = async (page: Page) =>
   ((await (await page.request.get(`${BASE}/api/media?where[alt][like]=${RUN}&limit=0&depth=0`, { headers: { origin: BASE } })).json()) as { totalDocs: number })
     .totalDocs
 
-test('REST: images are accepted; SVG, text, HTML and disguised files are refused (400), nothing is stored', async ({ page }) => {
+test('REST: guests and members cannot upload (403)', async ({ page }) => {
+  const image = { buffer: fs.readFileSync(FIXTURE_IMAGES.icon), mimeType: 'image/png', name: `${RUN}-refused.png` }
+  expect((await postMedia(page, image)).status()).toBe(403)
   await loginAs(page, member)
+  expect((await postMedia(page, image)).status()).toBe(403)
+  for (const collection of ['folders', 'tags']) {
+    const response = await page.request.post(`${BASE}/api/${collection}`, { data: { name: RUN }, headers: { origin: BASE } })
+    expect(response.status(), collection).toBe(404)
+  }
+})
+
+test('REST: images are accepted; SVG, text, HTML and disguised files are refused (400), nothing is stored', async ({ page }) => {
+  await loginAs(page, admin)
   for (const [name, mimeType] of [
     ['icon.png', 'image/png'],
     ['tiny.jpg', 'image/jpeg'],

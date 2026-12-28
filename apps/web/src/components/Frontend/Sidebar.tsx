@@ -1,11 +1,10 @@
 'use client'
-import { type MouseEvent, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import {
   CaretDownIcon,
   CircleNotchIcon,
   NotePencilIcon,
-  FolderIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
@@ -20,7 +19,7 @@ import {
   type SavedNote,
   subscribeToGuestNotes,
 } from '@ink/editor'
-import { createNote, deleteNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
+import { ApiError, createNote, deleteNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 
 /**
@@ -37,8 +36,6 @@ export const announceSavedNote = ({ guest, id, title }: SavedNote) => {
   if (guest) return
   window.dispatchEvent(new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, title } }))
 }
-
-const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
 const itemClass =
   'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
@@ -144,7 +141,7 @@ const useNoteList = (): NoteListItem[] | null => {
 export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
   /** The note being deleted, one at a time. */
   const [deleting, setDeleting] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState(false)
@@ -157,13 +154,17 @@ export const Sidebar = () => {
   const onNew = async () => {
     if (creating || loading) return
     setCreating(true)
-    setCreateError(false)
+    setCreateError(null)
     try {
-      const { id } = await createNote()
+      const { id } = await createNote(NOTE_UNTITLED, { userId: user?.id })
       announceSavedNote({ guest: !user, id, title: NOTE_UNTITLED })
       router.push(`/${id}`)
-    } catch {
-      setCreateError(true)
+    } catch (error) {
+      setCreateError(
+        error instanceof ApiError && error.status === 429
+          ? error.message
+          : "Couldn't create a note. Try again.",
+      )
     } finally {
       setCreating(false)
     }
@@ -203,16 +204,9 @@ export const Sidebar = () => {
           </button>
           {createError && (
             <p className="px-2 pt-1 text-xs text-destructive" role="alert">
-              Couldn&apos;t create a note. Try again.
+              {createError}
             </p>
           )}
-        </li>
-        <li>
-          {/* A placeholder until folders exist: a click does nothing */}
-          <a className={itemClass} href="#" onClick={ignoreClick}>
-            <FolderIcon />
-            Folders
-          </a>
         </li>
       </ul>
 

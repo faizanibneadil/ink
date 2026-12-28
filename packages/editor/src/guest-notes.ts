@@ -14,6 +14,8 @@ export type GuestNote = {
   id: string
   secret: string
   title: string
+  /** The user whose login ended before they made it: only they claim it. Unset for a visitor's. */
+  userId?: number
 }
 
 /** Fired on `window` when this tab changes the list (the `storage` event only reaches other tabs). */

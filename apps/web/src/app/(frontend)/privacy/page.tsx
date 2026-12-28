@@ -39,10 +39,6 @@ export default function PrivacyPage() {
           example to fix a problem or to remove a note that breaks the{' '}
           <Link href="/terms">Terms</Link>.
         </li>
-        <li>
-          An uploaded picture can be opened by anyone who has the picture’s own address, also when
-          its note is private.
-        </li>
       </ul>
 
       <h2>Your account</h2>
@@ -55,12 +51,16 @@ export default function PrivacyPage() {
       <h2>Cookies and browser storage</h2>
       <ul>
         <li>
-          A cookie keeps you signed in. While you sign in with Google, a few more exist for up to
-          ten minutes.
+          A cookie keeps you signed in for up to 30 days. While you sign in with Google, a few more
+          exist for up to ten minutes.
         </li>
         <li>
           Without an account, your browser stores the list of your notes and the key to each one.
           Your browser also remembers the theme you picked and the note open on the home page.
+        </li>
+        <li>
+          If you are signed out while writing, your browser keeps the text that couldn’t be saved
+          until you sign in again.
         </li>
       </ul>
 
@@ -103,8 +103,7 @@ export default function PrivacyPage() {
       <h2>Deleting your data</h2>
       <p>
         You can delete a note in the sidebar. It is removed from Ink’s server right away and can’t
-        be brought back. Pictures you uploaded are not deleted with the note. To have a picture or
-        your account deleted, contact us.
+        be brought back. To have your account deleted, contact us.
       </p>
       <p>
         A note made without an account can only be deleted from the browser it was written in. If

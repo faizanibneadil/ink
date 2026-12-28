@@ -1,6 +1,6 @@
 import { noteTitleFrom } from '@ink/editor/note-title'
+import { textHash } from '@ink/editor/text-hash'
 import {
-  APIError,
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
   type CollectionConfig,
@@ -30,6 +30,7 @@ import {
 } from './note-access'
 import { noteBySecretEndpoint } from './note-by-secret'
 import { claimNotesEndpoint } from './note-claim'
+import { noteChangedError, rememberNote, sameJson } from './note-save'
 import { isAdminUser } from './Users'
 
 /**
@@ -82,8 +83,7 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
  * form has no title). The website sends both.
  */
 const titleFromContent: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
-  const changed =
-    JSON.stringify(data.content ?? null) !== JSON.stringify(originalDoc?.content ?? null)
+  const changed = !sameJson(data.content, originalDoc?.content)
   if (changed && (data.title || null) === (originalDoc?.title || null)) {
     data.title = noteTitleFrom(data.content)
   }
@@ -93,15 +93,21 @@ const titleFromContent: CollectionBeforeChangeHook = ({ data, originalDoc }) => 
 /**
  * Counts the changes of a note's text (`revision`), and refuses to replace text the sender has not seen: several people
  * can write in a shared note, and each save sends all of it. The editor says which revision it started from in
- * `?revision=`; without it (the API, "Keep mine") the text is replaced.
+ * `?revision=`, and in `?sent=` the text it sent last (textHash), as it may not have heard that it was saved; without
+ * them (the API, "Save my version") the text is replaced. `withNoteSaves` checks again as it writes.
  */
 const countRevision: CollectionBeforeChangeHook = ({ data, operation, originalDoc, req }) => {
   if (operation !== 'update') return data
-  if (JSON.stringify(data.content ?? null) === JSON.stringify(originalDoc.content ?? null)) return data
+  rememberNote(req, originalDoc)
+  if (sameJson(data.content, originalDoc.content)) return data
   const current = originalDoc.revision ?? 0
-  const seen = req.query?.revision
-  if (seen !== undefined && Number(seen) !== current) {
-    throw new APIError('This note was changed somewhere else.', 409, null, true)
+  const { revision: seen, sent } = req.query ?? {}
+  if (
+    seen !== undefined &&
+    Number(seen) !== current &&
+    !(sent !== undefined && sent === textHash(originalDoc.content))
+  ) {
+    throw noteChangedError()
   }
   data.revision = current + 1
   return data
