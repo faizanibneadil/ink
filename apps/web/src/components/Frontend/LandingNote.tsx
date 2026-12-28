@@ -10,7 +10,7 @@ import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
-import { LANDING_NOTE_STORAGE_KEY } from '@/constants'
+import { LANDING_NOTE_STORAGE_KEY, NOTE_DELETED_EVENT } from '@/constants'
 import type { SiteImage } from '@/utilities/getSiteSettings'
 import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api'
 
@@ -38,12 +38,19 @@ const keepNoteId = (id: string) => {
 export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | null }) => {
   const { loading, user } = useSession()
   const [kept, setKept] = useState<LoadedNote | null>(null)
+  // Counts the notes deleted while open here, each replaced by a new empty one
+  const [deleted, setDeleted] = useState(0)
   // Where the open note puts its Share button: the header stays as it is when the kept note replaces the empty one
   const [shareSlot, setShareSlot] = useState<HTMLElement | null>(null)
   // The visitor wrote in the empty note before the kept one had loaded: leave theirs alone
   const written = useRef(false)
   const onWrite = useCallback(() => {
     written.current = true
+  }, [])
+
+  const onDeleted = useCallback(() => {
+    setKept(null)
+    setDeleted((count) => count + 1)
   }, [])
 
   useEffect(() => {
@@ -72,8 +79,9 @@ export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | nu
       <WithAds width={700}>
         <OpenNote
           guest={kept !== null && noteAccess(kept, user).guest}
-          key={kept?.id ?? 'empty'}
+          key={kept?.id ?? `empty-${deleted}`}
           note={kept}
+          onDeleted={onDeleted}
           onWrite={onWrite}
           shareSlot={shareSlot}
         />
@@ -85,11 +93,14 @@ export const LandingNote = (site: { googleEnabled: boolean; logo: SiteImage | nu
 const OpenNote = ({
   guest,
   note,
+  onDeleted,
   onWrite,
   shareSlot,
 }: {
   guest: boolean
   note: LoadedNote | null
+  /** Called when this note is deleted in the sidebar. */
+  onDeleted: () => void
   onWrite: () => void
   shareSlot: HTMLElement | null
 }) => {
@@ -100,7 +111,14 @@ const OpenNote = ({
     onCreated: ({ id }) => keepNoteId(id),
     onSaved: announceSavedNote,
   })
-  const { onChange: save } = autosave
+  const { noteId, onChange: save } = autosave
+  useEffect(() => {
+    const listener = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === noteId) onDeleted()
+    }
+    window.addEventListener(NOTE_DELETED_EVENT, listener)
+    return () => window.removeEventListener(NOTE_DELETED_EVENT, listener)
+  }, [noteId, onDeleted])
   const onChange = useCallback(
     (document: unknown[]) => {
       onWrite()

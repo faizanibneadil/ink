@@ -5,14 +5,14 @@ import {
   CaretDownIcon,
   NotePencilIcon,
   FolderIcon,
-  DotsThreeIcon,
   MagnifyingGlassIcon,
+  TrashIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 
 import { useSession } from '@/components/Frontend/SessionProvider'
-import { NOTE_UNTITLED } from '@/constants'
+import { NOTE_DELETED_EVENT, NOTE_UNTITLED } from '@/constants'
 import { cn } from '@ink/ui/lib/utils'
 import {
   listGuestNotes,
@@ -20,7 +20,7 @@ import {
   type SavedNote,
   subscribeToGuestNotes,
 } from '@ink/editor'
-import { createNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
+import { createNote, deleteNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 
 /**
@@ -47,8 +47,8 @@ const itemClass =
  * The logged-in user's notes, kept for the whole visit outside the sidebar: the sidebar is mounted again each time it
  * opens (docked or floating on hover), and asking the server on every opening cost a request each time and made the
  * list flash. They are loaded once per user; after that the list changes only with the visitor's own changes:
- * a note created or saved (NOTE_SAVED_EVENT) updates it in place, and `refreshMyNotes()` loads it again (for changes
- * the page can't describe, such as a delete).
+ * a note created, saved (NOTE_SAVED_EVENT) or deleted (NOTE_DELETED_EVENT) updates it in place, and `refreshMyNotes()`
+ * loads it again (after a delete that failed, as the list may be out of date).
  */
 /** `failed`: the list couldn't be loaded; shown as empty, and the next opening of the sidebar tries again. */
 type MyNotes = { failed?: boolean; notes: NoteListItem[]; userId: number }
@@ -86,7 +86,7 @@ const loadMyNotes = (userId: number, { force = false } = {}) => {
   )
 }
 
-/** Loads the logged-in user's notes again from the server (e.g. after a note was deleted). */
+/** Loads the logged-in user's notes again from the server (e.g. when a note couldn't be deleted). */
 export const refreshMyNotes = () => {
   if (myNotes) loadMyNotes(myNotes.userId, { force: true })
 }
@@ -100,6 +100,12 @@ if (typeof window !== 'undefined') {
       ...myNotes,
       notes: [{ id, title }, ...myNotes.notes.filter((note) => note.id !== id)],
     }
+    emitMyNotes()
+  })
+  window.addEventListener(NOTE_DELETED_EVENT, (event) => {
+    if (!myNotes) return
+    const id = (event as CustomEvent<string>).detail
+    myNotes = { ...myNotes, notes: myNotes.notes.filter((note) => note.id !== id) }
     emitMyNotes()
   })
 }
@@ -139,6 +145,8 @@ export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState(false)
   const { loading, user } = useSession()
   const notes = useNoteList()
   const pathname = usePathname()
@@ -157,6 +165,23 @@ export const Sidebar = () => {
       setCreateError(true)
     } finally {
       setCreating(false)
+    }
+  }
+
+  // From the server, and a guest's from this browser too (deleteNote)
+  const onDelete = async (id: string) => {
+    setDeleting(true)
+    setDeleteError(false)
+    try {
+      await deleteNote(id)
+      window.dispatchEvent(new CustomEvent<string>(NOTE_DELETED_EVENT, { detail: id }))
+      // The note's own page becomes a 404 now, and later for Back: pages the router kept are asked for again
+      router.refresh()
+    } catch {
+      setDeleteError(true)
+      refreshMyNotes()
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -209,6 +234,11 @@ export const Sidebar = () => {
             className={cn('size-3.5 transition-transform', !notesOpen && '-rotate-90')}
           />
         </button>
+        {deleteError && (
+          <p className="px-4 py-1 text-xs text-destructive" role="alert">
+            Couldn&apos;t delete the note. Try again.
+          </p>
+        )}
         {notesOpen && (
           <ul
             aria-busy={notes === null}
@@ -234,14 +264,15 @@ export const Sidebar = () => {
                   >
                     <span className="truncate">{title}</span>
                   </Link>
-                  {/* Placeholder: the note's menu will open from here; shown on hover / focus, like the item's actions */}
+                  {/* Shown on hover / focus; always on a touch screen, where it would be tapped unseen */}
                   <button
-                    aria-label={`More options for ${title}`}
-                    className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring"
-                    onClick={ignoreClick}
+                    aria-label={`Delete ${title}`}
+                    className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring [@media(hover:none)]:opacity-100"
+                    disabled={deleting}
+                    onClick={() => onDelete(id)}
                     type="button"
                   >
-                    <DotsThreeIcon className="size-4" />
+                    <TrashIcon className="size-4" />
                   </button>
                 </li>
               )

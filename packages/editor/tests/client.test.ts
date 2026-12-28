@@ -77,6 +77,33 @@ describe('createInkClient', () => {
     expect(kept()).toEqual([])
   })
 
+  it('deleting forgets a guest note once the server has not got it, and keeps it on any other answer', async () => {
+    const client = createInkClient({ baseUrl: '' })
+    const add = () => addGuestNote({ createdAt: 'now', id: 'seven', secret: 's3cret', title: 'x' })
+    add()
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'))
+    await expect(client.deleteNote('seven')).rejects.toMatchObject({ status: 0 })
+    fetchMock.mockResolvedValueOnce(json({}, 500))
+    await expect(client.deleteNote('seven')).rejects.toMatchObject({ status: 500 })
+    expect(getGuestNote('seven')).toBeDefined()
+
+    fetchMock.mockResolvedValueOnce(json({}))
+    await client.deleteNote('seven')
+    const [url, init] = fetchMock.mock.lastCall!
+    expect([url, init!.method]).toEqual(['/api/notes/seven?depth=0', 'DELETE'])
+    expect(new Headers(init!.headers).get(NOTE_SECRET_HEADER)).toBe('s3cret')
+    expect(getGuestNote('seven')).toBeUndefined()
+
+    add()
+    fetchMock.mockResolvedValueOnce(json({}, 403))
+    await client.deleteNote('seven')
+    expect(getGuestNote('seven')).toBeUndefined()
+
+    // An account's note: the login may have expired, so it is not taken as deleted
+    fetchMock.mockResolvedValueOnce(json({}, 403))
+    await expect(client.deleteNote('mine')).rejects.toMatchObject({ status: 403 })
+  })
+
   it('claiming forgets only the notes the server answered for', async () => {
     const ids = ['mine', 'gone', 'busy']
     const stored = () => listGuestNotes().map(({ id }) => id)

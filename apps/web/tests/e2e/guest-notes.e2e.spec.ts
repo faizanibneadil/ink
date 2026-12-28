@@ -274,6 +274,79 @@ test.describe('Guest notes', () => {
     expect((await page.goto(`${BASE}/AAAAAAAAAAA`))?.status()).toBe(404)
   })
 
+  for (const who of ['guest', 'user'] as const) {
+    test(`a ${who} deletes notes from the sidebar: gone from the server, and their page is a 404`, async ({
+      page,
+    }) => {
+      if (who === 'user') {
+        await page.goto(`${BASE}/login`)
+        await login(page, member)
+        await page.waitForURL(`${BASE}/`)
+      }
+      const remove = async (title: string) => {
+        await page.getByRole('button', { name: 'Show sidebar' }).hover()
+        const row = page.locator('#sidebar-notes li', { hasText: title })
+        await row.hover()
+        const answer = page.waitForResponse((res) => res.request().method() === 'DELETE')
+        await row.getByRole('button', { name: `Delete ${title}` }).click()
+        expect((await answer).status()).toBe(200)
+        await expect(row).toHaveCount(0)
+        await page.mouse.move(900, 700)
+      }
+      await page.goto(sharedUrl)
+      const first = await newNote(page)
+      await write(page, [`First ${who} ${RUN}`])
+      await page.mouse.move(900, 700)
+      const second = await newNote(page)
+      await write(page, [`Second ${who} ${RUN}`])
+
+      // Not the open one: the open note stays
+      await remove(`First ${who} ${RUN}`)
+      await expect(editor(page)).toContainText(`Second ${who} ${RUN}`)
+      await page.goBack()
+      await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
+      await page.goForward()
+      await expect(editor(page)).toContainText(`Second ${who} ${RUN}`)
+
+      // The open one
+      await remove(`Second ${who} ${RUN}`)
+      await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
+      if (who === 'guest') expect(await guestNotes(page)).toBeNull()
+
+      for (const id of [first, second]) {
+        expect((await page.goto(`${BASE}/${id}`))?.status()).toBe(404)
+        await expect(page.getByRole('heading', { name: '404' })).toBeVisible()
+      }
+    })
+  }
+
+  test('deleting the note open on the landing page leaves an empty one; a failed delete keeps it', async ({
+    page,
+  }) => {
+    const title = `On landing ${RUN}`
+    await page.goto(BASE)
+    await write(page, [title])
+    await page.getByRole('button', { name: 'Show sidebar' }).hover()
+    const button = page.getByRole('button', { name: `Delete ${title}` })
+    await page.route('**/api/notes/*', (route) =>
+      route.request().method() === 'DELETE' ? route.abort() : route.fallback(),
+    )
+    await button.click()
+    await expect(page.getByRole('alert').filter({ hasText: "Couldn't delete" })).toBeVisible()
+    await expect(editor(page)).toContainText(title)
+
+    await page.unroute('**/api/notes/*')
+    await button.click()
+    await expect(button).toHaveCount(0)
+    await expect(editor(page)).not.toContainText(title)
+    expect(new URL(page.url()).pathname).toBe('/')
+
+    // What is written next is a new note
+    await page.mouse.move(900, 700)
+    await write(page, [`After ${RUN}`])
+    expect(await guestNotes(page)).toContain(`After ${RUN}`)
+  })
+
   test('/login only follows a path on this site', async ({ page }) => {
     await page.goto(`${BASE}/login?next=//example.com`)
     await login(page, other)

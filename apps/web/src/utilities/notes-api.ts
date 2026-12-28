@@ -27,8 +27,15 @@ export type LoadedNote = InkNote
 /** A note in the sidebar's list. */
 export type NoteListItem = InkNoteListItem
 
-export const { claimGuestNotes, createNote, getMe, getNote, listMyNotes, upgradeGuestNotes } =
-  ink
+export const {
+  claimGuestNotes,
+  createNote,
+  deleteNote,
+  getMe,
+  getNote,
+  listMyNotes,
+  upgradeGuestNotes,
+} = ink
 
 /**
  * What the visitor may do with `note` (`user`: `null` for a guest). `guest`: it is one of this browser's guest notes;
