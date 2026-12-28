@@ -269,3 +269,28 @@ test('a note is shared from the landing page: read only first, then others write
   await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked()
   await friend.context().close()
 })
+
+test('under the note: what Ink does, questions, and links to About, Privacy and Terms', async ({
+  page,
+}) => {
+  await page.goto(BASE)
+  await expect(editor(page)).toBeVisible()
+  const features = page.getByRole('heading', { name: 'What you can do with Ink' })
+  // The first screen stays the note's
+  await expect(features).not.toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'Do I need an account?' })).toBeVisible()
+
+  for (const [link, title] of [
+    ['About', 'About Ink'],
+    ['Privacy', 'Privacy'],
+    ['Terms', 'Terms'],
+  ] as const) {
+    await page.goto(BASE)
+    await page
+      .getByRole('navigation', { name: 'About Ink' })
+      .getByRole('link', { name: link, exact: true })
+      .click()
+    await expect(page).toHaveURL(`${BASE}/${link.toLowerCase()}`)
+    await expect(page.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible()
+  }
+})
