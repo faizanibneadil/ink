@@ -175,6 +175,29 @@ test('the list loads as it is scrolled, with only the rows on screen in the page
   const active = page.locator('[role=option][data-highlighted]')
   await expect(active).toHaveCount(1)
   await expect(active).toBeInViewport()
+
+  // Scrolled away, the highlighted row stays: the arrow keys go on from it, and Enter picks it
+  for (let n = 0; n < 'lesson 7'.length; n++) await page.keyboard.press('Backspace')
+  await expect(options(page).first()).toHaveAttribute('aria-setsize', '30')
+  await page.keyboard.press('ArrowDown')
+  const scrollAway = async () => {
+    await list.hover()
+    await page.keyboard.press('ArrowDown')
+    const title = (await active.textContent())!
+    await page.mouse.wheel(0, 700)
+    await page.waitForTimeout(500)
+    expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(600)
+    await expect(active).toHaveText(title)
+    await expect(active).not.toBeInViewport()
+    expect(await options(page).count()).toBeLessThan(30)
+    return title
+  }
+  await scrollAway()
+  await page.keyboard.press('ArrowDown')
+  await expect(active).toBeInViewport()
+  const title = await scrollAway()
+  await page.keyboard.press('Enter')
+  await expect(noteLink(page)).toHaveText(title)
 })
 
 test('# still makes headings, and is text when nothing is picked', async ({ page }) => {

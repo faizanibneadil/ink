@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { useBlockNoteEditor, useExtension, useExtensionState } from '@blocknote/react'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 
 import { Button } from '@ink/ui/components/button'
 import {
@@ -85,10 +85,13 @@ const useFoundNotes = (findNotes: FindNotes, query: string) => {
 
 /** The list's rows: only the ones on screen, and a few around them, are in the page (TanStack Virtual). */
 const NoteRows = ({
+  highlighted,
   notes,
   onNearEnd,
   scrollTo,
 }: {
+  /** The row Enter picks; -1 when there is none. */
+  highlighted: number
   notes: InkNoteListItem[]
   onNearEnd: () => void
   /** The row the arrow keys are on. */
@@ -100,6 +103,12 @@ const NoteRows = ({
     estimateSize: () => ROW_HEIGHT,
     getScrollElement: () => list.current,
     overscan: 5,
+    // Scrolled away, the highlighted row stays in the page: Enter clicks it
+    rangeExtractor: (range) => {
+      const shown = defaultRangeExtractor(range)
+      if (highlighted < 0 || highlighted >= range.count || shown.includes(highlighted)) return shown
+      return [...shown, highlighted].sort((a, b) => a - b)
+    },
   })
   const items = rows.getVirtualItems()
   const last = items.at(-1)?.index ?? 0
@@ -141,6 +150,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
   const [query, setQuery] = useState('')
   const { loadMore, notes, retry, status } = useFoundNotes(findNotes, query)
   const [scrollTo, setScrollTo] = useState<{ index: number } | null>(null)
+  const [highlighted, setHighlighted] = useState(-1)
   /** Enter was pressed before the search was answered: its first note is picked when it arrives. */
   const [pickFirst, setPickFirst] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -195,6 +205,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
         setScrollTo({ index: 0 })
       }}
       onItemHighlighted={(_note, { index, reason }) => {
+        setHighlighted(index)
         if (reason === 'keyboard' && index >= 0) setScrollTo({ index })
       }}
       onOpenChange={(open, { reason }) => {
@@ -242,7 +253,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
           {status === 'ready' && (query ? 'No notes found.' : 'No other notes yet.')}
           {status === 'loading' && 'Loading your notes...'}
         </ComboboxEmpty>
-        <NoteRows notes={notes} onNearEnd={loadMore} scrollTo={scrollTo} />
+        <NoteRows highlighted={highlighted} notes={notes} onNearEnd={loadMore} scrollTo={scrollTo} />
         {status === 'failed' && (
           <div className="flex items-center justify-between px-3 py-1 text-sm" role="alert">
             Couldn&apos;t load your notes.
