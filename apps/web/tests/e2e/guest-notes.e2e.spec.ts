@@ -336,8 +336,20 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText(title)
 
     await page.unroute('**/api/notes/*')
+    // A slow delete shows that it is working, also when the mouse has left the note
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/notes/*', async (route) => {
+      if (route.request().method() === 'DELETE') await held
+      await route.fallback()
+    })
     await button.click()
-    await expect(button).toHaveCount(0)
+    const working = page.getByRole('button', { name: `Deleting ${title}` })
+    await page.getByRole('link', { name: 'Search' }).hover()
+    await expect(working).toBeDisabled()
+    await expect(working).toHaveCSS('opacity', '1')
+    answer()
+    await expect(working).toHaveCount(0)
     await expect(editor(page)).not.toContainText(title)
     expect(new URL(page.url()).pathname).toBe('/')
 
