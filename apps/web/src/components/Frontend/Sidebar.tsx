@@ -3,6 +3,7 @@ import { type MouseEvent, useEffect, useMemo, useState, useSyncExternalStore } f
 
 import {
   CaretDownIcon,
+  CircleNotchIcon,
   NotePencilIcon,
   FolderIcon,
   MagnifyingGlassIcon,
@@ -145,7 +146,8 @@ export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState(false)
-  const [deleting, setDeleting] = useState(false)
+  /** The note being deleted, one at a time. */
+  const [deleting, setDeleting] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState(false)
   const { loading, user } = useSession()
   const notes = useNoteList()
@@ -170,7 +172,7 @@ export const Sidebar = () => {
 
   // From the server, and a guest's from this browser too (deleteNote)
   const onDelete = async (id: string) => {
-    setDeleting(true)
+    setDeleting(id)
     setDeleteError(false)
     try {
       await deleteNote(id)
@@ -181,7 +183,7 @@ export const Sidebar = () => {
       setDeleteError(true)
       refreshMyNotes()
     } finally {
-      setDeleting(false)
+      setDeleting(null)
     }
   }
 
@@ -264,15 +266,20 @@ export const Sidebar = () => {
                   >
                     <span className="truncate">{title}</span>
                   </Link>
-                  {/* Shown on hover / focus; always on a touch screen, where it would be tapped unseen */}
+                  {/* Shown on hover / focus; always on a touch screen, where it would be tapped unseen; a spinner while it deletes */}
                   <button
-                    aria-label={`Delete ${title}`}
-                    className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring [@media(hover:none)]:opacity-100"
-                    disabled={deleting}
+                    aria-busy={deleting === id}
+                    aria-label={`${deleting === id ? 'Deleting' : 'Delete'} ${title}`}
+                    className="absolute top-1/2 right-1 grid size-6 rounded-md -translate-y-1/2 place-items-center text-muted-foreground opacity-0 outline-none group-hover/note:opacity-100 aria-busy:opacity-100 hover:text-destructive focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-sidebar-ring [@media(hover:none)]:opacity-100"
+                    disabled={deleting !== null}
                     onClick={() => onDelete(id)}
                     type="button"
                   >
-                    <TrashIcon className="size-4" />
+                    {deleting === id ? (
+                      <CircleNotchIcon className="size-4 animate-spin" />
+                    ) : (
+                      <TrashIcon className="size-4" />
+                    )}
                   </button>
                 </li>
               )
