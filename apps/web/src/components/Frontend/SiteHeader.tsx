@@ -7,7 +7,6 @@ import { GoogleSignIn } from '@/components/Frontend/GoogleSignIn'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { SiteSidebar } from '@/components/Frontend/SiteSidebar'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
-import type { SiteImage } from '@/utilities/getSiteSettings'
 import { SAVE_NOTE_EVENT } from '@/constants'
 import { logout } from '@/utilities/notes-api'
 import { cn } from '@ink/ui/lib/utils'
@@ -78,12 +77,10 @@ const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string
 export const SiteHeader = ({
   children,
   googleEnabled,
-  logo,
   next,
 }: {
   children?: ReactNode
   googleEnabled: boolean
-  logo: SiteImage | null
   next: string
 }) => {
   const brand = (
@@ -95,12 +92,7 @@ export const SiteHeader = ({
       )}
       href="/"
     >
-      {logo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- an uploaded file of any size; next/image needs its size
-        <img alt={logo.alt} className="h-8 w-auto max-w-40 object-contain" src={logo.url} />
-      ) : (
-        'Ink'
-      )}
+      Ink
     </Link>
   )
   return (

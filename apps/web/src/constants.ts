@@ -107,6 +107,17 @@ export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal'] a
 
 /* ---------------------------------------------------------------- Website */
 
+/** The home page's title and description, also shown with a shared link to any note. */
+export const SITE_TITLE = 'Ink: free online notepad, no account needed'
+export const SITE_DESCRIPTION =
+  'Ink is a note editor that runs in your browser. Keep text, checklists, code and tables in one note, with no account needed.'
+
+/** The browser tab's icon, website and admin: "Ink", dark or light with the browser's theme; the .ico where SVG icons don't work. */
+export const SITE_ICONS = [
+  { sizes: '32x32', url: '/favicon.ico' },
+  { type: 'image/svg+xml', url: '/icon.svg' },
+]
+
 /** localStorage key of the theme the visitor picked with the header's toggle ('light' | 'dark'); unset = the device's. */
 export const THEME_STORAGE_KEY = 'ink-theme'
 

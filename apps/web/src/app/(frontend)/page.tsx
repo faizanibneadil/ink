@@ -1,22 +1,21 @@
 import { Landing } from '@/components/Frontend/Landing'
-import { getSiteSettings } from '@/utilities/getSiteSettings'
+import { SITE_DESCRIPTION, SITE_TITLE } from '@/constants'
 import { getGoogleConfig } from '@/utilities/google-oauth'
 import { pageMetadata } from '@/utilities/page-metadata'
 import { getSiteUrl } from '@/utilities/site-url'
 
-// The logo (the Settings global) and the Google secrets are read per request, not at build time
+// The Google secrets are read per request, not at build time
 export const dynamic = 'force-dynamic'
 
 export const metadata = pageMetadata({
-  description:
-    'Ink is a note editor that runs in your browser. Keep text, checklists, code and tables in one note, with no account needed.',
+  description: SITE_DESCRIPTION,
   path: '/',
-  title: 'Ink: free online notepad, no account needed',
+  title: SITE_TITLE,
 })
 
 /** The landing page. A visitor writes a note and signs in on it; each note is also at its `/<id>`. */
 export default async function HomePage() {
-  const [{ logo }, url] = await Promise.all([getSiteSettings(), getSiteUrl()])
+  const url = await getSiteUrl()
   // The site's name in Google's results (developers.google.com/search/docs/appearance/site-names)
   const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Ink', url: `${url}/` }
   return (
@@ -25,7 +24,7 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(site).replace(/</g, '\\u003c') }}
         type="application/ld+json"
       />
-      <Landing googleEnabled={Boolean(getGoogleConfig())} logo={logo} />
+      <Landing googleEnabled={Boolean(getGoogleConfig())} />
     </>
   )
 }

@@ -1,60 +1,43 @@
 import { expect, test } from '@playwright/test'
-import { getPayload } from 'payload'
 
-import config from '../../src/payload.config.js'
-import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
-import { idOf } from '../helpers/ids'
+import { cleanupTestUser, seedTestUser } from '../helpers/seedUser'
 
-/*
- * The site logo and icon from the Settings global (src/utilities/getSiteSettings.ts) show in the Payload admin
- * (login page logo, src/graphics) and on the website (the sidebar's brand). The admin Icon: tests/int/site-brand.int.spec.ts.
- */
+/* "Ink" stands for the site everywhere: the header, the sidebar, the admin (src/graphics) and the browser tab's icon. */
 
 const BASE = 'http://localhost:3000'
-const RUN = Date.now().toString(36)
-const seed = createNoteSeeder()
+const DARK = 'rgb(250, 250, 250)'
 
-let previous: { icon: number | null; logo: number | null }
-let logoUrl: string
+// Without any user the admin asks to create the first one, a page without the logo
+test.beforeAll(() => seedTestUser())
+test.afterAll(() => cleanupTestUser())
 
-
-test.describe.configure({ mode: 'serial' })
-
-test.beforeAll(async () => {
-  const payload = await getPayload({ config })
-  const settings = await payload.findGlobal({ depth: 0, slug: 'settings' })
-  previous = { icon: idOf(settings.icon), logo: idOf(settings.logo) }
-
-  const logo = await seed.media(FIXTURE_IMAGES.cover, `E2E brand logo ${RUN}`)
-  const icon = await seed.media(FIXTURE_IMAGES.icon, `E2E brand icon ${RUN}`)
-  logoUrl = logo.url!
-  await payload.updateGlobal({ data: { icon: icon.id, logo: logo.id }, overrideAccess: true, slug: 'settings' })
-})
-
-test.afterAll(async () => {
-  const payload = await getPayload({ config })
-  await payload.updateGlobal({ data: previous, overrideAccess: true, slug: 'settings' })
-  await seed.cleanup()
-})
-
-test('the admin login page shows the site logo', async ({ page }) => {
-  await page.goto(`${BASE}/payload/login`)
-  const logo = page.getByAltText(`E2E brand logo ${RUN}`)
-  await expect(logo).toBeVisible()
-  await expect(logo).toHaveAttribute('src', logoUrl)
-  // The image is really served
-  const response = await page.request.get(new URL(logoUrl, BASE).href)
-  expect(response.status()).toBe(200)
-})
-
-test('the landing page shows the site logo', async ({ page }) => {
+test('the header and the sidebar say Ink', async ({ page }) => {
   await page.goto(BASE)
-  await expect(page.getByAltText(`E2E brand logo ${RUN}`)).toHaveAttribute('src', logoUrl)
+  await expect(page.locator('header').getByRole('link', { name: 'Ink, home' }).first()).toHaveText('Ink')
+  await page.getByRole('button', { name: 'Show sidebar' }).hover()
+  await expect(page.locator('#sidebar').getByRole('link', { name: 'Ink, home' })).toHaveText('Ink')
 })
 
-test('the website sidebar shows the site logo', async ({ page }) => {
-  const { id } = await seed.note(`Brand ${RUN}`)
-  await page.goto(`${BASE}/${id}`)
-  await page.getByRole('button', { name: 'Show sidebar' }).hover()
-  await expect(page.locator('#sidebar').getByAltText(`E2E brand logo ${RUN}`)).toHaveAttribute('src', logoUrl)
+test('the admin login page shows Ink, in a color for the theme', async ({ page }) => {
+  const colors: string[] = []
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.goto(`${BASE}/payload/login`)
+    const logo = page.getByRole('img', { name: 'Ink' })
+    await expect(logo).toBeVisible()
+    colors.push(await logo.evaluate((svg) => getComputedStyle(svg).fill))
+  }
+  expect(colors[0]).not.toBe(colors[1])
+})
+
+test('the tab icon is Ink on the website and in the admin, light on a dark theme', async ({ page }) => {
+  for (const path of ['/', '/payload/login']) {
+    await page.goto(`${BASE}${path}`)
+    const icons = page.locator('link[rel="icon"]')
+    await expect(icons).toHaveCount(2)
+    await expect(icons.last()).toHaveAttribute('href', /\/icon\.svg$/)
+  }
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto(`${BASE}/icon.svg`)
+  expect(await page.locator('path').evaluate((path) => getComputedStyle(path).fill)).toBe(DARK)
 })
