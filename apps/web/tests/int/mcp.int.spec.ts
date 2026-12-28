@@ -5,6 +5,7 @@ import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { GET as wellKnownNotFound } from '@/app/.well-known/[...path]/route'
+import { LOGIN_DURATION } from '@/constants'
 import config from '@/payload.config'
 
 /*
@@ -254,7 +255,7 @@ describe('MCP server (/api/mcp)', () => {
 
       const { body, status } = await exchangeCode(signedIn)
       expect(status).toBe(200)
-      expect(body.expires_in).toBe(7200)
+      expect(body.expires_in).toBe(LOGIN_DURATION)
       expect(body.access_token).toBeTruthy()
       expect(body.refresh_token).toBeTruthy()
 

@@ -8,6 +8,7 @@ import { useSession } from '@/components/Frontend/SessionProvider'
 import { SiteSidebar } from '@/components/Frontend/SiteSidebar'
 import { ThemeToggle } from '@/components/Frontend/ThemeToggle'
 import type { SiteImage } from '@/utilities/getSiteSettings'
+import { SAVE_NOTE_EVENT } from '@/constants'
 import { logout } from '@/utilities/notes-api'
 import { cn } from '@ink/ui/lib/utils'
 
@@ -27,21 +28,33 @@ const signInButton = cn(
 const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string }) => {
   const { loading, user } = useSession()
   const [loggingOut, setLoggingOut] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   if (loading) return null
   if (user) {
     return (
       <button
+        aria-live="polite"
         className={cn(accountButton, 'cursor-pointer hover:underline')}
         disabled={loggingOut}
         onClick={async () => {
           setLoggingOut(true)
-          await logout().catch(() => {})
-          window.location.reload()
+          setFailed(false)
+          // The open note's last change needs the login
+          const saves: Promise<unknown>[] = []
+          window.dispatchEvent(new CustomEvent(SAVE_NOTE_EVENT, { detail: saves }))
+          await Promise.all(saves)
+          try {
+            await logout()
+            window.location.reload()
+          } catch {
+            setFailed(true)
+            setLoggingOut(false)
+          }
         }}
         type="button"
       >
-        Log out
+        {failed ? "Couldn't log out. Retry" : 'Log out'}
       </button>
     )
   }

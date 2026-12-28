@@ -6,9 +6,13 @@ import { ApiError, fitsKeepalive } from './client'
 import { NOTE_UNTITLED } from './constants'
 import { getGuestNote, updateGuestNote } from './guest-notes'
 import { noteTitleFrom } from './note-title'
+import { keepUnsavedNote, removeUnsavedNote } from './unsaved-notes'
 
-/** Where a note's saving stands. `conflict`: its text was changed somewhere else since it was loaded here. */
-export type SaveStatus = 'conflict' | 'error' | 'saved' | 'saving'
+/**
+ * Where a note's saving stands. `conflict`: its text was changed somewhere else since it was loaded here. `signed-out`:
+ * the user's login has ended, and the text is kept in this browser until they log in again.
+ */
+export type SaveStatus = 'conflict' | 'error' | 'saved' | 'saving' | 'signed-out'
 
 /** How long after the last change a note is saved (ms). */
 export const SAVE_DELAY = 1000
@@ -27,13 +31,16 @@ export type NoteAutosaveOptions = {
   guest?: boolean
   /**
    * The note being edited, or `null` for a note not created yet: the first change creates it (a guest's in this
-   * browser, a logged-in user's in their account), with the edited document.
+   * browser, a logged-in user's in their account), with the edited document. `unsaved`: its `content` is text kept in
+   * this browser, to be saved now.
    */
-  note: { id: string; revision?: number | null } | null
+  note: { content?: unknown; id: string; revision?: number | null; unsaved?: boolean } | null
   /** Called once the note is created (only for `note: null`). */
   onCreated?: (note: { guest: boolean; id: string }) => void
   /** Called after every save, with the note's id and title. */
   onSaved?: (note: SavedNote) => void
+  /** The logged-in user: with it, text refused because their login has ended is kept in this browser (unsaved-notes.ts). */
+  userId?: number
 }
 
 /**
@@ -54,6 +61,7 @@ export const useNoteAutosave = ({
   note,
   onCreated,
   onSaved,
+  userId,
 }: NoteAutosaveOptions) => {
   const [status, setStatus] = useState<SaveStatus | null>(null)
   // The note's id and whether it is one of this browser's guest notes: unknown for a new note until created
@@ -63,7 +71,9 @@ export const useNoteAutosave = ({
   const guestRef = useRef(guestAtStart)
   const creating = useRef<Promise<string> | null>(null)
   // The newest document not sent yet; `null` when everything is saved or on its way
-  const pending = useRef<unknown[] | null>(null)
+  const pending = useRef(note?.unsaved ? (note.content as unknown[]) : null)
+  // Whether this browser keeps text of this note (unsaved-notes.ts)
+  const kept = useRef(Boolean(note?.unsaved))
   // The revision the document started from; `undefined` after overwrite(): the next save replaces what is there
   const revision = useRef<number | undefined>(note?.revision ?? 0)
   // The document sent last, whether or not its answer came
@@ -74,16 +84,18 @@ export const useNoteAutosave = ({
   const saving = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   // The latest callbacks and client, without restarting the effects below when the caller passes new ones
-  const latest = useRef({ client, onCreated, onSaved })
+  const latest = useRef({ client, onCreated, onSaved, userId })
   useEffect(() => {
-    latest.current = { client, onCreated, onSaved }
+    latest.current = { client, onCreated, onSaved, userId }
   })
 
   /** The note's id, creating the note first for a new note (once, however many changes ask). */
   const ensureId = useCallback(async (): Promise<string> => {
     if (idRef.current !== null) return idRef.current
     creating.current ??= latest.current.client
-      .createNote(pending.current ? noteTitleFrom(pending.current) : NOTE_UNTITLED)
+      .createNote(pending.current ? noteTitleFrom(pending.current) : NOTE_UNTITLED, {
+        userId: latest.current.userId,
+      })
       .then(
         ({ id }) => {
           idRef.current = id
@@ -101,10 +113,57 @@ export const useNoteAutosave = ({
     return creating.current
   }, [])
 
+  /** Keeps the text not saved yet in this browser, for this user's next login. Resolves to whether it is kept. */
+  const keep = useCallback((): boolean => {
+    const { userId } = latest.current
+    if (!pending.current || idRef.current === null || userId === undefined || guestRef.current) return false
+    kept.current = keepUnsavedNote({
+      content: pending.current,
+      id: idRef.current,
+      revision: revision.current ?? -1,
+      userId,
+    })
+    return kept.current
+  }, [])
+
+  const forgetKept = useCallback(() => {
+    const { userId } = latest.current
+    if (!kept.current || idRef.current === null || userId === undefined) return
+    removeUnsavedNote(userId, idRef.current)
+    kept.current = false
+  }, [])
+
+  /** After a refused save: keeps the text when that is because the user is not logged in any more. */
+  const onRefused = useCallback(
+    async (error: unknown) => {
+      const { client, userId } = latest.current
+      if (isConflict(error)) {
+        conflict.current = true
+        // Text kept before stays as new as the editor's
+        if (kept.current) keep()
+        return setStatus('conflict')
+      }
+      // Payload also answers 403 and 404 for a note deleted meanwhile, so ask who is logged in
+      const refused = error instanceof ApiError && [401, 403, 404].includes(error.status)
+      const ended =
+        refused &&
+        userId !== undefined &&
+        (await client.getMe().then(
+          (user) => user?.id !== userId,
+          () => false,
+        ))
+      const stored = (ended || kept.current) && keep()
+      setStatus(ended && stored ? 'signed-out' : 'error')
+    },
+    [keep],
+  )
+
   const saved = useCallback((id: string, title: string) => {
+    // Newer text waiting is still only here
+    if (!pending.current) forgetKept()
     if (guestRef.current) updateGuestNote(id, title)
     latest.current.onSaved?.({ guest: guestRef.current, id, title })
-  }, [])
+  }, [forgetKept])
 
   const setRevision = useCallback((next: number | undefined) => {
     // Answers can arrive in another order than the saves
@@ -130,10 +189,9 @@ export const useNoteAutosave = ({
         } catch (error) {
           // Refused because the tab sent newer text as it was hidden (sendNow): that one is saved
           if (isConflict(error) && lastSent.current !== content) return
-          conflict.current = isConflict(error)
           // Keep the document: the newest one is sent on retry or with the next change
           pending.current ??= content
-          setStatus(isConflict(error) ? 'conflict' : 'error')
+          await onRefused(error)
           return
         }
         saved(id, title)
@@ -147,7 +205,7 @@ export const useNoteAutosave = ({
     }
     await saving.current
     return pending.current === null
-  }, [ensureId, saved, setRevision])
+  }, [ensureId, onRefused, saved, setRevision])
 
   const onChange = useCallback(
     (document: unknown[]) => {
@@ -167,6 +225,8 @@ export const useNoteAutosave = ({
       const content = pending.current
       const id = idRef.current
       if (!content || id === null || conflict.current) return
+      // The answer may come after the page is gone
+      if (kept.current) keep()
       const data = { content, title: noteTitleFrom(content) }
       if (!fitsKeepalive(data)) return
       pending.current = null
@@ -181,8 +241,7 @@ export const useNoteAutosave = ({
         (error: unknown) => {
           if (isConflict(error) && lastSent.current !== content) return
           pending.current ??= content
-          conflict.current = isConflict(error)
-          if (conflict.current) setStatus('conflict')
+          void onRefused(error)
         },
       )
     }
@@ -201,7 +260,12 @@ export const useNoteAutosave = ({
       // Unmounting (e.g. moving to another page of the site): save what is left, whatever its size
       void flush()
     }
-  }, [flush, saved, setRevision])
+  }, [flush, keep, onRefused, saved, setRevision])
+
+  // Text kept in this browser: save it now, or find out that the note was changed since
+  useEffect(() => {
+    if (pending.current) void flush()
+  }, [flush])
 
   const retry = useCallback(() => void flush(), [flush])
 
@@ -217,7 +281,8 @@ export const useNoteAutosave = ({
     conflict.current = false
     pending.current = null
     clearTimeout(timer.current)
-  }, [])
+    forgetKept()
+  }, [forgetKept])
 
-  return { discard, flush, guest, noteId, onChange, overwrite, retry, status }
+  return { discard, flush, guest, keep, noteId, onChange, overwrite, retry, status }
 }

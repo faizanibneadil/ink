@@ -39,6 +39,7 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   error: "Couldn't save",
   saved: 'Saved',
   saving: 'Saving…',
+  'signed-out': 'Signed out',
 }
 
 type Loaded =

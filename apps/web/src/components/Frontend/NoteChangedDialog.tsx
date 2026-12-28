@@ -112,7 +112,7 @@ export const NoteChangedDialog = ({
           </Button>
           <a
             className={buttonVariants({ className: 'h-11 sm:h-9', variant: 'ghost' })}
-            href={`/${noteId}`}
+            href={`/${noteId}?latest`}
             rel="noreferrer"
             target="_blank"
           >

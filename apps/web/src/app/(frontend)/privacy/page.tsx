@@ -55,12 +55,16 @@ export default function PrivacyPage() {
       <h2>Cookies and browser storage</h2>
       <ul>
         <li>
-          A cookie keeps you signed in. While you sign in with Google, a few more exist for up to
-          ten minutes.
+          A cookie keeps you signed in for up to 30 days. While you sign in with Google, a few more
+          exist for up to ten minutes.
         </li>
         <li>
           Without an account, your browser stores the list of your notes and the key to each one.
           Your browser also remembers the theme you picked and the note open on the home page.
+        </li>
+        <li>
+          If you are signed out while writing, your browser keeps the text that couldn’t be saved
+          until you sign in again.
         </li>
       </ul>
 

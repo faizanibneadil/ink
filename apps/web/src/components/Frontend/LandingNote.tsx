@@ -12,7 +12,7 @@ import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import { LANDING_NOTE_STORAGE_KEY, NOTE_DELETED_EVENT } from '@/constants'
 import type { SiteImage } from '@/utilities/getSiteSettings'
-import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api'
+import { ink, type LoadedNote, noteAccess, openNote } from '@/utilities/notes-api'
 
 /** The note written on this page, for this tab only: a refresh or the way back from Google opens it again. */
 const keptNoteId = () => {
@@ -66,7 +66,7 @@ export const LandingNote = ({
     const id = loading || written.current ? null : keptNoteId()
     if (id === null) return
     let cancelled = false
-    getNote(id).then(
+    openNote(id, user).then(
       (note) => {
         if (!cancelled && !written.current && note && noteAccess(note, user).manages) {
           setKept(note)
@@ -113,12 +113,14 @@ const OpenNote = ({
   onWrite: () => void
   shareSlot: HTMLElement | null
 }) => {
+  const { user } = useSession()
   const autosave = useNoteAutosave({
     client: ink,
     guest,
     note,
     onCreated: ({ id }) => keepNoteId(id),
     onSaved: announceSavedNote,
+    userId: user?.id,
   })
   const { noteId, onChange: save } = autosave
   useEffect(() => {

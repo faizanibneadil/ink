@@ -30,3 +30,6 @@ export const GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes-v2'
 
 /** The same list from when note ids were numbers. Emptied by `upgradeGuestNotes` (client.ts). */
 export const OLD_GUEST_NOTES_STORAGE_KEY = 'ink-guest-notes'
+
+/** Start of the localStorage keys of text kept while a login has ended: `<prefix><user id>:<note id>` (unsaved-notes.ts). */
+export const UNSAVED_NOTES_STORAGE_PREFIX = 'ink-unsaved-note:'
