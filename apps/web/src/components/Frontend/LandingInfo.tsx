@@ -19,10 +19,6 @@ const FEATURES = [
     'Make a page of your note',
     'Signed in, you can add a cover picture and an icon to a note. Everyone who can open the note sees them.',
   ],
-  [
-    'Read what others made public',
-    'Search the notes that people chose to make public, by the words in their titles.',
-  ],
 ] as const
 
 const QUESTIONS = [
@@ -33,7 +29,7 @@ const QUESTIONS = [
   ],
   [
     'Who can see my note?',
-    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, or to Public, so it can also be found in Ink’s own search. Notes are kept out of Google and other search engines.',
+    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, and choose if they may only read it or write in it too. Notes are kept out of Google and other search engines.',
   ],
   [
     'Where are my notes kept?',

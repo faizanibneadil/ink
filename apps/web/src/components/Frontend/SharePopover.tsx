@@ -7,7 +7,6 @@ import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group'
 import {
   CheckIcon,
   CopyIcon,
-  GlobeIcon,
   LinkIcon,
   LockIcon,
   type Icon,
@@ -33,7 +32,6 @@ type Sharing = { sharedAccess: NoteSharedAccess; visibility: NoteVisibility }
 const VISIBILITIES: { icon: Icon; label: string; value: NoteVisibility }[] = [
   { icon: LockIcon, label: 'Private', value: 'private' },
   { icon: LinkIcon, label: 'Link', value: 'link' },
-  { icon: GlobeIcon, label: 'Public', value: 'public' },
 ]
 
 const SHARED_ACCESS: { label: string; value: NoteSharedAccess }[] = [
@@ -44,10 +42,7 @@ const SHARED_ACCESS: { label: string; value: NoteSharedAccess }[] = [
 /** What the choice means, in one sentence or two. */
 const describe = ({ sharedAccess, visibility }: Sharing) => {
   if (visibility === 'private') return 'Only you can open this note.'
-  const can = sharedAccess === 'write' ? 'read and change it' : 'read it'
-  return visibility === 'link'
-    ? `Anyone who has the link can ${can}. It does not appear in search.`
-    : `Anyone can find this note in Ink’s search, and ${can}.`
+  return `Anyone who has the link can ${sharedAccess === 'write' ? 'read and change it' : 'read it'}.`
 }
 
 /**
@@ -100,13 +95,10 @@ const COPIED_FOR = 2000
  */
 export const SharePopover = ({
   access,
-  cover,
   flush,
   note,
 }: {
   access: 'guest' | 'owner' | 'reader'
-  /** The address of the note's cover, shown as people see it in search. */
-  cover?: string | null
   /** Saves the note's text (useNoteAutosave), before the choice is saved. */
   flush: () => Promise<unknown>
   note: { id: string; sharedAccess?: NoteSharedAccess | null; visibility?: NoteVisibility | null }
@@ -186,7 +178,7 @@ export const SharePopover = ({
             <Segmented
               disabled={chosen !== null}
               labelledBy="share-access-label"
-              // Read only again: more people may be let in now than the ones who were allowed to write
+              // Sharing always starts at Read only
               onChange={(visibility) => choose({ sharedAccess: 'read', visibility })}
               options={VISIBILITIES}
               value={shown.visibility}
@@ -213,20 +205,6 @@ export const SharePopover = ({
                 Couldn&apos;t change how this note is shared. Try again.
               </p>
             )}
-          </div>
-        )}
-
-        {access === 'owner' && shown.visibility === 'public' && (
-          <div className="flex items-center gap-3 rounded-xl bg-mint p-3 text-sm text-forest">
-            {cover && (
-              // eslint-disable-next-line @next/next/no-img-element -- an uploaded file, already made small
-              <img
-                alt=""
-                className="aspect-video w-24 shrink-0 rounded-lg object-cover"
-                src={cover}
-              />
-            )}
-            People see this cover, the icon and the title in search.
           </div>
         )}
 

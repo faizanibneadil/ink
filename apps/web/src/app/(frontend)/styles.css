@@ -84,11 +84,9 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* The landing and search pages' own colours (src/components/Frontend) */
+/* The website's own colours (src/components/Frontend) */
 @theme {
   --color-forest: #062315;
-  --color-mint: #d9f2df;
-  --color-mist: #eef3ef;
 }
 
 @theme inline {

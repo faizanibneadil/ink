@@ -76,7 +76,7 @@ Keep keys on a server: point `baseUrl` at your own backend route that adds the h
 than shipping a key to the browser.
 
 A new note is Private: only requests with its account's key (or a guest note's secret) read it by its id. To show it to
-others, its owner, or the guest who made it, picks Link or Public in Ink's Share: either way it is readable by its id, and only Public notes are listed. Share also says whether others may only read it (the default) or change its text too.
+others, its owner, or the guest who made it, picks Link in Ink's Share: it is then readable by its id, and never listed. Share also says whether others may only read it (the default) or change its text too.
 
 ## Develop
 

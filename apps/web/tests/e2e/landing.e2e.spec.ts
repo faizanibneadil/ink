@@ -225,6 +225,7 @@ test('a note is shared from the landing page: read only first, then others write
   }
   await page.getByRole('button', { name: 'Share' }).click()
   await expect(page.getByRole('radio', { name: 'Private' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Public' })).toHaveCount(0)
   await expect(page.getByRole('radio', { name: 'Read only' })).toHaveCount(0)
   await choose('Link')
   // The note's own address, although this page is `/`
@@ -262,10 +263,11 @@ test('a note is shared from the landing page: read only first, then others write
   await expect(editor(page)).toContainText('From a friend')
   await expect(editor(page)).not.toContainText('Too late')
 
-  // Changing to another level of sharing starts at Read only again
+  // Sharing again after Private starts at Read only
   await page.getByRole('button', { name: 'Share' }).click()
   await expect(page.getByRole('radio', { name: 'Read and write' })).toBeChecked()
-  await choose('Public')
+  await choose('Private')
+  await choose('Link')
   await expect(page.getByRole('radio', { name: 'Read only' })).toBeChecked()
   await friend.context().close()
 })

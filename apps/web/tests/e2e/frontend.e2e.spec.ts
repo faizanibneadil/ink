@@ -47,7 +47,7 @@ test.describe('Frontend', () => {
   })
 
   test('no page links to the Payload dashboard: it is opened by its address', async ({ page }) => {
-    for (const url of [BASE, noteUrl, `${BASE}/search`, `${BASE}/login`]) {
+    for (const url of [BASE, noteUrl, `${BASE}/about`, `${BASE}/login`]) {
       await page.goto(url)
       await expect(page.locator('main, header, form').first()).toBeVisible()
       if (url !== `${BASE}/login`) {

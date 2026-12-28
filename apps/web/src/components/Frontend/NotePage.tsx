@@ -158,7 +158,6 @@ const NoteDocument = ({
       share={
         <SharePopover
           access={guest ? 'guest' : manages ? 'owner' : 'reader'}
-          cover={images.cover}
           flush={flush}
           note={note}
         />

@@ -70,16 +70,13 @@ export const hasNoteSecretAccess: Access = ({ req }) => {
   return secret !== null && { secret: { equals: secret } }
 }
 
-/** The notes made Public in Share: anyone may list and read them. */
-export const isPublicNote: Access = () => ({ visibility: { equals: 'public' } })
-
 /**
- * The one note asked for by its id, unless it is Private: having the id is having the link (ids are random,
+ * The one note asked for by its id, when it is Link: having the id is having the link (ids are random,
  * src/utilities/note-id.ts). Payload passes `id` only when a single note is read, so a list never shows a "Link" note.
  */
 export const hasNoteLink: Access = ({ id }): AccessResult =>
   typeof id === 'string'
-    ? { and: [{ id: { equals: id } }, { visibility: { in: ['link', 'public'] } }] }
+    ? { and: [{ id: { equals: id } }, { visibility: { equals: 'link' } }] }
     : false
 
 /** The one note asked for by its id, when its owner lets everyone who can open it change it too ("Read and write"). */

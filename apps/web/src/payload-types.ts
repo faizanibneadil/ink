@@ -380,7 +380,7 @@ export interface Note {
     | boolean
     | null;
   slug?: string | null;
-  visibility?: ('private' | 'link' | 'public') | null;
+  visibility?: ('private' | 'link') | null;
   sharedAccess?: ('read' | 'write') | null;
   revision?: number | null;
   cover?: (number | null) | Media;

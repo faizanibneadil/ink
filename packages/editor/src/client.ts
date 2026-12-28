@@ -27,11 +27,11 @@ export type InkNote = {
   owner: number | null
   /** How many times its text was changed: sent back when saving, so nobody's newer text is replaced unseen. */
   revision?: number | null
-  /** What others may do while it is Link or Public: read it, or change its text too. */
+  /** What others may do while it is Link: read it, or change its text too. */
   sharedAccess?: 'read' | 'write' | null
   title?: string | null
   /** Who may open the note: its owner, anyone with its link, or everyone. */
-  visibility?: 'link' | 'private' | 'public' | null
+  visibility?: 'link' | 'private' | null
 }
 
 /** A note in a list of notes. */

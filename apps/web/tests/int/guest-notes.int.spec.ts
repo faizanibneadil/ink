@@ -6,7 +6,6 @@ import { NOTE_SECRET_HEADER } from '@/constants'
 import config from '@/payload.config'
 import type { Note, User } from '@/payload-types'
 import { newNoteId, NOTE_ID_PATTERN } from '@/utilities/note-id'
-import { findPublicNotes } from '@/utilities/public-notes'
 import { idOf } from '../helpers/ids'
 
 /*
@@ -204,37 +203,37 @@ describe('Note owners', () => {
     }
   })
 
-  it('Link: opens at its link (its id), and is in no list; Public: everywhere', async () => {
+  it('Link: opens at its link (its id), and is in no list; there is no Public', async () => {
     const note = await seedNote(`${RUN} shared`, { owner: alice.user.id })
     const share = (visibility: string, token?: string) =>
       api('PATCH', `/notes/${note.id}`, { body: { visibility }, token })
-    /** What a stranger gets: by the link, in a list, and through GraphQL (a list, then by id). */
+    /** What a stranger gets: by the link, in a list (refused), and through GraphQL (a list, then by id). */
     const seen = async () => {
       const query = `{ Notes(where: { id: { equals: "${note.id}" } }) { docs { id } } }`
       const link = await api('GET', `/notes/${note.id}`)
       expect(link.body?.secret).toBeUndefined()
       return [
         link.status,
-        (await api('GET', `/notes?where[id][equals]=${note.id}`)).body.totalDocs,
-        (await graphql(query)).data.Notes.docs.length,
+        (await api('GET', `/notes?where[id][equals]=${note.id}`)).status,
+        (await graphql(query)).data.Notes,
         (await graphql(`{ Note(id: "${note.id}") { id } }`)).data.Note?.id ?? null,
       ]
     }
-    expect((await share('public')).status).toBe(403)
-    expect((await share('public', bob.token)).status).toBe(403)
-    expect(await seen()).toEqual([404, 0, 0, null])
+    expect((await share('link')).status).toBe(403)
+    expect((await share('link', bob.token)).status).toBe(403)
+    expect(await seen()).toEqual([404, 403, null, null])
 
     expect((await share('link', alice.token)).status).toBe(200)
-    expect(await seen()).toEqual([200, 0, 0, note.id])
+    expect(await seen()).toEqual([200, 403, null, note.id])
 
     // Capital and small letters are different ids
     const other = note.id.replace(/[a-z]/i, (c) => (c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase()))
     expect((await api('GET', `/notes/${other}`)).status).toBe(404)
 
-    await share('public', alice.token)
-    expect(await seen()).toEqual([200, 1, 1, note.id])
+    expect((await share('public', alice.token)).status).toBe(400)
+    expect(await seen()).toEqual([200, 403, null, note.id])
     await share('private', alice.token)
-    expect(await seen()).toEqual([404, 0, 0, null])
+    expect(await seen()).toEqual([404, 403, null, null])
   })
 
   it('deleting a user keeps their notes, with no owner', async () => {
@@ -242,22 +241,6 @@ describe('Note owners', () => {
     const note = await seedNote(`${RUN} owned by carol`, { owner: carol.user.id })
     await payload.delete({ collection: 'users', id: carol.user.id, overrideAccess: true })
     expect((await stored(note.id)).owner ?? null).toBeNull()
-  })
-})
-
-describe('Searching Public notes (/search)', () => {
-  it('finds only Public notes, by every word of the title, whatever the length of a word', async () => {
-    const seed = (title: string, visibility: Note['visibility']) =>
-      seedNote(`${RUN} ${title}`, { owner: alice.user.id, title: `${RUN} ${title}`, visibility })
-    const trip = await seed('Lahore trip plan', 'public')
-    await seed('Lahore trip plan link', 'link')
-    await seed('Lahore trip plan private', 'private')
-    const found = async (query: string) =>
-      (await findPublicNotes(`${RUN} ${query}`, 1)).notes.map(({ id }) => id)
-    expect(await found('lahore TRIP')).toEqual([trip.id])
-    expect(await found('lahore tax')).toEqual([])
-    expect(await found('ل'.repeat(80))).toEqual([])
-    expect((await findPublicNotes(RUN, 1)).total).toBe(1)
   })
 })
 
@@ -307,18 +290,14 @@ describe('Guest notes', () => {
       expect(link.body.secret).toBeUndefined()
       return link.status
     }
-    expect((await share('public')).status).toBe(403)
-    expect((await share('public', asGuest(WRONG))).status).toBe(403)
+    expect((await share('link')).status).toBe(403)
+    expect((await share('link', asGuest(WRONG))).status).toBe(403)
     expect(await seen()).toBe(404)
 
     expect((await share('link', asGuest(secret))).status).toBe(200)
     expect(await seen()).toBe(200)
     // Shared is for reading only
     expect((await api('PATCH', `/notes/${id}`, { body: { title: 'x' } })).status).toBe(403)
-
-    expect((await share('public', asGuest(secret))).status).toBe(200)
-    expect(await seen()).toBe(200)
-    expect((await findPublicNotes(`${RUN} guest shares`, 1)).total).toBe(1)
 
     await share('private', asGuest(secret))
     expect(await seen()).toBe(404)
@@ -393,28 +372,31 @@ describe('Guest notes', () => {
     expect((await api('GET', `/notes/${id}?secret=${secret}`)).status).toBe(404)
   })
 
-  it('guest notes are not listed, except to admins and to the holder of the secret', async () => {
+  it('notes are not listed, Link ones too, except to admins and to the holder of the secret', async () => {
     const { id, secret } = await createGuestNote({ title: `${RUN} guest listed` })
-    const publicNote = await seedNote(`${RUN} listed public`, { visibility: 'public' })
-    const where = `where[id][in]=${id},${publicNote.id}`
+    const linkNote = await seedNote(`${RUN} listed link`, { visibility: 'link' })
+    const where = `where[id][in]=${id},${linkNote.id}`
     const ids = async (call: Call) =>
       ((await api('GET', `/notes?${where}`, call)).body.docs as Note[]).map((d) => d.id).sort()
 
-    expect(await ids({})).toEqual([publicNote.id])
-    expect(await ids({ token: alice.token })).toEqual([publicNote.id])
-    expect(await ids({ headers: asGuest(WRONG) })).toEqual([publicNote.id])
-    expect(await ids({ headers: asGuest(secret) })).toEqual([id, publicNote.id].sort())
-    expect(await ids({ token: admin.token })).toEqual([id, publicNote.id].sort())
+    for (const call of [{}, { headers: asGuest(WRONG.slice(1)) }]) {
+      expect((await api('GET', `/notes?${where}`, call)).status).toBe(403)
+    }
+    expect(await ids({ token: alice.token })).toEqual([])
+    expect(await ids({ headers: asGuest(WRONG) })).toEqual([])
+    expect(await ids({ headers: asGuest(secret) })).toEqual([id])
+    expect(await ids({ token: admin.token })).toEqual([id, linkNote.id].sort())
   })
 
   it('nobody can query or read the secret field, admins included', async () => {
     const { secret } = await createGuestNote({ title: `${RUN} guest probe` })
-    for (const call of [{}, { token: admin.token }] as Call[]) {
+    for (const call of [{ token: alice.token }, { token: admin.token }] as Call[]) {
       const res = await api('GET', `/notes?where[secret][equals]=${secret}`, call)
       expect(res.status).toBe(400)
       const prefix = await api('GET', `/notes?where[secret][like]=${secret.slice(0, 4)}`, call)
       expect(prefix.status).toBe(400)
     }
+    expect((await api('GET', `/notes?where[secret][equals]=${secret}`)).status).toBe(403)
     const list = await api('GET', '/notes?limit=100', { token: admin.token })
     expect(list.status).toBe(200)
     expect((list.body.docs as Note[]).every((doc) => doc.secret === undefined)).toBe(true)
@@ -423,7 +405,7 @@ describe('Guest notes', () => {
   it('GraphQL: guest notes stay private and the secret is never returned', async () => {
     const { id, secret } = await createGuestNote({ title: `${RUN} guest graphql` })
     const query = `{ Notes(where: { id: { equals: "${id}" } }) { docs { id secret } } }`
-    expect((await graphql(query)).data.Notes.docs).toEqual([])
+    expect((await graphql(query)).data.Notes).toBeNull()
     expect((await graphql(query, asGuest(secret))).data.Notes.docs).toEqual([{ id, secret: null }])
   })
 
@@ -639,16 +621,13 @@ describe('Read and write sharing', () => {
   it('shared notes are read-only until their owner allows writing', async () => {
     const note = await seedNote(`${RUN} read only`, { owner: alice.user.id, visibility: 'link' })
     expect(note.sharedAccess).toBe('read')
-    for (const visibility of ['link', 'public'] as const) {
-      await patch(note.id, { sharedAccess: 'read', visibility }, alice)
-      expect((await patch(note.id, { content: text('no') })).status).toBe(403)
-      expect((await patch(note.id, { sharedAccess: 'write' }, bob)).status).toBe(403)
+    expect((await patch(note.id, { content: text('no') })).status).toBe(403)
+    expect((await patch(note.id, { sharedAccess: 'write' }, bob)).status).toBe(403)
 
-      await patch(note.id, { sharedAccess: 'write' }, alice)
-      expect((await patch(note.id, { content: text(`guest ${visibility}`) })).status).toBe(200)
-      expect((await patch(note.id, { content: text(`bob ${visibility}`) }, bob)).status).toBe(200)
-      expect((await stored(note.id)).content).toEqual(text(`bob ${visibility}`))
-    }
+    await patch(note.id, { sharedAccess: 'write' }, alice)
+    expect((await patch(note.id, { content: text('guest') })).status).toBe(200)
+    expect((await patch(note.id, { content: text('bob') }, bob)).status).toBe(200)
+    expect((await stored(note.id)).content).toEqual(text('bob'))
     // Private again: closed, whatever `sharedAccess` still says
     await patch(note.id, { visibility: 'private' }, alice)
     expect((await stored(note.id)).sharedAccess).toBe('write')
@@ -667,7 +646,7 @@ describe('Read and write sharing', () => {
       revision: 99,
       sharedAccess: 'read',
       title: `${RUN} new title`,
-      visibility: 'public',
+      visibility: 'private',
     }
     for (const call of [{}, bob]) expect((await patch(before.id, body, call)).status).toBe(200)
     const after = await stored(before.id)

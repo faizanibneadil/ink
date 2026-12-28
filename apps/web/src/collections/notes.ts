@@ -30,7 +30,6 @@ import {
   isGuest,
   isLoggedIn,
   isOwner,
-  isPublicNote,
   managesNote,
   newNoteSecret,
   or,
@@ -155,15 +154,15 @@ export const Notes: CollectionConfig = {
   },
   /*
    * Rules in ./note-access.ts. Anyone can create a note; a visitor who is not logged in creates a guest note.
-   * A note is read by its owner (or the holder of a guest note's secret); by everyone once it is Public; and by whoever
-   * asks for it by its id, as its link does, while it is Link. A user changes and deletes only their own notes, an
-   * admin every note (a note with no owner: admins only), and the holder of a guest note's secret only that note.
+   * A note is read by its owner (or the holder of a guest note's secret), and by whoever asks for it by its id, as
+   * its link does, while it is Link. A user changes and deletes only their own notes, an admin every note (a note with
+   * no owner: admins only), and the holder of a guest note's secret only that note.
    * Whoever may open a shared note by its id may also change its text while `sharedAccess` is `write`.
    */
   access: {
     create: or(isAdmin, isLoggedIn, isGuest),
     delete: or(isAdmin, isOwner, hasNoteSecretAccess),
-    read: or(isAdmin, isOwner, hasNoteSecretAccess, isPublicNote, hasNoteLink),
+    read: or(isAdmin, isOwner, hasNoteSecretAccess, hasNoteLink),
     update: or(isAdmin, isOwner, hasNoteSecretAccess, hasNoteWriteLink),
   },
   // POST /api/notes/claim: a logged-in user takes over the guest notes made in this browser (./note-claim.ts)
@@ -235,7 +234,7 @@ export const Notes: CollectionConfig = {
       admin: { position: 'sidebar' },
     },
     {
-      // "What they can do" in Share: only counts while the note is Link or Public.
+      // "What they can do" in Share: only counts while the note is Link.
       name: 'sharedAccess',
       type: 'select',
       defaultValue: 'read',

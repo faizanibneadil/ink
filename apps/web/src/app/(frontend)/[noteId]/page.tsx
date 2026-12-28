@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ noteId: string }> }
 
-/** The same for every note, Public ones too: no note may be in search engines, and nothing of it is told here. */
+/** The same for every note: no note may be in search engines, and nothing of it is told here. */
 export const metadata: Metadata = { robots: { index: false }, title: 'Note | Ink' }
 
 /** Checks that `/<noteId>` is a note. The address a note had before, `/<slug>`, leads to it; any other is a 404. */
