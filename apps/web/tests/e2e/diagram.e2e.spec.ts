@@ -246,6 +246,58 @@ test('Tab in the source indents it, and leaves the block where it is', async ({ 
   await expect(editor(page).locator('.bn-block-group .bn-block-group')).toHaveCount(0)
 })
 
+test('Tab on a closed diagram changes nothing: its source is not in view', async ({ page }) => {
+  await newNote(page, `Closed Tab ${RUN}`)
+  await insertDiagram(page)
+  await drawing(page).click()
+  await page.keyboard.press('Escape')
+  await expect(popup(page)).toHaveAttribute('data-open', 'false')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(source(page)).toHaveText('graph TD\n    A[Start] --> B[Stop]')
+  await expect(editor(page).locator('.bn-block-group .bn-block-group')).toHaveCount(0)
+  await expect(editor(page)).toBeFocused()
+})
+
+test('a diagram without a source: a click on its placeholder opens the source to write one', async ({ page }) => {
+  await newNote(page, `Empty ${RUN}`)
+  await insertDiagram(page)
+  await drawing(page).click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await okButton(page).click()
+  await expect(popup(page)).toHaveAttribute('data-open', 'false')
+
+  await diagram(page).getByRole('button', { name: 'Add a Mermaid diagram' }).click()
+  await expect(popup(page)).toHaveAttribute('data-open', 'true')
+  await writeSource(page, ['graph TD', 'A[Written]'])
+  await expect(drawing(page)).toContainText('Written')
+})
+
+test('dragged by its handle below another block, a diagram is still drawn and can be changed', async ({ page }) => {
+  await newNote(page, `Drag ${RUN}`)
+  await paste(page, '```mermaid\ngraph TD\nA[Moved]\n```\n\nTarget')
+  await expect(drawing(page)).toContainText('Moved', { timeout: 30000 })
+  const target = editor(page).getByText('Target', { exact: true })
+
+  await drawing(page).hover()
+  await page.locator('.bn-side-menu [draggable="true"]').hover()
+  await page.mouse.down()
+  const { height, x, y } = (await target.boundingBox())!
+  await page.mouse.move(x + 60, y, { steps: 5 })
+  await page.mouse.move(x + 60, y + height + 6, { steps: 5 })
+  await page.mouse.up()
+
+  const types = () =>
+    editor(page).locator('[data-content-type]').evaluateAll((blocks) =>
+      blocks.filter((block) => block.textContent).map((block) => block.getAttribute('data-content-type')),
+    )
+  await expect.poll(types).toEqual(['heading', 'paragraph', 'diagram'])
+  await drawing(page).click()
+  await writeSource(page, ['graph TD', 'A[Changed]'])
+  await expect(drawing(page)).toContainText('Changed')
+})
+
 test('a click on a link in a diagram does not take the writer away from the note', async ({ page }) => {
   await newNote(page, `Link ${RUN}`)
   await paste(page, `\`\`\`mermaid\ngraph TD\nA[About]\nclick A "${BASE}/about"\n\`\`\`\n\nend`)

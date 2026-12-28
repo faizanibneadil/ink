@@ -140,3 +140,12 @@ it('a note that can only be read shows its diagram, and a click does not open th
   expect(container.querySelector('[data-content-type="diagram"] [data-open]')!.getAttribute('data-open')).toBe('false')
   expect(container.querySelector('.bn-editor')!.getAttribute('contenteditable')).toBe('false')
 })
+
+it('an editor closed while its diagram is being drawn leaves no error behind', async () => {
+  const errors = vi.spyOn(console, 'error')
+  await mount({ initialContent: [DIAGRAM] })
+  await act(async () => roots.pop()!.unmount())
+  const other = await mount({ initialContent: [DIAGRAM, { content: 'pie\n "Dogs" : 3', type: 'diagram' }] })
+  await until(() => expect(other.querySelectorAll('svg.pele')).toHaveLength(2))
+  expect(errors).not.toHaveBeenCalled()
+})
