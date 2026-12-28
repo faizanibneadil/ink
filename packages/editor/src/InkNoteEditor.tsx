@@ -40,6 +40,7 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
   limited: 'Too many saves. Keep this page open: it saves again in a minute',
   saved: 'Saved',
   saving: 'Saving…',
+  'signed-out': 'Signed out',
   'too-large': 'Over 1 MB, not saved. Make it shorter',
 }
 

@@ -16,6 +16,7 @@ export {
   NOTE_TITLE_MAX_LENGTH,
   NOTE_UNTITLED,
   OLD_GUEST_NOTES_STORAGE_KEY,
+  UNSAVED_NOTES_STORAGE_PREFIX,
 } from '@ink/editor/constants'
 
 /* ---------------------------------------------------------------- Media */
@@ -63,6 +64,9 @@ export const NOTE_SECRET_BYTES = 20
 
 export const USER_ROLES = ['admin', 'user'] as const
 
+/** How long (seconds) a login lasts, with a password or Google: 30 days. Logging out ends it on the server at once. */
+export const LOGIN_DURATION = 60 * 60 * 24 * 30
+
 /** Longest username Ink makes for a new Google account (from the email address, src/utilities/google-oauth.ts). */
 export const USERNAME_MAX_LENGTH = 30
 
@@ -109,7 +113,7 @@ export const THEME_STORAGE_KEY = 'ink-theme'
 /** sessionStorage key of the note written on the landing page in this tab (its id). */
 export const LANDING_NOTE_STORAGE_KEY = 'ink-landing-note'
 
-/** Fired on `window` to have the open note's last change saved now (NoteCanvas.tsx). */
+/** Fired on `window` to have the open note's last change saved now (NoteCanvas.tsx). A list as `detail` gets a promise to wait for. */
 export const SAVE_NOTE_EVENT = 'ink-save-note'
 
 /** Fired on `window` when the sidebar has deleted a note, with the note's id as `detail`. */

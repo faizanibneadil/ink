@@ -1,9 +1,10 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, type InkClient } from '../src/client'
 import { NOTE_CONTENT_MAX_BYTES } from '../src/constants'
+import { getUnsavedNote, keepUnsavedNote, listUnsavedNotes } from '../src/unsaved-notes'
 import { LIMIT_RETRY_DELAY, SAVE_DELAY, useNoteAutosave } from '../src/useNoteAutosave'
 
 type Autosave = ReturnType<typeof useNoteAutosave>
@@ -191,4 +192,105 @@ it('a note over the size limit is not sent, and is saved once it is shorter', as
   expect(current.autosave.status).toBe('saved')
   await act(async () => root.unmount())
   vi.useRealTimers()
+})
+
+describe('a login that has ended', () => {
+  const USER = 7
+  const getMe = vi.fn<InkClient['getMe']>()
+  const signedIn = { ...client, getMe } as unknown as InkClient
+  const refused = new ApiError('Forbidden', 403)
+
+  const open = async (note: { content?: unknown; id: string; revision: number; unsaved?: boolean }) => {
+    const current: { autosave?: Autosave } = {}
+    const Note = () => {
+      current.autosave = useNoteAutosave({ client: signedIn, note, userId: USER })
+      return null
+    }
+    const root = createRoot(document.createElement('div'))
+    await act(async () => root.render(<Note />))
+    const edit = (text: string) =>
+      act(async () => {
+        current.autosave!.onChange(doc(text))
+        await current.autosave!.flush()
+      })
+    return { current: current as { autosave: Autosave }, edit, root }
+  }
+
+  beforeEach(() => {
+    localStorage.clear()
+    getMe.mockReset().mockResolvedValue(null)
+  })
+
+  it('keeps the newest text with the revision it started from, until a save succeeds', async () => {
+    const { current, edit, root } = await open({ id: 'one', revision: 4 })
+    saveNote.mockRejectedValue(refused)
+    await edit('Mine')
+    expect(current.autosave.status).toBe('signed-out')
+    await edit('Mine 2')
+    expect(getUnsavedNote(USER, 'one')).toMatchObject({ content: doc('Mine 2'), revision: 4 })
+
+    // Closing the page before the next save: kept at once
+    await act(async () => {
+      current.autosave.onChange(doc('Mine 3'))
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    expect(getUnsavedNote(USER, 'one')).toMatchObject({ content: doc('Mine 3'), revision: 4 })
+
+    saveNote.mockResolvedValue(5)
+    await edit('Mine 4')
+    expect(current.autosave.status).toBe('saved')
+    expect(getUnsavedNote(USER, 'one')).toBeNull()
+    await act(async () => root.unmount())
+  })
+
+  it('also keeps it when somebody else is logged in now, but not for the user who still is', async () => {
+    saveNote.mockRejectedValue(refused)
+    getMe.mockResolvedValue({ id: USER })
+    const mine = await open({ id: 'one', revision: 1 })
+    await mine.edit('Deleted elsewhere')
+    expect(mine.current.autosave.status).toBe('error')
+    expect(getUnsavedNote(USER, 'one')).toBeNull()
+
+    getMe.mockResolvedValue({ id: 8 })
+    await mine.edit('Mine')
+    expect(mine.current.autosave.status).toBe('signed-out')
+    expect(listUnsavedNotes(8)).toEqual([])
+    expect(listUnsavedNotes(USER)).toHaveLength(1)
+    await act(async () => mine.root.unmount())
+  })
+
+  it('does not claim the text is kept when the browser refuses to store it', async () => {
+    saveNote.mockRejectedValue(refused)
+    vi.stubGlobal('localStorage', {
+      setItem: () => {
+        throw new Error('full')
+      },
+    })
+    const { current, edit, root } = await open({ id: 'one', revision: 1 })
+    await edit('Mine')
+    expect(current.autosave.status).toBe('error')
+    await act(async () => root.unmount())
+    vi.unstubAllGlobals()
+  })
+
+  it('opening a note with kept text saves it, or asks when the note was changed since', async () => {
+    const note = { content: doc('Kept'), id: 'one', revision: 4, unsaved: true }
+    const keep = () => keepUnsavedNote({ content: note.content, id: 'one', revision: 4, userId: USER })
+    keep()
+    saveNote.mockRejectedValue(new ApiError('changed', 409))
+    const first = await open(note)
+    expect(first.current.autosave.status).toBe('conflict')
+    expect(saveNote.mock.lastCall![2]?.revision).toBe(4)
+    expect(getUnsavedNote(USER, 'one')).not.toBeNull()
+    await act(async () => first.current.autosave.discard())
+    expect(getUnsavedNote(USER, 'one')).toBeNull()
+    await act(async () => first.root.unmount())
+
+    keep()
+    saveNote.mockResolvedValue(5)
+    const second = await open(note)
+    expect(second.current.autosave.status).toBe('saved')
+    expect(getUnsavedNote(USER, 'one')).toBeNull()
+    await act(async () => second.root.unmount())
+  })
 })

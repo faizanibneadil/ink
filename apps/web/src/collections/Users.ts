@@ -1,6 +1,6 @@
 import type { Access, CollectionConfig, FieldAccess } from 'payload'
 
-import { USER_ROLES } from '@/constants'
+import { LOGIN_DURATION, USER_ROLES } from '@/constants'
 import type { User } from '@/payload-types'
 
 import { googleAuthEndpoint, googleCallbackEndpoint } from './users/google-auth'
@@ -23,7 +23,7 @@ const adminOrSelf: Access = ({ req: { user } }) => {
 
 const adminOnly: Access = ({ req: { user } }) => isAdminUser(user)
 
-/** Only admins may set or change a role, so a `user` can never make itself `admin`. */
+/** For fields only admins may set or change through the API. */
 const adminOnlyField: FieldAccess = ({ req: { user } }) => isAdminUser(user)
 
 export const Users: CollectionConfig = {
@@ -59,6 +59,8 @@ export const Users: CollectionConfig = {
     ],
   },
   auth: {
+    // The cookie, its token and the session on the server (Payload's `useSessions`), for Google logins too
+    tokenExpiration: LOGIN_DURATION,
     // Per-user API keys ("Enable API Key" on the user's page). MCP clients authenticate to `/api/mcp` with the header
     // `Authorization: users API-Key <key>` (see src/mcp.ts). An API key acts as that user, with that user's role.
     useAPIKey: true,
@@ -71,7 +73,16 @@ export const Users: CollectionConfig = {
   // Sign in with Google: GET /api/users/auth/google and /api/users/auth/google/callback (src/collections/users/google-auth.ts)
   endpoints: [googleAuthEndpoint, googleCallbackEndpoint],
   fields: [
-    // Email added by default
+    {
+      // Payload's own email field, merged with this access rule. A user who could change it could take someone else's
+      // address and block that person's Google sign-in (users/google-auth.ts looks accounts up by email)
+      name: 'email',
+      type: 'email',
+      access: {
+        create: adminOnlyField,
+        update: adminOnlyField,
+      },
+    },
     {
       name: 'name',
       type: 'text',
@@ -103,6 +114,7 @@ export const Users: CollectionConfig = {
       options: USER_ROLES.map((role) => ({ label: role === 'admin' ? 'Admin' : 'User', value: role })),
       // Available on `req.user` without a database lookup (it is part of the login token).
       saveToJWT: true,
+      // A `user` can never make itself `admin`
       access: {
         create: adminOnlyField,
         update: adminOnlyField,
