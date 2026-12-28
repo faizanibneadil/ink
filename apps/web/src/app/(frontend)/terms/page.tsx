@@ -23,7 +23,7 @@ export default function TermsPage() {
 
       <h2>Your notes are yours</h2>
       <p>
-        You keep all rights to what you write and upload. You allow us to store it and to show it to
+        You keep all rights to what you write. You allow us to store it and to show it to
         the people you share it with, because Ink can’t work without that. If you share a
         note with a link, everyone who has the link can open it.
       </p>

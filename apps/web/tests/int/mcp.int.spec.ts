@@ -337,7 +337,7 @@ describe('MCP server (/api/mcp)', () => {
       expect(result?.content[0].text).toBe('Collections: notes\nGlobals: none')
     })
 
-    it.each(['users', 'media', 'folders', 'tags'])('refuses the %s collection', async (slug) => {
+    it.each(['users', 'media'])('refuses the %s collection', async (slug) => {
       const { result } = await callTool('findDocuments', { slug })
       expect(result?.isError).toBe(true)
       expect(result?.content[0].text).toContain(`not enabled for collection "${slug}"`)

@@ -10,8 +10,6 @@ import type { GetPlatformProxyOptions } from 'wrangler'
 
 import { isAdminUser, Users } from './collections/Users'
 import { Media } from './collections/Media'
-import { Folders } from './collections/Folders'
-import { Tags } from './collections/Tags'
 import { Notes } from './collections/notes'
 import { NOTE_SECRET_HEADER } from './constants'
 import { Settings } from './globals/settings'
@@ -97,7 +95,7 @@ export default buildConfig({
   auth: {
     passwordHashIterations: 100000,
   },
-  collections: [Users, Media, Folders, Tags, Notes],
+  collections: [Users, Media, Notes],
   globals: [Settings],
   editor: lexicalEditor(),
   // On the Worker, read the secret from the `env` binding: depending on how the bundle is chunked this
@@ -148,9 +146,7 @@ export default buildConfig({
           },
         },
         // Not available over MCP
-        folders: { tools: NO_MCP_COLLECTION_TOOLS },
         media: { tools: { ...NO_MCP_COLLECTION_TOOLS, getUploadInstructions: false } },
-        tags: { tools: NO_MCP_COLLECTION_TOOLS },
         users: { tools: NO_MCP_COLLECTION_TOOLS },
       },
       globals: {
