@@ -1,3 +1,4 @@
+import { textHash } from '@ink/editor/text-hash'
 import { GRAPHQL_POST, REST_DELETE, REST_GET, REST_PATCH, REST_POST } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -692,5 +693,65 @@ describe('Read and write sharing', () => {
     expect((await patch(note.id, { title: '7' }, alice)).body.doc.revision).toBe(1)
     expect((await patch(note.id, { content: text('bob') }, bob, '?revision=1')).status).toBe(200)
     expect((await patch(note.id, { content: text('keep mine') }, alice)).body.doc.revision).toBe(3)
+  })
+
+  /** Runs `change` after a save has read the note and before it writes. */
+  const between = (change: () => Promise<unknown>) => {
+    const updateOne = payload.db.updateOne
+    vi.spyOn(payload.db, 'updateOne').mockImplementationOnce(async function (this: unknown, args) {
+      await change()
+      return updateOne.call(payload.db, args)
+    })
+  }
+  const writable = (title: string) =>
+    seedNote(`${RUN} ${title}`, { owner: alice.user.id, sharedAccess: 'write', visibility: 'link' })
+
+  it('of saves sent at the same moment one is kept, and the others are told', async () => {
+    const note = await writable('same moment')
+    for (let revision = 0; revision < 5; revision++) {
+      const saves = await Promise.all(
+        [alice, bob, admin].map((who) =>
+          patch(note.id, { content: text(`${who.user.id} ${revision}`) }, who, `?revision=${revision}`),
+        ),
+      )
+      expect(saves.map(({ status }) => status).sort()).toEqual([200, 409, 409])
+      const winner = saves.find(({ status }) => status === 200)!
+      expect(winner.body.doc.revision).toBe(revision + 1)
+      expect(await stored(note.id)).toMatchObject({
+        content: winner.body.doc.content,
+        revision: revision + 1,
+      })
+    }
+  })
+
+  it('a save that read the note before another one wrote it is refused', async () => {
+    const note = await writable('in between')
+    between(() => patch(note.id, { content: text('bob') }, bob, '?revision=0'))
+    expect((await patch(note.id, { content: text('alice') }, alice, '?revision=0')).status).toBe(409)
+    expect((await stored(note.id)).content).toEqual(text('bob'))
+  })
+
+  it('changing Share and the text at the same moment keeps both', async () => {
+    const note = await writable('share meanwhile')
+    between(() => patch(note.id, { content: text('bob') }, bob, '?revision=0'))
+    expect((await patch(note.id, { sharedAccess: 'read' }, alice)).status).toBe(200)
+    expect(await stored(note.id)).toMatchObject({
+      content: text('bob'),
+      revision: 1,
+      sharedAccess: 'read',
+    })
+
+    between(() => patch(note.id, { visibility: 'private' }, alice))
+    expect((await patch(note.id, { content: text('alice') }, alice, '?revision=1')).status).toBe(200)
+    expect(await stored(note.id)).toMatchObject({ content: text('alice'), visibility: 'private' })
+  })
+
+  it('a writer whose last save was stored without an answer is no conflict', async () => {
+    const note = await writable('lost answer')
+    await patch(note.id, { content: text('one') }, alice, '?revision=0')
+    const next = (sent: unknown) =>
+      patch(note.id, { content: text('two') }, alice, `?revision=0&sent=${textHash(sent)}`)
+    expect((await next(text('other'))).status).toBe(409)
+    expect((await next(text('one'))).body.doc.revision).toBe(2)
   })
 })
