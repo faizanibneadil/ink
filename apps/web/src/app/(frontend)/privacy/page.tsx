@@ -28,8 +28,7 @@ export default function PrivacyPage() {
       <h2>Your notes</h2>
       <ul>
         <li>
-          The text of your notes, and the pictures you upload as a cover or an icon, are stored on
-          Ink’s servers.
+          The text of your notes is stored on Ink’s servers.
         </li>
         <li>
           A new note is private. A Link note can be opened by anyone who has its link. A Public note

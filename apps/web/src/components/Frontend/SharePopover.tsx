@@ -100,13 +100,10 @@ const COPIED_FOR = 2000
  */
 export const SharePopover = ({
   access,
-  cover,
   flush,
   note,
 }: {
   access: 'guest' | 'owner' | 'reader'
-  /** The address of the note's cover, shown as people see it in search. */
-  cover?: string | null
   /** Saves the note's text (useNoteAutosave), before the choice is saved. */
   flush: () => Promise<unknown>
   note: { id: string; sharedAccess?: NoteSharedAccess | null; visibility?: NoteVisibility | null }
@@ -213,20 +210,6 @@ export const SharePopover = ({
                 Couldn&apos;t change how this note is shared. Try again.
               </p>
             )}
-          </div>
-        )}
-
-        {access === 'owner' && shown.visibility === 'public' && (
-          <div className="flex items-center gap-3 rounded-xl bg-mint p-3 text-sm text-forest">
-            {cover && (
-              // eslint-disable-next-line @next/next/no-img-element -- an uploaded file, already made small
-              <img
-                alt=""
-                className="aspect-video w-24 shrink-0 rounded-lg object-cover"
-                src={cover}
-              />
-            )}
-            People see this cover, the icon and the title in search.
           </div>
         )}
 

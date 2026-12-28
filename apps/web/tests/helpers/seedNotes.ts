@@ -62,7 +62,7 @@ export const createNoteSeeder = () => {
     },
     async note(
       title: string,
-      data: { content?: unknown[]; cover?: number; coverPosition?: number; icon?: number; owner?: number; secret?: string; slug?: string; visibility?: Note['visibility'] } = {},
+      data: { content?: unknown[]; owner?: number; secret?: string; visibility?: Note['visibility'] } = {},
     ): Promise<Note> {
       const doc = await (await getClient()).create({
         collection: 'notes',

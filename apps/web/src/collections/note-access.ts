@@ -90,7 +90,7 @@ export const hasNoteWriteLink: Access = (args): AccessResult => {
 
 /**
  * For the fields only the note's owner, its guest or an admin may change: someone who writes in a shared note changes
- * its text, not who can see it or its cover. `doc` is the stored note, with its secret.
+ * its text, not who can see it. `doc` is the stored note, with its secret.
  */
 export const managesNote: FieldAccess = ({ doc, req }) => {
   if (isAdminUser(req.user)) return true

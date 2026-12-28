@@ -371,10 +371,10 @@ describe('MCP server (/api/mcp)', () => {
       const counted = await callTool('countDocuments', { slug: 'notes', where: { id: { equals: id } } })
       expect(counted.result?.content[0].text).toContain('contains 1 matching')
 
-      const updated = await callTool('updateDocument', { data: { coverPosition: 25 }, id, slug: 'notes' })
+      const updated = await callTool('updateDocument', { data: { title: 'Renamed' }, id, slug: 'notes' })
       expect(updated.result?.isError).toBeFalsy()
       const note = await payload.findByID({ collection: 'notes', id, overrideAccess: true })
-      expect(note.coverPosition).toBe(25)
+      expect(note.title).toBe('Renamed')
     })
   })
 })

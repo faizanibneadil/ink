@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound, permanentRedirect } from 'next/navigation'
-import { getPayload, type Where } from 'payload'
+import { notFound } from 'next/navigation'
+import { getPayload } from 'payload'
 import { cache } from 'react'
 
 import { NotePage } from '@/components/Frontend/NotePage'
@@ -16,40 +16,29 @@ export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ noteId: string }> }
 
-/** The note at `/<id>`, whoever asks. The address a note had before, `/<slug>`, leads to it; any other is a 404. */
+/** The note at `/<id>`, whoever asks; any other address is a 404. */
 const findNote = cache(async (noteId: string) => {
+  if (!NOTE_ID_PATTERN.test(noteId)) notFound()
   const payload = await getPayload({ config })
-  const find = async (where: Where) => {
-    const { docs } = await payload.find({
-      collection: 'notes',
-      depth: 1,
-      limit: 1,
-      overrideAccess: true, // only a Public note's title and cover leave the server (generateMetadata)
-      pagination: false,
-      select: { cover: true, title: true, visibility: true },
-      where,
-    })
-    return docs[0]
-  }
-  const note = NOTE_ID_PATTERN.test(noteId) && (await find({ id: { equals: noteId } }))
-  if (note) return note
-  const old =
-    /^[a-z0-9][a-z0-9_-]{0,99}$/.test(noteId) && (await find({ slug: { equals: noteId } }))
-  if (!old) notFound()
-  permanentRedirect(`/${old.id}`)
+  const { docs } = await payload.find({
+    collection: 'notes',
+    depth: 0,
+    limit: 1,
+    overrideAccess: true, // only a Public note's title leaves the server (generateMetadata)
+    pagination: false,
+    select: { title: true, visibility: true },
+    where: { id: { equals: noteId } },
+  })
+  return docs[0] ?? notFound()
 })
 
-/** Only a Public note may be in search engines, and only its title and cover are told to anyone who asks. */
+/** Only a Public note may be in search engines, and only its title is told to anyone who asks. */
 export const generateMetadata = async ({ params }: Props): Promise<Metadata> => {
-  const { cover, id, title, visibility } = await findNote((await params).noteId)
+  const { id, title, visibility } = await findNote((await params).noteId)
   if (visibility !== 'public') {
     return pageMetadata({ index: false, path: `/${id}`, title: 'Note | Ink' })
   }
-  return pageMetadata({
-    image: (typeof cover === 'object' && cover?.url) || undefined,
-    path: `/${id}`,
-    title: `${title || NOTE_UNTITLED} | Ink`,
-  })
+  return pageMetadata({ path: `/${id}`, title: `${title || NOTE_UNTITLED} | Ink` })
 }
 
 /**

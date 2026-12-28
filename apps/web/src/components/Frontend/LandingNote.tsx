@@ -143,7 +143,6 @@ const OpenNote = ({
         createPortal(
           <SharePopover
             access={autosave.guest ? 'guest' : 'owner'}
-            cover={note?.cover}
             flush={autosave.flush}
             note={note ?? { id: autosave.noteId }}
           />,

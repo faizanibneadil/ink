@@ -13,6 +13,7 @@
     ".": "./src/index.ts",
     "./editor": "./src/Editor.tsx",
     "./constants": "./src/constants.ts",
+    "./note-title": "./src/note-title.ts",
     "./styles.css": "./src/styles.css"
   },
   "files": [
@@ -32,6 +33,10 @@
       "./constants": {
         "types": "./dist/constants.d.ts",
         "import": "./dist/constants.js"
+      },
+      "./note-title": {
+        "types": "./dist/note-title.d.ts",
+        "import": "./dist/note-title.js"
       },
       "./styles.css": "./dist/styles.css"
     }

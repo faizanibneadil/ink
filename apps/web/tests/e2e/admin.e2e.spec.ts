@@ -90,7 +90,12 @@ test.describe('Admin Panel', () => {
       const editor = page.getByTestId('note-field').locator('.bn-editor')
       await expect(editor.locator('h1')).toHaveText('Admin note')
       await expect(editor).toContainText('First line')
+      // The title is the text's first line, so it is not in the form
+      await expect(page.locator('#field-title')).toBeHidden()
 
+      await editor.getByText('Admin note').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' renamed')
       await editor.getByText('First line').click()
       await page.keyboard.press('End')
       await page.keyboard.type(' changed')
@@ -102,6 +107,9 @@ test.describe('Admin Panel', () => {
 
       await page.reload()
       await expect(editor).toContainText('First line changed')
+      await expect(page.locator('h1', { hasText: 'Admin note renamed' }).first()).toBeVisible()
+      await page.goto(`${ADMIN}/collections/notes`)
+      await expect(page.locator('.cell-title', { hasText: 'Admin note renamed' })).toBeVisible()
     } finally {
       await seeder.cleanup()
     }

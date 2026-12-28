@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 
-import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
+import { createNoteSeeder } from '../helpers/seedNotes'
 
 /*
  * What search engines and link previews are told, in the HTML the server sends (no scripts): only Public notes may be
@@ -20,13 +20,12 @@ const html = async (request: APIRequestContext, path: string) => {
   return { body, head: body.slice(0, body.indexOf('</head>')) }
 }
 
-test('only a Public note may be in search engines, with its title and cover', async ({ request }) => {
-  const cover = await seed.media(FIXTURE_IMAGES.cover, `Seo cover ${RUN}`)
+test('only a Public note may be in search engines, with its title', async ({ request }) => {
   const notes = Object.fromEntries(
     await Promise.all(
       (['private', 'link', 'public'] as const).map(async (visibility) => [
         visibility,
-        await seed.note(`Seo ${visibility} ${RUN}`, { cover: cover.id, slug: `seo-${visibility}-${RUN}`, visibility }),
+        await seed.note(`Seo ${visibility} ${RUN}`, { visibility }),
       ]),
     ),
   )
@@ -35,7 +34,7 @@ test('only a Public note may be in search engines, with its title and cover', as
   const open = await html(request, `/${notes.public.id}`)
   expect(open.head).toContain(`<title>Seo public ${RUN} | Ink</title>`)
   expect(open.head).toContain(`<link rel="canonical" href="${BASE}/${notes.public.id}"/>`)
-  expect(open.head).toContain(`<meta property="og:image" content="${new URL(cover.url!, BASE).href}"/>`)
+  expect(open.head).toContain(`<meta property="og:image" content="${BASE}/og.png"/>`)
   expect(open.body).not.toContain(NOINDEX)
   expect(sitemap).toContain(`${BASE}/${notes.public.id}<`)
 
@@ -43,13 +42,9 @@ test('only a Public note may be in search engines, with its title and cover', as
     const { body, head } = await html(request, `/${notes[visibility].id}`)
     expect(head).toContain(NOINDEX)
     expect(body).not.toContain(`Seo ${visibility}`)
-    expect(body).not.toContain(cover.filename!)
     expect(sitemap).not.toContain(notes[visibility].id)
   }
 
-  const old = await request.get(`${BASE}/seo-public-${RUN}`, { maxRedirects: 0 })
-  expect(old.status()).toBe(308)
-  expect(old.headers().location).toContain(`/${notes.public.id}`)
   const data = await request.get(`${BASE}/api/notes/${notes.link.id}`)
   expect(data.headers()['x-robots-tag']).toBe('noindex')
 })
