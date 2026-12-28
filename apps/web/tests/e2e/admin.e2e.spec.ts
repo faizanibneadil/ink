@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 
 import { login } from '../helpers/login'
 import { deleteAccount, loginAs, seedAccount, type TestAccount } from '../helpers/loginAs'
+import { createNoteSeeder } from '../helpers/seedNotes'
 import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
 
 /*
@@ -74,6 +75,36 @@ test.describe('Admin Panel', () => {
     await page.goto(`${ADMIN}/collections/users/create`)
     await expect(page).toHaveURL(/\/collections\/users\/[a-zA-Z0-9-_]+/)
     await expect(page.locator('input[name="username"]')).toBeVisible()
+  })
+
+  test('a note opens in the note editor, and Save keeps what was changed in it', async () => {
+    const seeder = createNoteSeeder()
+    try {
+      const note = await seeder.note('Admin note', {
+        content: [
+          { content: 'Admin note', props: { level: 1 }, type: 'heading' },
+          { content: 'First line', type: 'paragraph' },
+        ],
+      })
+      await page.goto(`${ADMIN}/collections/notes/${note.id}`)
+      const editor = page.getByTestId('note-field').locator('.bn-editor')
+      await expect(editor.locator('h1')).toHaveText('Admin note')
+      await expect(editor).toContainText('First line')
+
+      await editor.getByText('First line').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type(' changed')
+      const saved = page.waitForResponse(
+        (response) => response.request().method() === 'PATCH' && response.url().includes(note.id),
+      )
+      await page.locator('#action-save').click()
+      expect((await saved).ok()).toBe(true)
+
+      await page.reload()
+      await expect(editor).toContainText('First line changed')
+    } finally {
+      await seeder.cleanup()
+    }
   })
 
   test('account page shows the logged-in username', async () => {

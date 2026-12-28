@@ -199,14 +199,15 @@ export const Notes: CollectionConfig = {
     },
     {
       // BlockNote's document (the array from `editor.document`), written by the website's note page. Hidden from the
-      // admin's edit view, which shows the `note` placeholder below instead.
+      // admin's edit view, which shows it in the note editor (the `note` field below) instead.
       name: 'content',
       type: 'json',
       validate: validateContent,
       admin: { hidden: true },
     },
     {
-      // UI field: shows a component in the admin, stores nothing (src/components/PayloadComponents/NoteField.tsx)
+      // UI field: the note editor on `content` in the admin, stores nothing itself
+      // (src/components/PayloadComponents/NoteField.tsx)
       type: 'ui',
       name: 'note',
       admin: {
