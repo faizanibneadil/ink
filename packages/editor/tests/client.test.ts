@@ -241,6 +241,16 @@ describe('noteLinks', () => {
     expect(sent(1).searchParams.get('where[id][in]')).toBe('n50')
   })
 
+  it('asks for the titles of well-formed ids only', async () => {
+    const { getTitles } = createInkClient({ baseUrl: '' }).noteLinks({ userId: 7 })
+    const broken = ['', 'javascript:alert(1)', "it's (x)", 'a,b', null, 5, ['one']] as string[]
+    expect(await getTitles!(broken)).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(json({ docs: [{ id: 'one', title: 'One' }] }))
+    expect(await getTitles!([...broken, 'one'])).toEqual([{ id: 'one', title: 'One' }])
+    expect(sent(0).searchParams.get('where[id][in]')).toBe('one')
+  })
+
   it("opens notes on Ink, also when requests go through the site's own backend", () => {
     const url = (baseUrl?: string) => createInkClient({ baseUrl }).noteLinks().noteUrl('a/b')
     expect(url('')).toBe('/a%2Fb')

@@ -318,12 +318,14 @@ export const createInkClient = ({
             .filter(({ id }) => ids.includes(id))
             .map(({ id, title }) => ({ id, title }))
         }
+        // A saved note may hold anything as an id, and one the server refuses would fail the whole request
+        const valid = ids.filter((id) => typeof id === 'string' && /^[0-9A-Za-z]+$/.test(id))
         const pages: Promise<{ notes: InkNoteListItem[] }>[] = []
-        for (let start = 0; start < ids.length; start += TITLES_PAGE_SIZE) {
+        for (let start = 0; start < valid.length; start += TITLES_PAGE_SIZE) {
           pages.push(
             listNotes({
               limit: String(TITLES_PAGE_SIZE),
-              'where[id][in]': ids.slice(start, start + TITLES_PAGE_SIZE).join(','),
+              'where[id][in]': valid.slice(start, start + TITLES_PAGE_SIZE).join(','),
               'where[owner][equals]': String(owner),
             }),
           )
