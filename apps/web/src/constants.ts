@@ -44,16 +44,13 @@ export const NOTE_SLUG_MAX_LENGTH = 60
 /** Room kept in a note slug for Payload's dedupe suffix (`-1` ... `-50`). */
 export const NOTE_SLUG_SUFFIX_ROOM = 4
 
-/** Who can open a note (`notes.visibility`), as picked in Share: its owner, anyone with its link, or everyone. */
-export const NOTE_VISIBILITIES = ['private', 'link', 'public'] as const
+/** Who can open a note (`notes.visibility`), as picked in Share: its owner, or anyone with its link. */
+export const NOTE_VISIBILITIES = ['private', 'link'] as const
 export type NoteVisibility = (typeof NOTE_VISIBILITIES)[number]
 
-/** What others may do with a Link or Public note (`notes.sharedAccess`), as picked in Share: read it, or change it too. */
+/** What others may do with a Link note (`notes.sharedAccess`), as picked in Share: read it, or change it too. */
 export const NOTE_SHARED_ACCESS = ['read', 'write'] as const
 export type NoteSharedAccess = (typeof NOTE_SHARED_ACCESS)[number]
-
-/** Cards on one page of the search page (`/search`). */
-export const SEARCH_PAGE_SIZE = 60
 
 /* ---------------------------------------------------------------- Guest notes */
 

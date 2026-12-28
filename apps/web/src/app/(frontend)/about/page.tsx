@@ -26,9 +26,8 @@ export default function AboutPage() {
       </p>
       <h2>Sharing</h2>
       <p>
-        Every note starts private. You can share it with a link, or make it public so that others
-        find it in <Link href="/search">the search</Link>. You also choose if other people may only
-        read it, or write in it too.
+        Every note starts private. To show it to someone, share it with a link. You choose if the
+        people who have the link may only read it, or write in it too.
       </p>
       <h2>Who makes Ink</h2>
       <p>
@@ -39,7 +38,7 @@ export default function AboutPage() {
       </p>
       <h2>Contact</h2>
       <p>
-        For questions, or to report a public note, write to{' '}
+        For questions, or to report a note, write to{' '}
         <a href="mailto:support@devslix.com">support@devslix.com</a>.
       </p>
     </InfoPage>

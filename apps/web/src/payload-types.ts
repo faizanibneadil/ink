@@ -379,7 +379,7 @@ export interface Note {
     | number
     | boolean
     | null;
-  visibility?: ('private' | 'link' | 'public') | null;
+  visibility?: ('private' | 'link') | null;
   sharedAccess?: ('read' | 'write') | null;
   revision?: number | null;
   owner?: (number | null) | User;

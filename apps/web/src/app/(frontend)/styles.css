@@ -18,11 +18,9 @@
   --font-heading: 'Source Sans 3 Variable', ui-sans-serif, system-ui, sans-serif;
 }
 
-/* The landing and search pages' own colours (src/components/Frontend) */
+/* The website's own colours (src/components/Frontend) */
 @theme {
   --color-forest: #062315;
-  --color-mint: #d9f2df;
-  --color-mist: #eef3ef;
 }
 
 @layer base {

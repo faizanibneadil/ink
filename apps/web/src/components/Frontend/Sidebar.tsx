@@ -6,7 +6,6 @@ import {
   CircleNotchIcon,
   NotePencilIcon,
   FolderIcon,
-  MagnifyingGlassIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
@@ -207,12 +206,6 @@ export const Sidebar = () => {
               Couldn&apos;t create a note. Try again.
             </p>
           )}
-        </li>
-        <li>
-          <Link className={itemClass} href="/search">
-            <MagnifyingGlassIcon />
-            Search
-          </Link>
         </li>
         <li>
           {/* A placeholder until folders exist: a click does nothing */}

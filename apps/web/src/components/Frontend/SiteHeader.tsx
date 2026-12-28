@@ -1,7 +1,6 @@
 'use client'
 import { type ReactNode, useState } from 'react'
 
-import { MagnifyingGlassIcon } from '@phosphor-icons/react'
 import Link from 'next/link'
 
 import { GoogleSignIn } from '@/components/Frontend/GoogleSignIn'
@@ -60,21 +59,19 @@ const Account = ({ googleEnabled, next }: { googleEnabled: boolean; next: string
 }
 
 /**
- * The header of every page of the site: the sidebar's button, Ink, the search of Public notes, signing in and the theme. `next`
- * is the page's own address, where signing in comes back to; `children` stand before signing in (a note's Share).
+ * The header of every page of the site: the sidebar's button, Ink, signing in and the theme. `next` is the page's
+ * own address, where signing in comes back to; `children` stand before signing in (a note's Share).
  */
 export const SiteHeader = ({
   children,
   googleEnabled,
   logo,
   next,
-  query = '',
 }: {
   children?: ReactNode
   googleEnabled: boolean
   logo: SiteImage | null
   next: string
-  query?: string
 }) => {
   const brand = (
     <Link
@@ -94,40 +91,12 @@ export const SiteHeader = ({
     </Link>
   )
   return (
-    <header className="grid min-h-[68px] grid-cols-[1fr_minmax(0,440px)_1fr] items-center gap-x-6 gap-y-3 px-6 py-3 max-[760px]:grid-cols-[1fr_auto] max-[760px]:gap-x-3 max-[760px]:px-5">
-      <div className="flex items-center gap-1 justify-self-start">
+    <header className="flex min-h-[68px] items-center justify-between gap-x-6 px-6 py-3 max-[760px]:gap-x-3 max-[760px]:px-5">
+      <div className="flex items-center gap-1">
         <SiteSidebar brand={brand} />
         {brand}
       </div>
-      {/* A plain form: it works before the page's scripts have loaded, and leaving the page saves the open note */}
-      <form
-        action="/search"
-        className="flex items-center rounded-[12px] bg-[#f3f5f3] pl-4 focus-within:outline-2 focus-within:outline-green-700 max-[760px]:col-span-full max-[760px]:row-start-2 dark:bg-muted"
-        role="search"
-      >
-        <input
-          aria-label="Search public notes"
-          className="h-[42px] min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#5f6b64] dark:placeholder:text-muted-foreground"
-          defaultValue={query}
-          // The next search shows its own words, also when the browser keeps this page
-          key={query}
-          maxLength={200}
-          name="q"
-          placeholder="Search public notes"
-          type="search"
-        />
-        <button
-          aria-label="Search"
-          className={cn(
-            'grid h-[42px] w-12 shrink-0 cursor-pointer place-items-center rounded-[12px] text-green-800 dark:text-green-500',
-            focusRing,
-          )}
-          type="submit"
-        >
-          <MagnifyingGlassIcon className="size-5" weight="bold" />
-        </button>
-      </form>
-      <div className="flex min-h-11 items-center gap-2 justify-self-end max-[760px]:gap-1">
+      <div className="flex min-h-11 items-center gap-2 max-[760px]:gap-1">
         {children}
         <Account googleEnabled={googleEnabled} next={next} />
         <ThemeToggle

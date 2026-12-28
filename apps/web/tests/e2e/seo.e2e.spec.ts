@@ -4,7 +4,7 @@ import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
 
 /*
  * What search engines and link previews are told, in the HTML the server sends (no scripts): the site's own pages may
- * be found, and no note, whether Private, Link or Public.
+ * be found, and no note, whether Private or Link.
  */
 
 const BASE = 'http://localhost:3000'
@@ -23,7 +23,7 @@ const html = async (request: APIRequestContext, path: string) => {
 test('no note may be in search engines, and its page tells nothing of it', async ({ request }) => {
   const image = await seed.media(FIXTURE_IMAGES.icon, `Seo image ${RUN}`)
   const sitemap = await (await request.get(`${BASE}/sitemap.xml`)).text()
-  for (const visibility of ['private', 'link', 'public'] as const) {
+  for (const visibility of ['private', 'link'] as const) {
     const { id } = await seed.note(`Seo ${visibility} ${RUN}`, { visibility })
     const { body, head } = await html(request, `/${id}`)
     expect(head).toContain(NOINDEX)
@@ -42,7 +42,7 @@ test('no note may be in search engines, and its page tells nothing of it', async
   )
 })
 
-test('the site’s own pages: one address, a share picture, an icon; search and login stay out', async ({
+test('the site’s own pages: one address, a share picture, an icon; login stays out', async ({
   request,
 }) => {
   for (const path of ['/', '/about', '/privacy', '/terms']) {
@@ -55,9 +55,8 @@ test('the site’s own pages: one address, a share picture, an icon; search and 
     expect(body).not.toContain(NOINDEX)
   }
   expect((await html(request, '/')).body).toContain('"@type":"WebSite"')
-  for (const path of ['/login', '/search', '/search?q=anything']) {
-    expect((await html(request, path)).head).toContain(NOINDEX)
-  }
+  expect((await html(request, '/login')).head).toContain(NOINDEX)
+  expect((await request.get(`${BASE}/search`)).status()).toBe(404)
 
   for (const path of ['/og.png', '/favicon.ico']) {
     expect((await request.get(`${BASE}${path}`)).status()).toBe(200)

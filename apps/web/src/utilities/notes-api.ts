@@ -44,8 +44,7 @@ export const {
 export const noteAccess = (note: LoadedNote, user: SessionUser | null) => {
   const guest = Boolean(getGuestNote(note.id)) && note.owner === null
   const manages = guest || (user !== null && (user.role === 'admin' || note.owner === user.id))
-  const shared = note.visibility === 'link' || note.visibility === 'public'
-  return { editable: manages || (shared && note.sharedAccess === 'write'), guest, manages }
+  return { editable: manages || (note.visibility === 'link' && note.sharedAccess === 'write'), guest, manages }
 }
 
 /** Payload's error message from a response body, if it has one. */

@@ -16,6 +16,7 @@ import * as migration_20261223_034300_note_visibility from './20261223_034300_no
 import * as migration_20261226_043254_short_note_ids from './20261226_043254_short_note_ids';
 import * as migration_20261227_113016_note_shared_access from './20261227_113016_note_shared_access';
 import * as migration_20261228_060345_remove_note_slug_cover_icon from './20261228_060345_remove_note_slug_cover_icon';
+import * as migration_20261228_062000_no_public_notes from './20261228_062000_no_public_notes';
 
 export const migrations = [
   {
@@ -106,6 +107,11 @@ export const migrations = [
   {
     up: migration_20261228_060345_remove_note_slug_cover_icon.up,
     down: migration_20261228_060345_remove_note_slug_cover_icon.down,
-    name: '20261228_060345_remove_note_slug_cover_icon'
+    name: '20261228_060345_remove_note_slug_cover_icon',
+  },
+  {
+    up: migration_20261228_062000_no_public_notes.up,
+    down: migration_20261228_062000_no_public_notes.down,
+    name: '20261228_062000_no_public_notes'
   },
 ];

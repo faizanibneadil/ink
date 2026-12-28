@@ -31,9 +31,8 @@ export default function PrivacyPage() {
           The text of your notes is stored on Ink’s servers.
         </li>
         <li>
-          A new note is private. A Link note can be opened by anyone who has its link. A Public note
-          can be opened by everyone and is listed in Ink’s search. Ink tells search engines such as
-          Google not to show any note, also not a Public one.
+          A new note is private. A Link note can be opened by anyone who has its link. Ink
+          tells search engines such as Google not to show any note.
         </li>
         <li>
           Notes are not end-to-end encrypted. The people who run Ink are able to open them, for
