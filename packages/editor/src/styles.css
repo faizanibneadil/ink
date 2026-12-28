@@ -51,6 +51,16 @@
   color: var(--shiki-dark);
 }
 
+/* Pie and other charts in a diagram: BlockNote's text colours, which are readable in both themes. It would take the
+   site's --chart-1 to --chart-5, shadcn's greys by default: white labels on light grey */
+.note-editor.bn-container {
+  --pele-series-1: var(--bn-diagram-series-1);
+  --pele-series-2: var(--bn-diagram-series-2);
+  --pele-series-3: var(--bn-diagram-series-3);
+  --pele-series-4: var(--bn-diagram-series-4);
+  --pele-series-5: var(--bn-diagram-series-5);
+}
+
 /* ---- Tables, laid out as Notion's: every column has its own width (120px until it is dragged wider or narrower by
    its right border), text wraps inside its cell instead of widening the column, and a table wider than the note
    scrolls sideways in its own box rather than spilling over the page. The table starts at the text's left edge

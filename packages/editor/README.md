@@ -1,7 +1,7 @@
 # @ink/editor
 
-Ink's note editor for any React app: BlockNote with shadcn/ui, Shiki code blocks, fonts, Notion-like tables and the
-note toolbar. Connected to [Ink](https://ink.devslix.com) by default: what is written is saved as an Ink note, and
+Ink's note editor for any React app: BlockNote with shadcn/ui, Shiki code blocks, Mermaid diagrams, fonts, Notion-like
+tables and the note toolbar. Connected to [Ink](https://ink.devslix.com) by default: what is written is saved as an Ink note, and
 opens in Ink's own editor with every block intact. Built for places like a playground's theory panel.
 
 ## What it exports
@@ -61,6 +61,13 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
 
 4. Allow your site's origin on Ink: add it to `CORS_ORIGINS` (comma-separated) on the Ink Worker (Cloudflare dashboard
    or `vars` in `apps/web/wrangler.jsonc`), and in `apps/web/.env` locally. Without it the browser blocks the requests.
+
+### Diagrams
+
+Nothing to set up: type `/diagram`, or paste a ` ```mermaid ` block. Clicking a diagram opens its
+[Mermaid](https://mermaid.js.org) source. It is BlockNote's
+[diagram block](https://www.blocknotejs.org/docs/features/blocks/diagrams), saved in the note as that source
+(`{ type: 'diagram', content: 'graph TD ...' }`) and drawn in the browser, in your shadcn theme's colours.
 
 ### Notes in a user's account
 
