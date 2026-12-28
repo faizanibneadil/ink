@@ -19,10 +19,12 @@ const member: TestAccount = {
 const seed = createNoteSeeder()
 /** The address of a note anyone can read (an account's). */
 let noteUrl: string
+let memberId: number
 
 test.describe('Frontend', () => {
   test.beforeAll(async () => {
     const { id } = await seedAccount(member)
+    memberId = id
     const note = await seed.note(`Sidebar note ${member.username}`, {
       content: [
         { content: [{ styles: {}, text: 'Getting started', type: 'text' }], props: { level: 1 }, type: 'heading' },
@@ -183,13 +185,14 @@ test.describe('Frontend', () => {
     test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
     test('a tap opens the sidebar over the note; a link or a tap outside closes it', async ({ page }) => {
+      await loginAs(page, member)
       await page.goto(noteUrl)
       await expect(page.getByRole('heading', { name: 'Getting started' })).toBeVisible()
       const sidebar = page.locator('#sidebar')
       const button = page.getByRole('button', { name: 'Show sidebar' })
 
       await button.tap()
-      await sidebar.getByRole('link', { name: 'Folders' }).tap()
+      await sidebar.getByRole('link', { name: `Sidebar note ${member.username}` }).tap()
       await expect(sidebar).toHaveCount(0)
 
       await button.tap()
@@ -197,6 +200,74 @@ test.describe('Frontend', () => {
       await page.touchscreen.tap(370, 400)
       await expect(sidebar).toHaveCount(0)
     })
+  })
+
+  test('no pictures in a note: not in the / menu, not by pasting; an old drawing still shows and can be moved', async ({ page }) => {
+    const drawing = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60"><rect width="120" height="60" fill="teal"/></svg>')}`
+    await loginAs(page, member)
+    const note = await seed.note(`Drawing ${member.username}`, {
+      content: [
+        { content: 'Before', type: 'paragraph' },
+        { props: { url: drawing }, type: 'image' },
+        { content: 'After', type: 'paragraph' },
+      ],
+      owner: memberId,
+    })
+    await page.goto(`${BASE}/${note.id}`)
+    const editor = page.locator('.bn-editor')
+    const image = editor.locator('img')
+    await expect(image).toHaveAttribute('src', drawing)
+    expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(120)
+
+    await image.click()
+    const toolbar = page.locator('.bn-formatting-toolbar')
+    await expect(toolbar).toBeVisible()
+    await expect(toolbar.getByRole('button', { name: /replace/i })).toHaveCount(0)
+
+    // Moved below "After" with cut and paste
+    await page.keyboard.press('ControlOrMeta+x')
+    await expect(image).toHaveCount(0)
+    await editor.getByText('After').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(image).toHaveAttribute('src', drawing)
+
+    // The drawing's toolbar covers the text until the drawing is no longer selected
+    await page.keyboard.press('ArrowUp')
+    await expect(toolbar).toHaveCount(0)
+    await editor.getByText('Before').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    for (const [type, text] of [
+      ['text/html', '<p>Pasted text</p><img src="https://example.com/a.png"><figure><img src="https://example.com/b.png"></figure>'],
+      ['text/plain', '# Pasted markdown\n\n![c](https://example.com/c.png)\n\nend'],
+    ]) {
+      await editor.evaluate(
+        (element, [type, text]) => {
+          const clipboardData = new DataTransfer()
+          clipboardData.setData(type, text)
+          element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
+        },
+        [type, text] as const,
+      )
+    }
+    await expect(editor).toContainText('Pasted text')
+    await expect(editor).toContainText('Pasted markdown')
+    await expect(image).toHaveCount(1)
+
+    await editor.getByText('After').click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/')
+    const menu = page.locator('.bn-suggestion-menu')
+    await expect(menu.getByText('Heading 1', { exact: true }).first()).toBeVisible()
+    for (const name of ['Image', 'Video', 'Audio', 'File']) {
+      await expect(menu.getByText(name, { exact: true })).toHaveCount(0)
+    }
+    await page.keyboard.type('table')
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('table')).toBeVisible()
   })
 
   test('an unknown URL is a 404', async ({ page }) => {

@@ -1,11 +1,10 @@
 'use client'
-import { type MouseEvent, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import {
   CaretDownIcon,
   CircleNotchIcon,
   NotePencilIcon,
-  FolderIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
 import Link from 'next/link'
@@ -37,8 +36,6 @@ export const announceSavedNote = ({ guest, id, title }: SavedNote) => {
   if (guest) return
   window.dispatchEvent(new CustomEvent<NoteSavedDetail>(NOTE_SAVED_EVENT, { detail: { id, title } }))
 }
-
-const ignoreClick = (event: MouseEvent) => event.preventDefault()
 
 const itemClass =
   'flex h-8 items-center gap-2.5 rounded-md px-2 text-sm text-sidebar-foreground/85 outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-1 focus-visible:ring-sidebar-ring [&_svg]:size-4 [&_svg]:shrink-0'
@@ -210,13 +207,6 @@ export const Sidebar = () => {
               {createError}
             </p>
           )}
-        </li>
-        <li>
-          {/* A placeholder until folders exist: a click does nothing */}
-          <a className={itemClass} href="#" onClick={ignoreClick}>
-            <FolderIcon />
-            Folders
-          </a>
         </li>
       </ul>
 

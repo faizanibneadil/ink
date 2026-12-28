@@ -343,7 +343,7 @@ test.describe('Guest notes', () => {
     })
     await button.click()
     const working = page.getByRole('button', { name: `Deleting ${title}` })
-    await page.getByRole('link', { name: 'Folders' }).hover()
+    await page.getByRole('button', { name: 'New', exact: true }).hover()
     await expect(working).toBeDisabled()
     await expect(working).toHaveCSS('opacity', '1')
     answer()
