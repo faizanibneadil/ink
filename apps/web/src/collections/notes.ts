@@ -174,22 +174,14 @@ export const Notes: CollectionConfig = {
       admin: { disabled: { bulkEdit: true }, style: { display: 'none' } },
     },
     {
-      // BlockNote's document (the array from `editor.document`), written by the website's note page. Hidden from the
-      // admin's edit view, which shows it in the note editor (the `note` field below) instead.
+      // BlockNote's document (the array from `editor.document`), written by the website's note page. The admin's form
+      // shows it in the same note editor.
       name: 'content',
       type: 'json',
       validate: validateContent,
-      admin: { hidden: true },
-    },
-    {
-      // UI field: the note editor on `content` in the admin, stores nothing itself
-      // (src/components/PayloadComponents/NoteField.tsx)
-      type: 'ui',
-      name: 'note',
       admin: {
-        components: {
-          Field: '@/components/PayloadComponents/NoteField#NoteField',
-        },
+        components: { Field: '@/components/PayloadComponents/NoteField#NoteField' },
+        disabled: { bulkEdit: true, column: true, filter: true, groupBy: true },
       },
     },
     {
