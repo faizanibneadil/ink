@@ -32,6 +32,10 @@ export default defineConfig([
   {
     ...shared,
     // Server-safe: no directive, so a server can import them
-    entry: { constants: 'src/constants.ts', 'note-title': 'src/note-title.ts' },
+    entry: {
+      constants: 'src/constants.ts',
+      'note-title': 'src/note-title.ts',
+      'text-hash': 'src/text-hash.ts',
+    },
   },
 ])

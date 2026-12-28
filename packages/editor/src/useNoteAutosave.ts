@@ -66,7 +66,8 @@ export type NoteAutosaveOptions = {
  * too often (`'limited'`) is sent again by itself, also after the component unmounts, and a document over the size limit
  * is kept, not sent (`'too-large'`); the browser asks before the tab is closed on either. A note not created yet
  * is created by its first change. A save never replaces text written somewhere else since the note was loaded: `status`
- * is then `'conflict'` until `overwrite()` (keep this text) or `discard()` (drop it, before loading the note again). The title is the document's first line (noteTitleFrom).
+ * is then `'conflict'`, and nothing more is sent until `overwrite()` (save this text over it) or `discard()` (drop it,
+ * before loading the note again). The title is the document's first line (noteTitleFrom).
  *
  * Pass the returned `onChange` to the editor's `onChange`. Await `flush()` before opening the note somewhere else, so
  * that it loads with its last change.
@@ -91,8 +92,12 @@ export const useNoteAutosave = ({
   const pending = useRef(note?.unsaved ? (note.content as unknown[]) : null)
   // Whether this browser keeps text of this note (unsaved-notes.ts)
   const kept = useRef(Boolean(note?.unsaved))
-  // The revision the document started from; `undefined` when not known, and the next save replaces what is there
-  const revision = useRef(note?.revision ?? undefined)
+  // The revision the document started from; `undefined` after overwrite(): the next save replaces what is there
+  const revision = useRef<number | undefined>(note?.revision ?? 0)
+  // The document sent last, whether or not its answer came
+  const lastSent = useRef<unknown[] | undefined>(undefined)
+  // The other text is not replaced until the person says so
+  const conflict = useRef(false)
   // The save going on, until everything pending is sent
   const saving = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -160,9 +165,10 @@ export const useNoteAutosave = ({
     async (error: unknown) => {
       const { client, userId } = latest.current
       if (hasStatus(error, 409) || hasStatus(error, 429)) {
+        conflict.current = hasStatus(error, 409)
         // Text kept before stays as new as the editor's
         if (kept.current) keep()
-        if (hasStatus(error, 409)) return setStatus('conflict')
+        if (conflict.current) return setStatus('conflict')
         refused.current = 'limited'
         clearTimeout(timer.current)
         timer.current = setTimeout(() => void latest.current.flush?.(), LIMIT_RETRY_DELAY)
@@ -198,6 +204,7 @@ export const useNoteAutosave = ({
   /** Sends what is pending now. Resolves to whether everything is saved. */
   const flush = useCallback(async (): Promise<boolean> => {
     clearTimeout(timer.current)
+    if (conflict.current) return false
     const send = async () => {
       while (pending.current) {
         const content = pending.current
@@ -213,14 +220,12 @@ export const useNoteAutosave = ({
         let id: string
         try {
           id = await ensureId()
-          setRevision(
-            await latest.current.client.saveNote(
-              id,
-              { content, title },
-              { revision: revision.current },
-            ),
-          )
+          const options = { lastSent: lastSent.current, revision: revision.current }
+          lastSent.current = content
+          setRevision(await latest.current.client.saveNote(id, { content, title }, options))
         } catch (error) {
+          // The tab sent newer text as it was hidden (sendNow): this one must not come back and replace it
+          if (idRef.current !== null && lastSent.current !== content) return
           // Keep the document: the newest one is sent on retry or with the next change
           pending.current ??= content
           await onRefused(error)
@@ -261,7 +266,7 @@ export const useNoteAutosave = ({
     const sendNow = () => {
       const content = pending.current
       const id = idRef.current
-      if (!content || id === null) return
+      if (!content || id === null || conflict.current) return
       // The answer may come after the page is gone
       if (kept.current) keep()
       const data = { content, title: noteTitleFrom(content) }
@@ -269,31 +274,31 @@ export const useNoteAutosave = ({
       pending.current = null
       refused.current = null
       clearTimeout(timer.current)
-      // While a save runs its new revision is not known here, so this one goes without
-      const started = saving.current ? undefined : revision.current
-      revision.current = undefined
-      latest.current.client.saveNote(id, data, { keepalive: true, revision: started }).then(
+      const options = { keepalive: true, lastSent: lastSent.current, revision: revision.current }
+      lastSent.current = content
+      latest.current.client.saveNote(id, data, options).then(
         (next) => {
           setRevision(next)
           saved(id, data.title)
           if (!pending.current) setStatus('saved')
         },
         (error: unknown) => {
-          revision.current ??= started
+          if (lastSent.current !== content) return
           pending.current ??= content
           void onRefused(error)
         },
       )
     }
     const onVisibility = () => document.visibilityState === 'hidden' && sendNow()
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (refused.current && pending.current) event.preventDefault()
+    // Text that waits (for the person's choice, a minute, or to be shorter) is only here: ask before the tab closes
+    const askFirst = (event: BeforeUnloadEvent) => {
+      if ((conflict.current || refused.current) && pending.current) event.preventDefault()
     }
-    window.addEventListener('beforeunload', onBeforeUnload)
+    window.addEventListener('beforeunload', askFirst)
     window.addEventListener('pagehide', sendNow)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      window.removeEventListener('beforeunload', onBeforeUnload)
+      window.removeEventListener('beforeunload', askFirst)
       window.removeEventListener('pagehide', sendNow)
       document.removeEventListener('visibilitychange', onVisibility)
       // Unmounting (e.g. moving to another page of the site): save what is left, whatever its size
@@ -310,12 +315,14 @@ export const useNoteAutosave = ({
 
   /** After a conflict: saves this text over the other one. */
   const overwrite = useCallback(() => {
+    conflict.current = false
     revision.current = undefined
     void flush()
   }, [flush])
 
   /** After a conflict: forgets the text not saved. */
   const discard = useCallback(() => {
+    conflict.current = false
     pending.current = null
     refused.current = null
     clearTimeout(timer.current)

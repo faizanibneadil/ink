@@ -84,19 +84,19 @@ it('text changed somewhere else is not replaced until overwrite()', async () => 
   saveNote.mockResolvedValueOnce(5)
   await edit('Mine')
 
-  // Someone else saved revision 6: refused, also after more typing
+  // Someone else saved revision 6: refused, and nothing more is sent until the person decides
   saveNote.mockRejectedValue(new ApiError('changed', 409))
   await edit('Mine 2')
   await edit('Mine 3')
   expect(current.autosave.status).toBe('conflict')
-  expect(sent()).toEqual([4, 5, 5])
+  expect(sent()).toEqual([4, 5])
 
   saveNote.mockResolvedValue(7)
   await act(async () => current.autosave.overwrite())
   expect(saveNote.mock.lastCall![1].title).toBe('Mine 3')
   expect(current.autosave.status).toBe('saved')
   await edit('Mine 4')
-  expect(sent()).toEqual([4, 5, 5, undefined, 7])
+  expect(sent()).toEqual([4, 5, undefined, 7])
   await act(async () => root.unmount())
 })
 
@@ -192,6 +192,60 @@ it('a note over the size limit is not sent, and is saved once it is shorter', as
   expect(current.autosave.status).toBe('saved')
   await act(async () => root.unmount())
   vi.useRealTimers()
+})
+
+const hide = () => act(async () => void window.dispatchEvent(new Event('pagehide')))
+
+it('a tab closed during a save says which text it sent before, and never goes without a revision', async () => {
+  const { current, root } = await render({ id: 'one', revision: 4 })
+  let refuse: (error: Error) => void = () => {}
+  saveNote.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+  await act(async () => {
+    current.autosave.onChange(doc('One'))
+    void current.autosave.flush()
+  })
+  await act(async () => current.autosave.onChange(doc('Two')))
+  saveNote.mockResolvedValue(5)
+  await hide()
+  expect(saveNote.mock.lastCall![2]).toEqual({ keepalive: true, lastSent: doc('One'), revision: 4 })
+
+  // "Two" got there first, so "One" is refused: nothing to ask about
+  await act(async () => refuse(new ApiError('changed', 409)))
+  expect(current.autosave.status).not.toBe('conflict')
+  await act(async () => root.unmount())
+  expect(saveNote).toHaveBeenCalledTimes(2)
+})
+
+it('a save refused after newer text was saved does not bring the older text back', async () => {
+  vi.useFakeTimers()
+  const { current, root } = await render({ id: 'one', revision: 4 })
+  let refuse: (error: Error) => void = () => {}
+  saveNote.mockImplementationOnce(() => new Promise((_, reject) => (refuse = reject)))
+  await edit(current, doc('Older'))
+  await act(async () => current.autosave.onChange(doc('Newer')))
+  await hide()
+  await act(async () => refuse(new ApiError('Too many', 429)))
+  await act(async () => vi.advanceTimersByTimeAsync(LIMIT_RETRY_DELAY))
+  expect(saveNote.mock.calls.map(([, { title }]) => title)).toEqual(['Older', 'Newer'])
+  expect(current.autosave.status).toBe('saved')
+  await act(async () => root.unmount())
+  vi.useRealTimers()
+})
+
+it('during a conflict the tab does not close without asking, and sends nothing', async () => {
+  const { current, root } = await render({ id: 'one', revision: 4 })
+  saveNote.mockRejectedValueOnce(new ApiError('changed', 409))
+  await act(async () => {
+    current.autosave.onChange(doc('Mine'))
+    await current.autosave.flush()
+  })
+  const closing = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+  expect(closing()).toBe(true)
+  await hide()
+  expect(saveNote).toHaveBeenCalledTimes(1)
+  await act(async () => current.autosave.discard())
+  expect(closing()).toBe(false)
+  await act(async () => root.unmount())
 })
 
 describe('a login that has ended', () => {

@@ -257,11 +257,27 @@ test('a note is shared from the landing page: read only first, then others write
 
   // The first page has not seen the friend's line: its next save does not replace it without asking
   await addLine(page, 'Too late')
-  const alert = note(page).getByRole('alert')
-  await expect(alert).toContainText('This note was changed somewhere else.')
-  await alert.getByRole('button', { name: 'Load that version' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'This note has changed' })
+  await expect(dialog).toBeVisible()
+  // Still typing, or Escape: nothing is picked
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Load the latest version' }).click()
   await expect(editor(page)).toContainText('From a friend')
   await expect(editor(page)).not.toContainText('Too late')
+
+  // Now the friend has not seen this page's line, and saves their own text over it
+  const mine = nextSave(page)
+  await addLine(page, 'From the owner')
+  await mine
+  await addLine(friend, 'Friend again')
+  const saveMine = friend.getByRole('button', { name: 'Save my version' })
+  await saveMine.click()
+  await expect(saveMine).toBeHidden()
+  await page.reload()
+  await expect(editor(page)).toContainText('Friend again')
+  await expect(editor(page)).not.toContainText('From the owner')
 
   // Sharing again after Private starts at Read only
   await page.getByRole('button', { name: 'Share' }).click()

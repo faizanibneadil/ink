@@ -123,14 +123,21 @@ test('a note changed since is not replaced: its writer picks which text stays', 
   await page.getByRole('link', { name: 'Sign in to save it' }).click()
   await login(page, writer)
   await page.waitForURL(`${BASE}/${id}`)
-  await expect(alert(page, 'changed somewhere else')).toBeVisible()
+  const changed = page.getByRole('alertdialog', { name: 'This note has changed' })
+  await expect(changed).toBeVisible()
+  const [latest] = await Promise.all([
+    page.context().waitForEvent('page'),
+    changed.getByRole('link', { name: 'See the latest version' }).click(),
+  ])
+  await expect(editor(latest)).toContainText('From the phone')
+  await latest.close()
   await expect(editor(page)).toContainText('from here')
   expect(await stored(id)).toContain('From the phone')
 
   const replaced = page.waitForResponse((res) => res.request().method() === 'PATCH' && res.ok())
-  await page.getByRole('button', { name: 'Keep mine' }).click()
+  await page.getByRole('button', { name: 'Save my version' }).click()
   await replaced
-  await expect(alert(page, 'changed somewhere else')).toHaveCount(0)
+  await expect(changed).toHaveCount(0)
   expect(await kept(page)).toEqual([])
   expect(await stored(id)).toContain('from here')
 })

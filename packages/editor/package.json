@@ -14,6 +14,7 @@
     "./editor": "./src/Editor.tsx",
     "./constants": "./src/constants.ts",
     "./note-title": "./src/note-title.ts",
+    "./text-hash": "./src/text-hash.ts",
     "./styles.css": "./src/styles.css"
   },
   "files": [
@@ -37,6 +38,10 @@
       "./note-title": {
         "types": "./dist/note-title.d.ts",
         "import": "./dist/note-title.js"
+      },
+      "./text-hash": {
+        "types": "./dist/text-hash.d.ts",
+        "import": "./dist/text-hash.js"
       },
       "./styles.css": "./dist/styles.css"
     }
