@@ -27,7 +27,7 @@ const query = async (target, sql, params = []) => {
   return body.result[0].results
 }
 const objectUrl = (target, key) => `${API}/r2/buckets/${target.bucket}/objects/${key.split('/').map(encodeURIComponent).join('/')}`
-const keyOf = (media) => media._objectkey || [media.prefix, media.filename].filter(Boolean).join('/')
+const keyOf = (media) => [media.prefix, media._objectkey, media.filename].filter(Boolean).join('/')
 
 const schema = BlockNoteSchema.create({ blockSpecs: { ...defaultBlockSpecs, codeBlock: createCodeBlockSpec({ defaultLanguage: 'text' }) } })
 /** As the editor saves it, without the empty paragraph it adds at the end. */
@@ -52,7 +52,8 @@ const ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 const newId = () => Array.from({ length: 11 }, () => ALPHABET[randomInt(62)]).join('')
 
 // --- Read and convert
-const notes = (await query(PRODUCTION, 'SELECT * FROM notes ORDER BY id')).map((note) => ({ ...note, note: JSON.parse(note.note) }))
+const productionNotes = await query(PRODUCTION, 'SELECT * FROM notes ORDER BY id')
+const notes = productionNotes.map((note) => ({ ...note, note: JSON.parse(note.note) }))
 const drawings = await renderDrawings(notes)
 for (const note of notes) {
   note.blocks = editorDocument(convertNote(note, drawings))
@@ -86,6 +87,10 @@ const media = mediaIds.length ? await query(PRODUCTION, `SELECT * FROM media WHE
 const previewMedia = await query(PREVIEW, 'SELECT id, filename, filesize FROM media')
 const twinOf = (file) => previewMedia.find((other) => other.filename === file.filename)
 for (const file of media) {
+  const object = await fetch(objectUrl(PRODUCTION, keyOf(file)), { headers })
+  assert.ok(object.ok, `image ${file.id}: ${object.status}`)
+  file.bytes = Buffer.from(await object.arrayBuffer())
+  assert.equal(file.bytes.length, file.filesize, `size of image ${file.id}`)
   const twin = twinOf(file)
   console.log(`  image ${file.id}: ${!twin ? 'to copy' : twin.filesize === file.filesize ? 'already there' : 'another file with this name is there'}`)
 }
@@ -102,10 +107,8 @@ for (const file of media) {
     newMediaId.set(file.id, twin.id)
     continue
   }
-  const object = await fetch(objectUrl(PRODUCTION, keyOf(file)), { headers })
-  assert.ok(object.ok, `image ${file.id}: ${object.status}`)
   const put = await fetch(objectUrl(PREVIEW, keyOf(file)), {
-    body: Buffer.from(await object.arrayBuffer()), headers: { ...headers, 'content-type': file.mime_type }, method: 'PUT',
+    body: file.bytes, headers: { ...headers, 'content-type': file.mime_type }, method: 'PUT',
   })
   assert.ok(put.ok, `image ${file.id}: ${put.status}`)
   // Folders are not copied
@@ -143,3 +146,5 @@ for (const note of notes) {
 }
 console.log(`done: ${same} of ${notes.length} notes in the preview are the converted production notes, ${skipped} skipped`)
 assert.equal(same + skipped, notes.length)
+assert.deepEqual(await query(PRODUCTION, 'SELECT * FROM notes ORDER BY id'), productionNotes, 'production changed while copying')
+console.log('production: the same as before')
