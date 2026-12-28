@@ -1,0 +1,27 @@
+# One-off, after ink-v2 is live on main: moves the preview database's notes to production
+# (apps/web/scripts/transfer-notes/transfer.mjs). `mode` holds `bookmark` (only the restore point), `check` (reads only) or `write`.
+name: Move preview notes to production
+on:
+  push:
+    branches: [claude/project-thread-wyq66s]
+    paths: [apps/web/scripts/transfer-notes/**, .github/workflows/transfer-notes.yml]
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    environment: preview
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore point of the production database
+        run: npx --yes wrangler@4 d1 time-travel info ink
+      - name: Transfer
+        run: |
+          mode=$(cat apps/web/scripts/transfer-notes/mode)
+          [ "$mode" = bookmark ] || node apps/web/scripts/transfer-notes/transfer.mjs "$mode"
