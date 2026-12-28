@@ -1,10 +1,14 @@
-import type { Metadata } from 'next'
-
 import { LoginForm } from '@/components/Frontend/LoginForm'
 import { getGoogleConfig } from '@/utilities/google-oauth'
+import { pageMetadata } from '@/utilities/page-metadata'
 import { safeNext } from '@/utilities/safe-next'
 
-export const metadata: Metadata = { title: 'Log in - Ink' }
+export const metadata = pageMetadata({
+  description: 'Log in to Ink to open your notes on any device.',
+  index: false,
+  path: '/login',
+  title: 'Log in | Ink',
+})
 
 /**
  * The website's login page: username and password (`POST /api/users/login`), and "Continue with Google" when the

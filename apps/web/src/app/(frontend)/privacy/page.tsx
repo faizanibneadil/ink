@@ -1,15 +1,16 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { InfoPage } from '@/components/Frontend/InfoPage'
+import { pageMetadata } from '@/utilities/page-metadata'
 
 // The logo and the Google secrets are read per request, like on the landing page
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   description: 'What Ink stores, who can see it, and how cookies and ads work on Ink.',
+  path: '/privacy',
   title: 'Privacy | Ink',
-}
+})
 
 /**
  * Keep this true: change it with what the site stores (collections, cookies, browser storage) and who gets it. What it must say
@@ -32,7 +33,8 @@ export default function PrivacyPage() {
         </li>
         <li>
           A new note is private. A Link note can be opened by anyone who has its link. A Public note
-          can be opened by everyone and is listed in Ink’s search.
+          can be opened by everyone, is listed in Ink’s search, and may show up in search engines
+          such as Google.
         </li>
         <li>
           Notes are not end-to-end encrypted. The people who run Ink are able to open them, for

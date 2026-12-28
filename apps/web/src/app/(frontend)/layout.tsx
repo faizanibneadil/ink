@@ -10,9 +10,13 @@ import './styles.css'
 
 import { SessionProvider } from '@/components/Frontend/SessionProvider'
 import { THEME_STORAGE_KEY } from '@/constants'
+import { getSiteSettings } from '@/utilities/getSiteSettings'
+import { getSiteUrl } from '@/utilities/site-url'
 
-export const metadata: Metadata = {
-  title: 'Ink',
+/** What every page shares: the address its paths belong to, and the site icon from the Settings global. */
+export const generateMetadata = async (): Promise<Metadata> => {
+  const [{ icon }, url] = await Promise.all([getSiteSettings(), getSiteUrl()])
+  return { icons: icon?.url ?? '/favicon.ico', metadataBase: new URL(url), title: 'Ink' }
 }
 
 // `resizes-content`: on phones the on-screen keyboard shrinks the page, so the note editor's menus stay above it

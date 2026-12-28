@@ -1,15 +1,16 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { InfoPage } from '@/components/Frontend/InfoPage'
+import { pageMetadata } from '@/utilities/page-metadata'
 
 // The logo and the Google secrets are read per request, like on the landing page
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   description: 'What Ink is, who makes it and how it is paid for.',
+  path: '/about',
   title: 'About | Ink',
-}
+})
 
 export default function AboutPage() {
   return (

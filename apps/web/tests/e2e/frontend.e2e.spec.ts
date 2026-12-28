@@ -40,7 +40,7 @@ test.describe('Frontend', () => {
     const response = await page.goto(BASE)
 
     expect(response?.status()).toBe(200)
-    await expect(page).toHaveTitle('Ink')
+    await expect(page).toHaveTitle('Ink: free online notepad, no account needed')
     await expect(page.locator('.bn-editor')).toBeVisible()
     await expect(page.locator('#sidebar')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Your notes' })).toHaveCount(0)
