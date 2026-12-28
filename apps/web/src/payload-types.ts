@@ -379,16 +379,9 @@ export interface Note {
     | number
     | boolean
     | null;
-  slug?: string | null;
   visibility?: ('private' | 'link' | 'public') | null;
   sharedAccess?: ('read' | 'write') | null;
   revision?: number | null;
-  cover?: (number | null) | Media;
-  /**
-   * Vertical position of the cover photo, 0 (top) to 100 (bottom).
-   */
-  coverPosition?: number | null;
-  icon?: (number | null) | Media;
   owner?: (number | null) | User;
   secret?: string | null;
   createdBy?: {
@@ -622,13 +615,9 @@ export interface NotesSelect<T extends boolean = true> {
   id?: T;
   title?: T;
   content?: T;
-  slug?: T;
   visibility?: T;
   sharedAccess?: T;
   revision?: T;
-  cover?: T;
-  coverPosition?: T;
-  icon?: T;
   owner?: T;
   secret?: T;
   createdBy?: T;

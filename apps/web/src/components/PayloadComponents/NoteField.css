@@ -1,0 +1,54 @@
+/*
+ * Tailwind and the shadcn theme for the note editor in the Payload admin (NoteField.tsx), and only for it: everything
+ * is under .note-field, without Tailwind's page-wide reset, so the rest of the admin keeps Payload's look.
+ */
+@layer payload-default, payload, base, utilities;
+
+/* `reference`: no variables on :root, where --color-border and --font-mono are Payload's own */
+@import 'tailwindcss/theme.css' theme(inline reference);
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '../../app/theme-colors.css';
+@import '../../app/theme.css' theme(inline reference);
+@import '@ink/editor/styles.css';
+@source "../../../../../packages/editor/src";
+@source "../../../../../packages/editor/node_modules/@blocknote/shadcn";
+@source "../../../../../packages/ui/src";
+
+.note-field {
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Source Sans 3 Variable', ui-sans-serif, system-ui, sans-serif;
+
+  @tailwind utilities;
+}
+
+/* What the editor needs of Tailwind's reset */
+@layer base {
+  .note-field :where(*, ::before, ::after) {
+    box-sizing: border-box;
+    border: 0 solid var(--border);
+  }
+
+  .note-field :where(button, input) {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+
+  .note-field :where(svg) {
+    display: block;
+  }
+}
+
+.note-field .bn-container {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+.note-field .bn-container .bn-editor {
+  min-height: 20rem;
+  padding-block: 1rem;
+}

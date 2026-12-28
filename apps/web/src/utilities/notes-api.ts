@@ -74,12 +74,10 @@ export const login = async (username: string, password: string) => {
   }
 }
 
-/** Changes a note's settings (who can see it and write in it, its cover and icon), as its owner, an admin or the guest who made it. */
+/** Changes a note's settings (who can see it and write in it), as its owner, an admin or the guest who made it. */
 export const updateNote = async (
   id: string,
   data: {
-    cover?: number
-    icon?: number
     sharedAccess?: NoteSharedAccess
     visibility?: NoteVisibility
   },
@@ -91,17 +89,6 @@ export const updateNote = async (
     method: 'PATCH',
   })
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
-}
-
-/** Uploads a picture to the Media collection, as a logged-in user. */
-export const uploadImage = async (image: Blob, { alt, name }: { alt: string; name: string }) => {
-  const body = new FormData()
-  body.append('_payload', JSON.stringify({ alt }))
-  body.append('file', image, name)
-  const res = await fetch('/api/media?depth=0', { body, method: 'POST' })
-  if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't upload the image"), res.status)
-  const { doc } = (await res.json()) as { doc: { id: number; url: string } }
-  return doc
 }
 
 export const logout = async () => {

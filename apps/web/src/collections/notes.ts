@@ -1,19 +1,13 @@
+import { noteTitleFrom } from '@ink/editor/note-title'
 import {
   APIError,
   type CollectionAfterChangeHook,
   type CollectionBeforeChangeHook,
-  type CollectionBeforeReadHook,
-  type CollectionBeforeValidateHook,
   type CollectionConfig,
   type FieldAccess,
-  type PayloadRequest,
 } from 'payload'
 
 import {
-  ACCEPTED_IMAGE_TYPES,
-  COVER_POSITION_DEFAULT,
-  COVER_POSITION_MAX,
-  COVER_POSITION_MIN,
   NOTE_CONTENT_MAX_BYTES,
   NOTE_CONTENT_TOO_LARGE_MESSAGE,
   NOTE_SHARED_ACCESS,
@@ -38,12 +32,6 @@ import {
 import { noteBySecretEndpoint } from './note-by-secret'
 import { claimNotesEndpoint } from './note-claim'
 import { isAdminUser } from './Users'
-
-/**
- * Only images the Media collection accepts can be a note's cover or icon (checked by Payload on the server too, not
- * only in the picker). An exact list, not "image/*": an SVG uploaded before Media was limited to images stays refused.
- */
-const imagesOnly = { mimeType: { in: [...ACCEPTED_IMAGE_TYPES] } }
 
 /**
  * A note's content is BlockNote's document (`editor.document`): an array of blocks, at most NOTE_CONTENT_MAX_BYTES of
@@ -90,26 +78,16 @@ const ownerOrGuestSecret: CollectionBeforeChangeHook = ({
   return data
 }
 
-/** Opens a note's own cover and icon for the rest of the request (Media's `read` access). */
-const openNoteImages = (req: PayloadRequest, note: { cover?: unknown; icon?: unknown } | undefined) => {
-  const ids = [note?.cover, note?.icon]
-    .map((media) => (media && typeof media === 'object' && 'id' in media ? media.id : media))
-    .filter(Boolean)
-  req.context.noteImages = [...((req.context.noteImages as unknown[] | undefined) ?? []), ...ids]
-}
-
-/** Whoever may read a note sees its cover and icon. */
-const showNoteImages: CollectionBeforeReadHook = ({ doc, req }) => {
-  openNoteImages(req, doc)
-  return doc
-}
-
 /**
- * A user can only put their own uploads on a note (Media's `read` access, which checks the cover and icon on every
- * save), but the ones already there stay valid, e.g. a cover an admin picked for them.
+ * The title follows the text's first block when a save changes the text and not the title, as the admin's does (its
+ * form has no title). The website sends both.
  */
-const keepNoteImages: CollectionBeforeValidateHook = ({ data, originalDoc, req }) => {
-  openNoteImages(req, originalDoc)
+const titleFromContent: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+  const changed =
+    JSON.stringify(data.content ?? null) !== JSON.stringify(originalDoc?.content ?? null)
+  if (changed && (data.title || null) === (originalDoc?.title || null)) {
+    data.title = noteTitleFrom(data.content)
+  }
   return data
 }
 
@@ -150,8 +128,6 @@ export const Notes: CollectionConfig = {
     // The title comes from the note's first block (set by the website on every save); notes without one show their id
     useAsTitle: 'title',
     defaultColumns: ['title', 'id', 'owner', 'updatedAt'],
-    // Grid / card views show the note's icon
-    useAsThumbnail: 'icon',
   },
   /*
    * Rules in ./note-access.ts. Anyone can create a note; a visitor who is not logged in creates a guest note.
@@ -171,9 +147,7 @@ export const Notes: CollectionConfig = {
   endpoints: [claimNotesEndpoint, noteBySecretEndpoint],
   hooks: {
     afterChange: [returnNewSecret],
-    beforeChange: [ownerOrGuestSecret, countRevision],
-    beforeRead: [showNoteImages],
-    beforeValidate: [keepNoteImages],
+    beforeChange: [ownerOrGuestSecret, titleFromContent, countRevision],
   },
   versions: false,
   fields: [
@@ -192,21 +166,24 @@ export const Notes: CollectionConfig = {
       admin: { hidden: true },
     },
     {
-      // Set by the website from the note's first block on every save ("Untitled" when it is empty).
+      // The note's first block, set on every save of its text ("Untitled" when it is empty): by the website, or by
+      // titleFromContent. Not shown in the admin's form; `disabled.field` or `hidden` would drop it from the list too.
       name: 'title',
       type: 'text',
       maxLength: NOTE_TITLE_MAX_LENGTH,
+      admin: { disabled: { bulkEdit: true }, style: { display: 'none' } },
     },
     {
       // BlockNote's document (the array from `editor.document`), written by the website's note page. Hidden from the
-      // admin's edit view, which shows the `note` placeholder below instead.
+      // admin's edit view, which shows it in the note editor (the `note` field below) instead.
       name: 'content',
       type: 'json',
       validate: validateContent,
       admin: { hidden: true },
     },
     {
-      // UI field: shows a component in the admin, stores nothing (src/components/PayloadComponents/NoteField.tsx)
+      // UI field: the note editor on `content` in the admin, stores nothing itself
+      // (src/components/PayloadComponents/NoteField.tsx)
       type: 'ui',
       name: 'note',
       admin: {
@@ -214,15 +191,6 @@ export const Notes: CollectionConfig = {
           Field: '@/components/PayloadComponents/NoteField#NoteField',
         },
       },
-    },
-    {
-      // The note's address before ids were short texts, `/<slug>`: links people have still lead to the note
-      // (src/app/(frontend)/[noteId]/page.tsx). Kept as it was; new notes have none.
-      name: 'slug',
-      type: 'text',
-      unique: true,
-      access: { create: () => false, update: () => false },
-      admin: { hidden: true },
     },
     {
       // "Who can see" in Share, for everyone who may change the note: no account needed, a guest shares too.
@@ -250,37 +218,6 @@ export const Notes: CollectionConfig = {
       defaultValue: 0,
       access: { create: () => false, update: () => false },
       admin: { hidden: true },
-    },
-    {
-      // Page header: wide cover photo + icon
-      name: 'cover',
-      type: 'upload',
-      relationTo: 'media',
-      filterOptions: imagesOnly,
-      access: { update: managesNote },
-      admin: { position: 'sidebar' },
-    },
-    {
-      // Vertical position of the cover photo (CSS `object-position: center <n>%`), set by "Reposition"
-      name: 'coverPosition',
-      type: 'number',
-      defaultValue: COVER_POSITION_DEFAULT,
-      min: COVER_POSITION_MIN,
-      max: COVER_POSITION_MAX,
-      access: { update: managesNote },
-      admin: {
-        position: 'sidebar',
-        description: 'Vertical position of the cover photo, 0 (top) to 100 (bottom).',
-        step: 1,
-      },
-    },
-    {
-      name: 'icon',
-      type: 'upload',
-      relationTo: 'media',
-      filterOptions: imagesOnly,
-      access: { update: managesNote },
-      admin: { position: 'sidebar' },
     },
     {
       // Set on the server only (src/collections/note-access.ts); only an admin may change it.

@@ -21,30 +21,20 @@ const html = async (request: APIRequestContext, path: string) => {
 }
 
 test('no note may be in search engines, and its page tells nothing of it', async ({ request }) => {
-  const cover = await seed.media(FIXTURE_IMAGES.cover, `Seo cover ${RUN}`)
+  const image = await seed.media(FIXTURE_IMAGES.icon, `Seo image ${RUN}`)
   const sitemap = await (await request.get(`${BASE}/sitemap.xml`)).text()
   for (const visibility of ['private', 'link', 'public'] as const) {
-    const slug = `seo-${visibility}-${RUN}`
-    const { id } = await seed.note(`Seo ${visibility} ${RUN}`, {
-      cover: cover.id,
-      slug,
-      visibility,
-    })
+    const { id } = await seed.note(`Seo ${visibility} ${RUN}`, { visibility })
     const { body, head } = await html(request, `/${id}`)
     expect(head).toContain(NOINDEX)
     expect(head).toContain('<title>Note | Ink</title>')
     expect(head).not.toContain('og:')
     expect(body).not.toContain(`Seo ${visibility}`)
-    expect(body).not.toContain(cover.filename!)
-
-    const old = await request.get(`${BASE}/${slug}`, { maxRedirects: 0 })
-    expect(old.status()).toBe(308)
-    expect(old.headers().location).toContain(`/${id}`)
     const data = await request.get(`${BASE}/api/notes/${id}`)
     expect(data.headers()['x-robots-tag']).toBe('noindex')
   }
   expect((await request.get(`${BASE}/AAAAAAAAAAA`)).status()).toBe(404)
-  expect((await request.get(new URL(cover.url!, BASE).href)).headers()['x-robots-tag']).toBe(
+  expect((await request.get(new URL(image.url!, BASE).href)).headers()['x-robots-tag']).toBe(
     'noindex',
   )
   expect(sitemap.match(/<loc>[^<]*/g)).toEqual(

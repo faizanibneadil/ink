@@ -19,7 +19,7 @@ export {
 /* ---------------------------------------------------------------- Media */
 
 /**
- * Image types the Media collection accepts (and a note's cover / icon may point to).
+ * Image types the Media collection accepts.
  * Images only: no SVG (it can carry scripts and is served from this site), no other files. This applies to everyone,
  * admins included, and to every way in (REST, the admin UI, the local API, the Worker).
  */
@@ -36,15 +36,7 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 
 export const TOO_LARGE_MESSAGE = 'This image is too large. The maximum is 10 MB.'
 
-/** Note fields that point to a media file (the page header, src/collections/notes.ts). */
-export const NOTE_MEDIA_FIELDS = ['cover', 'icon'] as const
-
 /* ---------------------------------------------------------------- Notes */
-
-/** Cover photo position (`notes.coverPosition`): percent from the top, used as `object-position: center <n>%`. */
-export const COVER_POSITION_MIN = 0
-export const COVER_POSITION_MAX = 100
-export const COVER_POSITION_DEFAULT = 50
 
 /** Longest note slug (notes' addresses before short ids), including the `-N` suffix Payload adds when a slug is already taken. */
 export const NOTE_SLUG_MAX_LENGTH = 60

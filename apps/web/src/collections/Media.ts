@@ -1,32 +1,12 @@
-import type { Access, AccessResult, CollectionAfterDeleteHook, CollectionBeforeOperationHook, CollectionConfig } from 'payload'
+import type { Access, AccessResult, CollectionBeforeOperationHook, CollectionConfig } from 'payload'
 
 import { createFolderField, createTagField, ValidationError } from 'payload'
 
-import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, NOTE_MEDIA_FIELDS, TOO_LARGE_MESSAGE } from '@/constants'
+import { ACCEPTED_IMAGE_TYPES, MAX_IMAGE_BYTES, TOO_LARGE_MESSAGE } from '@/constants'
 
 import { isAdminUser } from './Users'
 
 const adminOnly: Access = ({ req }) => isAdminUser(req.user)
-
-/**
- * A deleted file is no longer a note's cover / icon. On D1 the foreign key (`ON DELETE set null`) already does this;
- * local SQLite does not enforce foreign keys, so without this hook a note would keep the id of a file that is gone.
- * The fields are independent, so their updates run concurrently instead of one after the other.
- */
-const clearNoteReferences: CollectionAfterDeleteHook = async ({ id, req }) => {
-  await Promise.all(
-    NOTE_MEDIA_FIELDS.map((field) =>
-      req.payload.update({
-        collection: 'notes',
-        data: { [field]: null },
-        depth: 0,
-        overrideAccess: true,
-        req,
-        where: { [field]: { equals: id } },
-      }),
-    ),
-  )
-}
 
 /**
  * Refuses files over 10 MB on every create / update that carries a file (REST, admin, local API), before anything is
@@ -45,22 +25,18 @@ const limitFileSize: CollectionBeforeOperationHook = ({ args, req }) => {
 export const Media: CollectionConfig = {
   slug: 'media',
   hooks: {
-    afterDelete: [clearNoteReferences],
     beforeOperation: [limitFileSize],
   },
   /*
-   * The files themselves are open to anyone who has their address (note covers and icons, the site's logo). The list of
-   * them is not, it would show the pictures of Private notes: a user finds only the files they uploaded, and
-   * `noteImages` in the request's context opens the cover and icon of the notes it reads, by id (./notes.ts). Users
-   * upload (the default for `create`); only admins change or delete a file.
+   * The files themselves are open to anyone who has their address (the site's logo and icon). The list of them is
+   * not: a user finds only the files they uploaded. Users upload (the default for `create`); only admins change or
+   * delete a file.
    */
   access: {
     delete: adminOnly,
     read: ({ isReadingStaticFile, req }): AccessResult => {
       if (isReadingStaticFile || isAdminUser(req.user)) return true
-      const noteImages = { id: { in: (req.context?.noteImages as number[] | undefined) ?? [] } }
-      if (!req.user) return noteImages.id.in.length > 0 && noteImages
-      return { or: [{ 'createdBy.value': { equals: req.user.id } }, noteImages] }
+      return req.user ? { 'createdBy.value': { equals: req.user.id } } : false
     },
     update: adminOnly,
   },
