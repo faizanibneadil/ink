@@ -88,6 +88,27 @@ export const NoteCanvas = ({
           <AlertButton onClick={retry}>Retry</AlertButton>
         </div>
       )}
+      {status === 'limited' && (
+        <div
+          className="sticky bottom-4 z-10 flex items-center gap-x-3 self-start rounded-[12px] border border-border bg-background py-1 pr-2 pl-4"
+          role="alert"
+        >
+          <span className="py-2">
+            Too many saves in a short time. Keep this page open: your text saves by itself in about a
+            minute.
+          </span>
+          <AlertButton onClick={retry}>Retry</AlertButton>
+        </div>
+      )}
+      {status === 'too-large' && (
+        <div
+          className="sticky bottom-4 z-10 self-start rounded-[12px] border border-border bg-background px-4 py-3"
+          role="alert"
+        >
+          <span className="text-destructive">This note is over 1 MB, so your last changes are not saved.</span>{' '}
+          Make it shorter, or move part of it to a new note.
+        </div>
+      )}
       {status === 'signed-out' && (
         <div
           className="sticky bottom-4 z-10 flex flex-wrap items-center gap-x-3 self-start rounded-[12px] border border-border bg-background py-1 pr-2 pl-4"

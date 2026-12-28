@@ -10,6 +10,8 @@ export {
   GUEST_NOTES_STORAGE_KEY,
   INK_URL,
   NOTE_CLAIM_MAX,
+  NOTE_CONTENT_MAX_BYTES,
+  NOTE_CONTENT_TOO_LARGE_MESSAGE,
   NOTE_SECRET_HEADER,
   NOTE_TITLE_MAX_LENGTH,
   NOTE_UNTITLED,
@@ -57,15 +59,6 @@ export type NoteSharedAccess = (typeof NOTE_SHARED_ACCESS)[number]
 
 /** A guest note's secret: 20 random bytes as 40 lowercase hex characters. */
 export const NOTE_SECRET_BYTES = 20
-
-/**
- * Largest note content (`notes.content`, BlockNote's document as JSON): 512 KB of UTF-8, well under D1's 2 MB per
- * row, so one note cannot fill a row.
- */
-export const NOTE_CONTENT_MAX_BYTES = 512 * 1024
-
-export const NOTE_CONTENT_TOO_LARGE_MESSAGE =
-  'This note is too large to save. The maximum is 512 KB.'
 
 /* ---------------------------------------------------------------- Users */
 
