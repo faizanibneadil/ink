@@ -67,7 +67,7 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
 Nothing to set up: type `/diagram`, or paste a ` ```mermaid ` block. Clicking a diagram opens its
 [Mermaid](https://mermaid.js.org) source. It is BlockNote's
 [diagram block](https://www.blocknotejs.org/docs/features/blocks/diagrams), saved in the note as that source
-(`{ type: 'diagram', content: 'graph TD ...' }`) and drawn in the browser, in your shadcn theme's colours.
+and drawn in the browser, in your shadcn theme's colours. Pictures from other sites (`A@{ img: ... }`) are not loaded.
 
 ### Notes in a user's account
 

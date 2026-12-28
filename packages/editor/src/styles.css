@@ -51,6 +51,19 @@
   color: var(--shiki-dark);
 }
 
+/* A diagram: its own size, in the middle. A wider one scrolls sideways, as a table does: shrunk to a phone's width
+   (Pele's inline max-width) its text would be too small to read */
+.note-editor.bn-container .note-diagram {
+  width: 100%;
+  min-width: 0;
+}
+
+.note-editor.bn-container .note-diagram svg.pele {
+  display: block;
+  max-width: none !important;
+  margin-inline: auto;
+}
+
 /* Pie and other charts in a diagram: BlockNote's text colours, which are readable in both themes. It would take the
    site's --chart-1 to --chart-5, shadcn's greys by default: white labels on light grey */
 .note-editor.bn-container {

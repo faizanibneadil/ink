@@ -11,13 +11,8 @@ import {
   type PartialBlock,
 } from '@blocknote/core'
 import { filterSuggestionItems } from '@blocknote/core/extensions'
+import { getDiagramSlashMenuItems } from '@blocknote/diagram-block'
 import {
-  createReactDiagramBlockSpec,
-  getDiagramBlockTypeSelectItems,
-  getDiagramSlashMenuItems,
-} from '@blocknote/diagram-block'
-import {
-  blockTypeSelectItems,
   FormattingToolbar,
   FormattingToolbarController,
   getDefaultReactSlashMenuItems,
@@ -34,6 +29,7 @@ import { BlockNoteView } from '@blocknote/shadcn'
 import { TextTIcon } from '@phosphor-icons/react'
 
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+import { createDiagramBlock } from './DiagramBlock'
 import { Font, NOTE_FONTS } from './editor-fonts'
 import { NoteToolbar, type NoteWidth } from './NoteToolbar'
 import { TableExtendButton } from './TableExtendButton'
@@ -56,29 +52,15 @@ const fileBlockSpecs = () => {
   return specs
 }
 
-/**
- * BlockNote's diagram block, without its request to colour the source as "mermaid": the code highlighter (CodeBlock.tsx)
- * does not have that language and throws, which would also leave every code block below the diagram uncoloured.
- */
-const diagramBlockSpec = (): ReturnType<typeof createReactDiagramBlockSpec> => {
-  const spec = createReactDiagramBlockSpec()
-  const { meta } = spec.implementation
-  return {
-    ...spec,
-    implementation: { ...spec.implementation, meta: { ...meta, highlight: undefined } },
-  }
-}
-
 /*
- * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), BlockNote's diagram
- * block (Mermaid source, drawn by Pele, which loads when a note first shows a diagram), and BlockNote's default styles
- * plus the Font style (editor-fonts.tsx)
+ * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), a diagram block
+ * (DiagramBlock.tsx), and BlockNote's default styles plus the Font style (editor-fonts.tsx)
  */
 const schema = BlockNoteSchema.create({
   blockSpecs: {
     ...fileBlockSpecs(),
     codeBlock: createShadcnCodeBlock(),
-    diagram: diagramBlockSpec(),
+    diagram: createDiagramBlock(),
   },
   styleSpecs: { ...defaultStyleSpecs, font: Font },
 })
@@ -224,10 +206,7 @@ export const Editor = ({
       <FormattingToolbarController
         formattingToolbar={() => (
           <FormattingToolbar>
-            {getFormattingToolbarItems([
-              ...blockTypeSelectItems(editor),
-              ...getDiagramBlockTypeSelectItems(editor),
-            ]).filter(({ key }) => key !== 'replaceFileButton')}
+            {getFormattingToolbarItems().filter(({ key }) => key !== 'replaceFileButton')}
             <FontSelect key="fontSelect" />
           </FormattingToolbar>
         )}
