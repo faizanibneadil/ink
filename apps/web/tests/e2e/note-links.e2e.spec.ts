@@ -92,9 +92,34 @@ test('a user finds a note by its title and links to it', async ({ context, page 
   await page.goto(`${BASE}/${id}`)
   // The link is saved, and shows the note's title of today
   await expect(noteLink(page)).toHaveText('Trees')
+  await editor(page).focus()
   const [opened] = await Promise.all([context.waitForEvent('page'), noteLink(page).click()])
   await expect(opened).toHaveURL(`${BASE}/${target.id}`)
   await expect(editor(opened)).toContainText('Trees')
+  await expect(editor(page)).toBeFocused()
+})
+
+test('Enter picks the first note: while the search is still loading, and before anything is searched', async ({
+  page,
+}) => {
+  await seed.note('Slow sorting', { owner: writerId, visibility: 'private' })
+  await openNote(page, [text('See')])
+  await page.route(/\/api\/notes\?.*slow/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    await route.continue()
+  })
+  await page.keyboard.type(' #slow')
+  await expect(options(page)).toHaveCount(0)
+  await page.keyboard.press('Enter')
+  await expect(search(page)).toBeFocused()
+  await expect(noteLink(page)).toHaveText('Slow sorting')
+  await expect(editor(page)).toBeFocused()
+
+  await page.keyboard.type('#')
+  await expect(options(page).first()).toHaveAttribute('data-highlighted')
+  const first = await options(page).first().textContent()
+  await page.keyboard.press('Enter')
+  await expect(noteLink(page)).toHaveText(['Slow sorting', first!])
 })
 
 test('the list loads as it is scrolled, with only the rows on screen in the page', async ({ page }) => {
@@ -151,6 +176,30 @@ test('# still makes headings, and is text when nothing is picked', async ({ page
   await expect(search(page)).toHaveCount(0)
   await page.keyboard.type('done')
   await expect(editor(page)).toContainText('C# and #todo later done')
+})
+
+test('# opens the list over selected text, but not in inline code', async ({ page }) => {
+  const code = { styles: { code: true }, text: 'npm', type: 'text' }
+  await openNote(page, [text('old'), { content: [code], type: 'paragraph' }])
+  await page.keyboard.press('Shift+Home')
+  await page.keyboard.type('#lesson 75')
+  await expect(options(page)).toHaveText(['Lesson 75'])
+  await page.keyboard.press('Enter')
+  await expect(editor(page).getByRole('paragraph').first()).toHaveText('Lesson 75 ')
+
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await page.keyboard.type(' #todo')
+  await expect(editor(page).locator('code')).toHaveText('npm #todo')
+  await expect(search(page)).toHaveCount(0)
+})
+
+test('a link with a broken title or id does not break the note', async ({ page }) => {
+  const link = (noteId: string, title: unknown) => ({ props: { noteId, title }, type: 'noteLink' })
+  const links = [link('__proto__', { a: 1 }), link('constructor', 'Old')]
+  await openNote(page, [text('Before'), { content: links, type: 'paragraph' }])
+  await expect(editor(page)).toContainText('Before')
+  await expect(noteLink(page)).toHaveText(['Untitled', 'Old'])
 })
 
 test("a guest links to a note of this browser's list", async ({ page }) => {
