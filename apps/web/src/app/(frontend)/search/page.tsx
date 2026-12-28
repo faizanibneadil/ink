@@ -1,4 +1,3 @@
-import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { NoteCard } from '@/components/Frontend/NoteCard'
@@ -30,17 +29,13 @@ const searchOf = async ({ searchParams }: Props) => {
   }
 }
 
-/** Search engines may show the list of all Public notes, not the results for some words (any words make a page). */
-export const generateMetadata = async (props: Props): Promise<Metadata> => {
-  const { page, query } = await searchOf(props)
-  const { notes } = await findPublicNotes(query, page)
-  return pageMetadata({
-    description: 'Read the notes people made public on Ink, and search them by title.',
-    index: !query && notes.length > 0,
-    path: page > 1 ? `/search?page=${page}` : '/search',
-    title: `Search public notes${page > 1 ? `, page ${page}` : ''} | Ink`,
-  })
-}
+/** Never in search engines: the page is a list of notes, and no note may be there. */
+export const metadata = pageMetadata({
+  description: 'Read the notes people made public on Ink, and search them by title.',
+  index: false,
+  path: '/search',
+  title: 'Search public notes | Ink',
+})
 
 /** The search page, `/search?q=<words>`: a card for each Public note whose title has every word. */
 export default async function SearchPage(props: Props) {

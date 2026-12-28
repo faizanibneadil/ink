@@ -47,7 +47,7 @@ const describe = ({ sharedAccess, visibility }: Sharing) => {
   const can = sharedAccess === 'write' ? 'read and change it' : 'read it'
   return visibility === 'link'
     ? `Anyone who has the link can ${can}. It does not appear in search.`
-    : `Anyone can find this note in search, also on Google, and ${can}.`
+    : `Anyone can find this note in Ink’s search, and ${can}.`
 }
 
 /**

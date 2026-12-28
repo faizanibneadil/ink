@@ -3,8 +3,8 @@ import { type APIRequestContext, expect, test } from '@playwright/test'
 import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
 
 /*
- * What search engines and link previews are told, in the HTML the server sends (no scripts): only Public notes may be
- * found, and nothing of a Link or Private note is given away.
+ * What search engines and link previews are told, in the HTML the server sends (no scripts): the site's own pages may
+ * be found, and no note, whether Private, Link or Public.
  */
 
 const BASE = 'http://localhost:3000'
@@ -20,43 +20,42 @@ const html = async (request: APIRequestContext, path: string) => {
   return { body, head: body.slice(0, body.indexOf('</head>')) }
 }
 
-test('only a Public note may be in search engines, with its title and cover', async ({ request }) => {
+test('no note may be in search engines, and its page tells nothing of it', async ({ request }) => {
   const cover = await seed.media(FIXTURE_IMAGES.cover, `Seo cover ${RUN}`)
-  const notes = Object.fromEntries(
-    await Promise.all(
-      (['private', 'link', 'public'] as const).map(async (visibility) => [
-        visibility,
-        await seed.note(`Seo ${visibility} ${RUN}`, { cover: cover.id, slug: `seo-${visibility}-${RUN}`, visibility }),
-      ]),
-    ),
-  )
   const sitemap = await (await request.get(`${BASE}/sitemap.xml`)).text()
-
-  const open = await html(request, `/${notes.public.id}`)
-  expect(open.head).toContain(`<title>Seo public ${RUN} | Ink</title>`)
-  expect(open.head).toContain(`<link rel="canonical" href="${BASE}/${notes.public.id}"/>`)
-  expect(open.head).toContain(`<meta property="og:image" content="${new URL(cover.url!, BASE).href}"/>`)
-  expect(open.body).not.toContain(NOINDEX)
-  expect(sitemap).toContain(`${BASE}/${notes.public.id}<`)
-
-  for (const visibility of ['private', 'link']) {
-    const { body, head } = await html(request, `/${notes[visibility].id}`)
+  for (const visibility of ['private', 'link', 'public'] as const) {
+    const slug = `seo-${visibility}-${RUN}`
+    const { id } = await seed.note(`Seo ${visibility} ${RUN}`, {
+      cover: cover.id,
+      slug,
+      visibility,
+    })
+    const { body, head } = await html(request, `/${id}`)
     expect(head).toContain(NOINDEX)
+    expect(head).toContain('<title>Note | Ink</title>')
+    expect(head).not.toContain('og:')
     expect(body).not.toContain(`Seo ${visibility}`)
     expect(body).not.toContain(cover.filename!)
-    expect(sitemap).not.toContain(notes[visibility].id)
-  }
 
-  const old = await request.get(`${BASE}/seo-public-${RUN}`, { maxRedirects: 0 })
-  expect(old.status()).toBe(308)
-  expect(old.headers().location).toContain(`/${notes.public.id}`)
-  const data = await request.get(`${BASE}/api/notes/${notes.link.id}`)
-  expect(data.headers()['x-robots-tag']).toBe('noindex')
+    const old = await request.get(`${BASE}/${slug}`, { maxRedirects: 0 })
+    expect(old.status()).toBe(308)
+    expect(old.headers().location).toContain(`/${id}`)
+    const data = await request.get(`${BASE}/api/notes/${id}`)
+    expect(data.headers()['x-robots-tag']).toBe('noindex')
+  }
+  expect((await request.get(`${BASE}/AAAAAAAAAAA`)).status()).toBe(404)
+  expect((await request.get(new URL(cover.url!, BASE).href)).headers()['x-robots-tag']).toBe(
+    'noindex',
+  )
+  expect(sitemap.match(/<loc>[^<]*/g)).toEqual(
+    ['/', '/about', '/privacy', '/terms'].map((path) => `<loc>${BASE}${path}`),
+  )
 })
 
-test('the site’s own pages: one address, a share picture, an icon; results and login stay out', async ({ request }) => {
-  await seed.note(`Seo listed ${RUN}`, { visibility: 'public' })
-  for (const path of ['/', '/about', '/privacy', '/terms', '/search']) {
+test('the site’s own pages: one address, a share picture, an icon; search and login stay out', async ({
+  request,
+}) => {
+  for (const path of ['/', '/about', '/privacy', '/terms']) {
     const { body, head } = await html(request, path)
     expect(head).toContain(`<link rel="canonical" href="${BASE}${path === '/' ? '' : path}"/>`)
     expect(head).toContain(`<meta property="og:image" content="${BASE}/og.png"/>`)
@@ -66,14 +65,16 @@ test('the site’s own pages: one address, a share picture, an icon; results and
     expect(body).not.toContain(NOINDEX)
   }
   expect((await html(request, '/')).body).toContain('"@type":"WebSite"')
-  for (const path of ['/login', '/search?q=anything', '/search?page=900']) {
+  for (const path of ['/login', '/search', '/search?q=anything']) {
     expect((await html(request, path)).head).toContain(NOINDEX)
   }
 
   for (const path of ['/og.png', '/favicon.ico']) {
     expect((await request.get(`${BASE}${path}`)).status()).toBe(200)
   }
-  expect(await (await request.get(`${BASE}/robots.txt`)).text()).toContain(`Sitemap: ${BASE}/sitemap.xml`)
+  expect(await (await request.get(`${BASE}/robots.txt`)).text()).toContain(
+    `Sitemap: ${BASE}/sitemap.xml`,
+  )
   expect((await request.get(BASE)).headers()['critical-ch']).toBeUndefined()
   expect((await request.get(`${BASE}/payload/login`)).headers()['critical-ch']).toBeDefined()
 })
