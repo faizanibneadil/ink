@@ -44,6 +44,7 @@ export {
   type UnsavedNote,
 } from './unsaved-notes'
 export {
+  LIMIT_RETRY_DELAY,
   type NoteAutosaveOptions,
   SAVE_DELAY,
   type SavedNote,

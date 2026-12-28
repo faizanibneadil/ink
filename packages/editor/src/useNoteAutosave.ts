@@ -3,21 +3,37 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 import type { InkClient } from './client'
 import { ApiError, fitsKeepalive } from './client'
-import { NOTE_UNTITLED } from './constants'
+import { NOTE_CONTENT_MAX_BYTES, NOTE_UNTITLED } from './constants'
 import { getGuestNote, updateGuestNote } from './guest-notes'
 import { noteTitleFrom } from './note-title'
 import { keepUnsavedNote, removeUnsavedNote } from './unsaved-notes'
 
 /**
- * Where a note's saving stands. `conflict`: its text was changed somewhere else since it was loaded here. `signed-out`:
- * the user's login has ended, and the text is kept in this browser until they log in again.
+ * Where a note's saving stands. `conflict`: its text was changed somewhere else since it was loaded here. `limited`: too
+ * many notes or saves in a short time, saved again by itself after LIMIT_RETRY_DELAY. `signed-out`: the user's login has
+ * ended, and the text is kept in this browser until they log in again. `too-large`: over NOTE_CONTENT_MAX_BYTES, not saved
+ * until it is shorter.
  */
-export type SaveStatus = 'conflict' | 'error' | 'saved' | 'saving' | 'signed-out'
+export type SaveStatus =
+  | 'conflict'
+  | 'error'
+  | 'limited'
+  | 'saved'
+  | 'saving'
+  | 'signed-out'
+  | 'too-large'
 
 /** How long after the last change a note is saved (ms). */
 export const SAVE_DELAY = 1000
 
-const isConflict = (error: unknown) => error instanceof ApiError && error.status === 409
+/** How long after a save refused for coming too often it is sent again (ms): Ink's limits are per minute. */
+export const LIMIT_RETRY_DELAY = 60_000
+
+const hasStatus = (error: unknown, status: number) =>
+  error instanceof ApiError && error.status === status
+
+const isTooLarge = (content: unknown[]) =>
+  new TextEncoder().encode(JSON.stringify(content)).byteLength > NOTE_CONTENT_MAX_BYTES
 
 /** A saved note, as `onSaved` gets it. */
 export type SavedNote = { guest: boolean; id: string; title: string }
@@ -46,7 +62,9 @@ export type NoteAutosaveOptions = {
 /**
  * Saves a note as it is edited: about `delay` after the last change, one request at a time (a change made while a save
  * runs is sent when it ends), and once more when the tab is closed or hidden or the component unmounts. A failed save
- * keeps the document and sets `status` to `'error'`; `retry()` or the next change tries again. A note not created yet
+ * keeps the document and sets `status` to `'error'`; `retry()` or the next change tries again. A save refused for coming
+ * too often (`'limited'`) is sent again by itself, also after the component unmounts, and a document over the size limit
+ * is kept, not sent (`'too-large'`); the browser asks before the tab is closed on either. A note not created yet
  * is created by its first change. A save never replaces text written somewhere else since the note was loaded: `status`
  * is then `'conflict'`, and nothing more is sent until `overwrite()` (save this text over it) or `discard()` (drop it,
  * before loading the note again). The title is the document's first line (noteTitleFrom).
@@ -83,10 +101,18 @@ export const useNoteAutosave = ({
   // The save going on, until everything pending is sent
   const saving = useRef<Promise<void> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Creating the note failed: it is tried again with the next save, not on every change
+  const createFailed = useRef(false)
+  // The text is only here, for a reason a new try does not solve right away
+  const refused = useRef<'limited' | 'too-large' | null>(null)
   // The latest callbacks and client, without restarting the effects below when the caller passes new ones
-  const latest = useRef({ client, onCreated, onSaved, userId })
+  const latest = useRef<
+    Pick<NoteAutosaveOptions, 'client' | 'onCreated' | 'onSaved' | 'userId'> & {
+      flush?: () => Promise<boolean>
+    }
+  >({ client, onCreated, onSaved, userId })
   useEffect(() => {
-    latest.current = { client, onCreated, onSaved, userId }
+    latest.current = { ...latest.current, client, onCreated, onSaved, userId }
   })
 
   /** The note's id, creating the note first for a new note (once, however many changes ask). */
@@ -107,6 +133,7 @@ export const useNoteAutosave = ({
         },
         (error: unknown) => {
           creating.current = null
+          createFailed.current = true
           throw error
         },
       )
@@ -133,20 +160,24 @@ export const useNoteAutosave = ({
     kept.current = false
   }, [])
 
-  /** After a refused save: keeps the text when that is because the user is not logged in any more. */
+  /** After a refused save: keeps the text when the user is not logged in any more, waits when saves come too often. */
   const onRefused = useCallback(
     async (error: unknown) => {
       const { client, userId } = latest.current
-      if (isConflict(error)) {
-        conflict.current = true
+      if (hasStatus(error, 409) || hasStatus(error, 429)) {
+        conflict.current = hasStatus(error, 409)
         // Text kept before stays as new as the editor's
         if (kept.current) keep()
-        return setStatus('conflict')
+        if (conflict.current) return setStatus('conflict')
+        refused.current = 'limited'
+        clearTimeout(timer.current)
+        timer.current = setTimeout(() => void latest.current.flush?.(), LIMIT_RETRY_DELAY)
+        return setStatus('limited')
       }
       // Payload also answers 403 and 404 for a note deleted meanwhile, so ask who is logged in
-      const refused = error instanceof ApiError && [401, 403, 404].includes(error.status)
+      const denied = error instanceof ApiError && [401, 403, 404].includes(error.status)
       const ended =
-        refused &&
+        denied &&
         userId !== undefined &&
         (await client.getMe().then(
           (user) => user?.id !== userId,
@@ -177,7 +208,13 @@ export const useNoteAutosave = ({
     const send = async () => {
       while (pending.current) {
         const content = pending.current
+        if (isTooLarge(content)) {
+          refused.current = 'too-large'
+          setStatus('too-large')
+          return
+        }
         pending.current = null
+        refused.current = null
         const title = noteTitleFrom(content)
         setStatus('saving')
         let id: string
@@ -187,8 +224,8 @@ export const useNoteAutosave = ({
           lastSent.current = content
           setRevision(await latest.current.client.saveNote(id, { content, title }, options))
         } catch (error) {
-          // Refused because the tab sent newer text as it was hidden (sendNow): that one is saved
-          if (isConflict(error) && lastSent.current !== content) return
+          // The tab sent newer text as it was hidden (sendNow): this one must not come back and replace it
+          if (idRef.current !== null && lastSent.current !== content) return
           // Keep the document: the newest one is sent on retry or with the next change
           pending.current ??= content
           await onRefused(error)
@@ -206,12 +243,17 @@ export const useNoteAutosave = ({
     await saving.current
     return pending.current === null
   }, [ensureId, onRefused, saved, setRevision])
+  useEffect(() => {
+    latest.current.flush = flush
+  }, [flush])
 
   const onChange = useCallback(
     (document: unknown[]) => {
       pending.current = document
       // A new note: create it now, not after the delay, so a quick refresh finds it (the save still waits)
-      if (idRef.current === null) ensureId().catch(() => {})
+      if (idRef.current === null && !createFailed.current) ensureId().catch(() => {})
+      // Too many saves: the one waiting (onRefused) sends the newest document
+      if (refused.current === 'limited') return
       clearTimeout(timer.current)
       timer.current = setTimeout(() => void flush(), delay)
     },
@@ -230,6 +272,7 @@ export const useNoteAutosave = ({
       const data = { content, title: noteTitleFrom(content) }
       if (!fitsKeepalive(data)) return
       pending.current = null
+      refused.current = null
       clearTimeout(timer.current)
       const options = { keepalive: true, lastSent: lastSent.current, revision: revision.current }
       lastSent.current = content
@@ -237,18 +280,19 @@ export const useNoteAutosave = ({
         (next) => {
           setRevision(next)
           saved(id, data.title)
+          if (!pending.current) setStatus('saved')
         },
         (error: unknown) => {
-          if (isConflict(error) && lastSent.current !== content) return
+          if (lastSent.current !== content) return
           pending.current ??= content
           void onRefused(error)
         },
       )
     }
     const onVisibility = () => document.visibilityState === 'hidden' && sendNow()
-    // Text that waits for the person's choice is not sent: ask before the tab closes with it
+    // Text that waits (for the person's choice, a minute, or to be shorter) is only here: ask before the tab closes
     const askFirst = (event: BeforeUnloadEvent) => {
-      if (conflict.current && pending.current) event.preventDefault()
+      if ((conflict.current || refused.current) && pending.current) event.preventDefault()
     }
     window.addEventListener('beforeunload', askFirst)
     window.addEventListener('pagehide', sendNow)
@@ -280,6 +324,7 @@ export const useNoteAutosave = ({
   const discard = useCallback(() => {
     conflict.current = false
     pending.current = null
+    refused.current = null
     clearTimeout(timer.current)
     forgetKept()
   }, [forgetKept])

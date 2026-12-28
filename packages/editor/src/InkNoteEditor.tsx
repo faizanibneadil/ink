@@ -37,9 +37,11 @@ export type InkNoteEditorProps = Pick<EditorProps, 'onWidthChange' | 'toolbarSlo
 const STATUS_TEXT: Record<SaveStatus, string> = {
   conflict: 'Changed somewhere else',
   error: "Couldn't save",
+  limited: 'Too many saves. Keep this page open: it saves again in a minute',
   saved: 'Saved',
   saving: 'Saving…',
   'signed-out': 'Signed out',
+  'too-large': 'Over 1 MB, not saved. Make it shorter',
 }
 
 type Loaded =
@@ -202,7 +204,7 @@ const ConnectedEditor = ({
           className="flex items-center gap-2 px-2 text-xs text-muted-foreground"
         >
           <span>{STATUS_TEXT[status]}</span>
-          {status === 'error' && (
+          {(status === 'error' || status === 'limited') && (
             <Button onClick={retry} size="xs" variant="link">
               Retry
             </Button>
