@@ -1,12 +1,13 @@
 'use client'
 import '@blocknote/shadcn/style.css'
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import {
   BlockNoteSchema,
   combineByGroup,
   defaultBlockSpecs,
+  defaultInlineContentSpecs,
   defaultStyleSpecs,
   type PartialBlock,
 } from '@blocknote/core'
@@ -29,8 +30,12 @@ import { BlockNoteView } from '@blocknote/shadcn'
 import { TextTIcon } from '@phosphor-icons/react'
 
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
+import type { NoteLinkSource } from './client'
+import { INK_URL } from './constants'
 import { createDiagramBlock } from './DiagramBlock'
 import { Font, NOTE_FONTS } from './editor-fonts'
+import { NoteLink, NoteLinks } from './note-link'
+import { NoteMenu } from './NoteMenu'
 import { NoteToolbar, type NoteWidth } from './NoteToolbar'
 import { TableExtendButton } from './TableExtendButton'
 
@@ -54,7 +59,8 @@ const fileBlockSpecs = () => {
 
 /*
  * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), a diagram block
- * (DiagramBlock.tsx), and BlockNote's default styles plus the Font style (editor-fonts.tsx)
+ * (DiagramBlock.tsx), and BlockNote's default styles plus the Font style (editor-fonts.tsx).
+ * `noteLink` is a link to another note (note-link.tsx)
  */
 const schema = BlockNoteSchema.create({
   blockSpecs: {
@@ -62,6 +68,7 @@ const schema = BlockNoteSchema.create({
     codeBlock: createShadcnCodeBlock(),
     diagram: createDiagramBlock(),
   },
+  inlineContentSpecs: { ...defaultInlineContentSpecs, noteLink: NoteLink },
   styleSpecs: { ...defaultStyleSpecs, font: Font },
 })
 
@@ -126,7 +133,10 @@ const slashMenuItems = (editor: typeof schema.BlockNoteEditor) =>
   )
 
 /** A block of a note, as the editor takes it in `initialContent` (and as `editor.document` gives it back). */
-export type NoteBlock = PartialBlock<typeof schema.blockSchema>
+export type NoteBlock = PartialBlock<
+  typeof schema.blockSchema,
+  typeof schema.inlineContentSchema
+>
 
 /**
  * Whether the site is dark: the `dark` class on <html> (shadcn's dark mode; in Ink set by the theme toggle or the
@@ -149,6 +159,11 @@ export type EditorProps = {
    * Empty or missing: one empty paragraph (BlockNote refuses an empty list).
    */
   initialContent?: NoteBlock[] | null
+  /**
+   * The notes this one can link to (`createInkClient().noteLinks()`): typing `#` lists them. Without it `#` is only
+   * text, and links already in the note open on INK_URL.
+   */
+  noteLinks?: NoteLinkSource
   /** Called with the whole document (`editor.document`) after every change. */
   onChange?: (document: unknown[]) => void
   /** Called from the bottom toolbar's width buttons; without it, the toolbar has none. */
@@ -172,6 +187,7 @@ export const Editor = ({
   autoFocus = false,
   editable = true,
   initialContent,
+  noteLinks,
   onChange,
   onWidthChange,
   theme,
@@ -180,10 +196,33 @@ export const Editor = ({
 }: EditorProps) => {
   const editor = useCreateBlockNote({
     autofocus: autoFocus && 'start',
-    extensions: [codeHighlightingExtension],
+    extensions: [
+      codeHighlightingExtension,
+      NoteLinks({
+        menu: Boolean(noteLinks?.findNotes),
+        noteUrl: noteLinks?.noteUrl ?? ((id) => `${INK_URL}/${encodeURIComponent(id)}`),
+      }),
+    ],
     initialContent: initialContent?.length ? initialContent : undefined,
     schema,
   })
+  const getTitles = noteLinks?.getTitles
+  // The notes linked here may have been renamed since. Only shown, not saved: opening a note does not change it
+  useEffect(() => {
+    const ids = new Set<string>()
+    editor.prosemirrorState.doc.descendants((node) => {
+      if (node.type.name === 'noteLink') ids.add(String(node.attrs.noteId))
+    })
+    if (!getTitles || !ids.size) return
+    getTitles([...ids]).then(
+      (notes) =>
+        editor.getExtension(NoteLinks)?.store.setState((state) => ({
+          ...state,
+          titles: new Map([...state.titles, ...notes.map(({ id, title }) => [id, title] as const)]),
+        })),
+      () => {}, // The titles they had when they were linked stay
+    )
+  }, [editor, getTitles])
   // The site's theme, not the device's: BlockNote would otherwise follow the device, so a light page on a dark
   // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
   const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
@@ -216,6 +255,7 @@ export const Editor = ({
         shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
         triggerCharacter="/"
       />
+      {editable && noteLinks?.findNotes && <NoteMenu findNotes={noteLinks.findNotes} />}
       <NoteToolbar
         editable={editable}
         editor={editor}

@@ -180,6 +180,8 @@ const ConnectedEditor = ({
     onSaved,
   })
 
+  const noteLinks = useMemo(() => client.noteLinks({ noteId }), [client, noteId])
+
   useEffect(() => {
     onStatusChange?.(status)
   }, [onStatusChange, status])
@@ -196,6 +198,7 @@ const ConnectedEditor = ({
               : null
             : initialContent
         }
+        noteLinks={noteLinks}
         onChange={editable ? onChange : undefined}
       />
       {showStatus && editable && status && (

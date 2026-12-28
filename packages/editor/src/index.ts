@@ -20,6 +20,7 @@ export {
   type InkNote,
   type InkNoteListItem,
   type InkUser,
+  type NoteLinkSource,
 } from './client'
 export * from './constants'
 export {

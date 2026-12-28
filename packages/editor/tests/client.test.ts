@@ -181,9 +181,99 @@ describe('createInkClient', () => {
   })
 })
 
+describe('noteLinks', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+  const sent = (call: number) => new URL(String(fetchMock.mock.calls[call]![0]), 'https://ink.test')
+
+  beforeEach(() => {
+    localStorage.clear()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => {
+    fetchMock.mockReset()
+    vi.unstubAllGlobals()
+  })
+
+  it("asks for one page of the user's own notes, without the open one, with every word searched for", async () => {
+    const { findNotes } = createInkClient({ baseUrl: '' }).noteLinks({ noteId: 'open', userId: 7 })
+    fetchMock.mockResolvedValueOnce(
+      json({ docs: [{ id: 'one', title: 'Two sum' }, { id: 'two', title: null }], hasNextPage: true }),
+    )
+    expect(await findNotes!(` sum  two${'é'.repeat(30)}`, 2)).toEqual({
+      hasMore: true,
+      notes: [{ id: 'one', title: 'Two sum' }, { id: 'two', title: 'Untitled' }],
+    })
+    const params = sent(0).searchParams
+    expect(params.get('page')).toBe('2')
+    expect(params.get('limit')).toBe('30')
+    expect(params.get('where[and][0][owner][equals]')).toBe('7')
+    expect(params.get('where[and][1][id][not_equals]')).toBe('open')
+    expect(params.get('where[and][2][title][contains]')).toBe('sum')
+    // Cut to 48 bytes, between letters: D1 refuses longer patterns
+    expect(params.get('where[and][3][title][contains]')).toBe(`two${'é'.repeat(22)}`)
+  })
+
+  it("lists a guest's notes from this browser, without a request", async () => {
+    const guestNote = { secret: 's' }
+    addGuestNote({ ...guestNote, createdAt: '2026-01-01', id: 'old', title: 'Graph theory' })
+    addGuestNote({ ...guestNote, createdAt: '2026-01-02', id: 'new', title: 'Theory of graphs' })
+    addGuestNote({ ...guestNote, createdAt: '2026-01-03', id: 'open', title: 'Graph theory too' })
+    const { findNotes, getTitles } = createInkClient({ baseUrl: '' }).noteLinks({
+      noteId: 'open',
+      userId: null,
+    })
+    expect((await findNotes!('THEORY graph', 1)).notes).toEqual([
+      { id: 'new', title: 'Theory of graphs' },
+      { id: 'old', title: 'Graph theory' },
+    ])
+    expect((await findNotes!('trees', 1)).notes).toEqual([])
+    expect(await getTitles!(['old', 'gone'])).toEqual([
+      { id: 'old', title: 'Graph theory' },
+    ])
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('asks for titles at most 50 notes at a time', async () => {
+    const { getTitles } = createInkClient({ baseUrl: '' }).noteLinks({ userId: 7 })
+    fetchMock.mockImplementation(async () => json({ docs: [{ id: 'one', title: 'One' }] }))
+    expect(await getTitles!(Array.from({ length: 51 }, (_, n) => `n${n}`))).toHaveLength(2)
+    expect(sent(0).searchParams.get('where[id][in]')!.split(',')).toHaveLength(50)
+    expect(sent(1).searchParams.get('where[id][in]')).toBe('n50')
+  })
+
+  it('asks for the titles of well-formed ids only', async () => {
+    const { getTitles } = createInkClient({ baseUrl: '' }).noteLinks({ userId: 7 })
+    const broken = ['', 'javascript:alert(1)', "it's (x)", 'a,b', null, 5, ['one']] as string[]
+    expect(await getTitles!(broken)).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(json({ docs: [{ id: 'one', title: 'One' }] }))
+    expect(await getTitles!([...broken, 'one'])).toEqual([{ id: 'one', title: 'One' }])
+    expect(sent(0).searchParams.get('where[id][in]')).toBe('one')
+  })
+
+  it("opens notes on Ink, also when requests go through the site's own backend", () => {
+    const url = (baseUrl?: string) => createInkClient({ baseUrl }).noteLinks().noteUrl('a/b')
+    expect(url('')).toBe('/a%2Fb')
+    expect(url('https://ink.test/')).toBe('https://ink.test/a%2Fb')
+    expect(url('/api/ink')).toBe(`${INK_URL}/a%2Fb`)
+    expect(url()).toBe(`${INK_URL}/a%2Fb`)
+  })
+})
+
 describe('noteTitleFrom', () => {
   it("is the first block's text, or Untitled", () => {
     expect(noteTitleFrom([{ content: [{ text: '  Two  sum ', type: 'text' }] }])).toBe('Two sum')
+    expect(
+      noteTitleFrom([
+        {
+          content: [
+            { text: 'After ', type: 'text' },
+            { props: { noteId: 'aB3dE5gH7jK', title: 'Graphs' }, type: 'noteLink' },
+          ],
+        },
+      ]),
+    ).toBe('After Graphs')
+    expect(noteTitleFrom([{ content: [{ props: { title: {} }, type: 'noteLink' }] }])).toBe('Untitled')
     expect(noteTitleFrom([{ type: 'table' }])).toBe('Untitled')
     expect(noteTitleFrom([])).toBe('Untitled')
   })

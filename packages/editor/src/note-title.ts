@@ -1,14 +1,22 @@
 import { NOTE_TITLE_MAX_LENGTH, NOTE_UNTITLED } from './constants'
 
-/** The plain text of BlockNote inline content: a string, or text and links (whose own content is inline content). */
+/** The plain text of BlockNote inline content: a string, or text, links (whose own content is inline content) and links to notes. */
 const plainText = (content: unknown): string => {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content
     .map((item: unknown) => {
       if (!item || typeof item !== 'object') return ''
-      const inline = item as { content?: unknown; text?: unknown }
+      const inline = item as {
+        content?: unknown
+        props?: { title?: unknown }
+        text?: unknown
+        type?: unknown
+      }
       if (typeof inline.text === 'string') return inline.text
+      if (inline.type === 'noteLink') {
+        return typeof inline.props?.title === 'string' ? inline.props.title : ''
+      }
       return plainText(inline.content)
     })
     .join('')

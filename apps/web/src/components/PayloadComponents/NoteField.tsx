@@ -8,6 +8,9 @@ import { type NoteBlock, NoteEditor } from '@ink/editor'
 import { useDocumentInfo, useField, useTheme } from '@payloadcms/ui'
 import type { JSONFieldClientProps } from 'payload'
 
+/** Links to other notes open on this site. There is no `#` menu here: it would list the admin's own notes. */
+const NOTE_LINKS = { noteUrl: (id: string) => `/${encodeURIComponent(id)}` }
+
 /**
  * The field of a note's `content` in the admin (src/collections/notes.ts): the website's note editor instead of
  * Payload's JSON box. Changes go into Payload's form, so they are saved with its Save button.
@@ -30,6 +33,7 @@ export const NoteField = ({ path, readOnly }: JSONFieldClientProps) => {
           editable={hasSavePermission && !readOnly}
           initialContent={value}
           key={id}
+          noteLinks={NOTE_LINKS}
           onChange={setValue}
           theme={theme}
           toolbarSlotId="no-note-toolbar"

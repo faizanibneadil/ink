@@ -9,8 +9,8 @@ opens in Ink's own editor with every block intact. Built for places like a playg
 | Import | What |
 | --- | --- |
 | `InkNoteEditor` | The editor connected to Ink: loads a note (`noteId`) or creates one on the first change, then autosaves. `options` sets the Ink URL and headers. |
-| `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. |
-| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `claimGuestNotes`, `syncUnsavedNotes`, `upgradeGuestNotes`, `getMe`. |
+| `NoteEditor` | The editor alone (you handle `onChange`), loaded in the browser only. `noteLinks` (from `createInkClient().noteLinks()`) lets a note link to others. |
+| `createInkClient` | Only for calling Ink's API yourself (InkNoteEditor does not need it): `createNote`, `getNote`, `saveNote`, `listMyNotes`, `noteLinks`, `claimGuestNotes`, `syncUnsavedNotes`, `upgradeGuestNotes`, `getMe`. |
 | `useNoteAutosave` | The autosave behind both Ink and `InkNoteEditor`: debounced, one save at a time, saves on tab close, retry. Ink answers 429 to too many new notes or saves in a minute (`limited`, saved again by itself) and takes at most 1 MB per note (`too-large`). A backend that forwards all its visitors to Ink counts as one visitor. |
 | `@ink/editor/editor` | `Editor`, the component itself (eager; needs the DOM). |
 | `@ink/editor/constants` | Server-safe constants (`INK_URL`, `NOTE_SECRET_HEADER`, ...). |
@@ -61,6 +61,13 @@ Requirements: React 19, Tailwind CSS v4 and a shadcn theme (the editor uses its 
 
 4. Allow your site's origin on Ink: add it to `CORS_ORIGINS` (comma-separated) on the Ink Worker (Cloudflare dashboard
    or `vars` in `apps/web/wrangler.jsonc`), and in `apps/web/.env` locally. Without it the browser blocks the requests.
+
+### Links to other notes
+
+Typing `#` in a note opens a searchable list of the visitor's other notes: an Ink user's own notes, loaded page by page
+as the list is scrolled, or a guest's notes in this browser. The one picked becomes a link in the text, saved as
+`{ type: 'noteLink', props: { noteId, title } }`. `# ` still makes a heading. Readers may open a linked note only if
+they could anyway, but they do see its title. `InkNoteEditor` has this built in; `NoteEditor` needs `noteLinks`.
 
 ### Diagrams
 
