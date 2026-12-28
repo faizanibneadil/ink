@@ -1,12 +1,14 @@
 'use client'
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 
 import { usePathname } from 'next/navigation'
 
 import { type NoteBlock, NoteEditor, type useNoteAutosave } from '@ink/editor'
 
 import { NoteChangedDialog } from '@/components/Frontend/NoteChangedDialog'
+import { useSession } from '@/components/Frontend/SessionProvider'
 import { SAVE_NOTE_EVENT } from '@/constants'
+import { ink } from '@/utilities/notes-api'
 import { cn } from '@ink/ui/lib/utils'
 
 /** An empty note: a title, with the cursor in it, and a line of text. */
@@ -62,6 +64,10 @@ export const NoteCanvas = ({
     return () => window.removeEventListener(SAVE_NOTE_EVENT, save)
   }, [flush, keep])
 
+  // Typing # links to another of the visitor's notes
+  const userId = useSession().user?.id ?? null
+  const noteLinks = useMemo(() => ink.noteLinks({ noteId, userId }), [noteId, userId])
+
   const written = Array.isArray(content) && content.length > 0
 
   return (
@@ -76,6 +82,7 @@ export const NoteCanvas = ({
       <NoteEditor
         editable={editable}
         initialContent={written ? (content as NoteBlock[]) : editable ? NEW_NOTE : null}
+        noteLinks={noteLinks}
         onChange={editable ? onChange : undefined}
         toolbarSlotId="no-note-toolbar"
       />
