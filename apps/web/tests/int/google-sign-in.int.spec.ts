@@ -1,4 +1,4 @@
-import { REST_GET } from '@payloadcms/next/routes'
+import { REST_GET, REST_PATCH, REST_POST } from '@payloadcms/next/routes'
 import { getPayload, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -264,5 +264,81 @@ describe('GET /api/users/auth/google/callback', () => {
       user: { ...user, collection: 'users' },
     })
     expect(updated.googleId ?? null).toBeNull()
+  })
+
+  it('lets only an admin change an email, so nobody can block another person’s Google sign-in', async () => {
+    const victim = `${RUN}-victim@example.com`
+    const password = 'pass-1234'
+    const makeUser = async (name: string, role: 'admin' | 'user') => {
+      const user = await payload.create({
+        collection: 'users',
+        data: { email: `${RUN}-${name}@example.com`, password, role, username: `${RUN}-${name}` },
+        overrideAccess: true,
+      })
+      const { token } = await payload.login({
+        collection: 'users',
+        data: { password, username: `${RUN}-${name}` },
+      })
+      return { id: user.id, token }
+    }
+    /** A real REST request as the user with this login token (or as nobody). */
+    const send = (
+      method: 'PATCH' | 'POST',
+      slug: string[],
+      data: Record<string, unknown>,
+      token?: string,
+    ) =>
+      (method === 'PATCH' ? REST_PATCH : REST_POST)(config)(
+        new Request(`${ORIGIN}/api/${slug.join('/')}`, {
+          body: JSON.stringify(data),
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `JWT ${token}` } : {}),
+          },
+          method,
+        }),
+        { params: Promise.resolve({ slug }) },
+      )
+    const stored = (id: number) =>
+      payload.findByID({ collection: 'users', id, overrideAccess: true })
+
+    const attacker = await makeUser('attacker', 'user')
+    const admin = await makeUser('admin', 'admin')
+
+    // The user's other fields still save; the email stays
+    const own = await send(
+      'PATCH',
+      ['users', String(attacker.id)],
+      { email: victim, name: 'Renamed' },
+      attacker.token,
+    )
+    expect(own.status).toBe(200)
+    expect(await stored(attacker.id)).toMatchObject({
+      email: `${RUN}-attacker@example.com`,
+      name: 'Renamed',
+    })
+
+    // Nor can anyone register the address through the API: signed out, signed in, or as "the first user"
+    const signUp = { email: victim, password, username: `${RUN}-signup` }
+    expect((await send('POST', ['users'], signUp)).status).toBe(403)
+    expect((await send('POST', ['users'], signUp, attacker.token)).status).toBe(403)
+    expect((await send('POST', ['users', 'first-register'], signUp)).status).toBe(403)
+
+    // So the address' owner still gets their own new account from Google
+    const res = await signIn({ email: victim, sub: `${RUN}-victim` })
+    expect(res.headers.get('Location')).toBe(`${ORIGIN}/my-note`)
+    const [created] = (await usersBySub(`${RUN}-victim`)).docs
+    expect(created.id).not.toBe(attacker.id)
+    expect(created.email).toBe(victim)
+
+    // An admin can change it
+    const byAdmin = await send(
+      'PATCH',
+      ['users', String(attacker.id)],
+      { email: `${RUN}-changed@example.com` },
+      admin.token,
+    )
+    expect(byAdmin.status).toBe(200)
+    expect((await stored(attacker.id)).email).toBe(`${RUN}-changed@example.com`)
   })
 })
