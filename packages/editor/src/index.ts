@@ -1,5 +1,5 @@
 /*
- * @ink/editor: Ink's note editor (BlockNote with shadcn's UI, Shiki code blocks, fonts, Notion-like tables).
+ * @ink/editor: Ink's note editor (BlockNote with shadcn's UI, Shiki code blocks, Mermaid diagrams, fonts, Notion-like tables).
  *
  * This entry stays light: NoteEditor loads the editor's code (BlockNote, Shiki) in the browser only, when it first
  * shows. Import `@ink/editor/editor` for the Editor component itself, and `@ink/editor/styles.css` in the site's CSS.

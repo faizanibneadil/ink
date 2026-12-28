@@ -1,7 +1,7 @@
 # @ink/editor
 
-Ink's note editor for any React app: BlockNote with shadcn/ui, Shiki code blocks, fonts, Notion-like tables and the
-note toolbar. Connected to [Ink](https://ink.devslix.com) by default: what is written is saved as an Ink note, and
+Ink's note editor for any React app: BlockNote with shadcn/ui, Shiki code blocks, Mermaid diagrams, fonts, Notion-like
+tables and the note toolbar. Connected to [Ink](https://ink.devslix.com) by default: what is written is saved as an Ink note, and
 opens in Ink's own editor with every block intact. Built for places like a playground's theory panel.
 
 ## What it exports
@@ -68,6 +68,13 @@ Typing `#` in a note opens a searchable list of the visitor's other notes: an In
 as the list is scrolled, or a guest's notes in this browser. The one picked becomes a link in the text, saved as
 `{ type: 'noteLink', props: { noteId, title } }`. `# ` still makes a heading. Readers may open a linked note only if
 they could anyway, but they do see its title. `InkNoteEditor` has this built in; `NoteEditor` needs `noteLinks`.
+
+### Diagrams
+
+Nothing to set up: type `/diagram`, or paste a ` ```mermaid ` block. Clicking a diagram opens its
+[Mermaid](https://mermaid.js.org) source. It is BlockNote's
+[diagram block](https://www.blocknotejs.org/docs/features/blocks/diagrams), saved in the note as that source
+and drawn in the browser, in your shadcn theme's colours. Pictures from other sites (`A@{ img: ... }`) are not loaded.
 
 ### Notes in a user's account
 

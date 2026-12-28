@@ -5,12 +5,14 @@ import { useEffect, useSyncExternalStore } from 'react'
 
 import {
   BlockNoteSchema,
+  combineByGroup,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
   defaultStyleSpecs,
   type PartialBlock,
 } from '@blocknote/core'
 import { filterSuggestionItems } from '@blocknote/core/extensions'
+import { getDiagramSlashMenuItems } from '@blocknote/diagram-block'
 import {
   FormattingToolbar,
   FormattingToolbarController,
@@ -30,6 +32,7 @@ import { TextTIcon } from '@phosphor-icons/react'
 import { codeHighlightingExtension, createShadcnCodeBlock } from './CodeBlock'
 import type { NoteLinkSource } from './client'
 import { INK_URL } from './constants'
+import { createDiagramBlock } from './DiagramBlock'
 import { Font, NOTE_FONTS } from './editor-fonts'
 import { NoteLink, NoteLinks } from './note-link'
 import { NoteMenu } from './NoteMenu'
@@ -55,11 +58,16 @@ const fileBlockSpecs = () => {
 }
 
 /*
- * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), and BlockNote's default
- * styles plus the Font style (editor-fonts.tsx). `noteLink` is a link to another note (note-link.tsx)
+ * BlockNote's default blocks, with the code block drawn by shadcn's Code Block (CodeBlock.tsx), a diagram block
+ * (DiagramBlock.tsx), and BlockNote's default styles plus the Font style (editor-fonts.tsx).
+ * `noteLink` is a link to another note (note-link.tsx)
  */
 const schema = BlockNoteSchema.create({
-  blockSpecs: { ...fileBlockSpecs(), codeBlock: createShadcnCodeBlock() },
+  blockSpecs: {
+    ...fileBlockSpecs(),
+    codeBlock: createShadcnCodeBlock(),
+    diagram: createDiagramBlock(),
+  },
   inlineContentSpecs: { ...defaultInlineContentSpecs, noteLink: NoteLink },
   styleSpecs: { ...defaultStyleSpecs, font: Font },
 })
@@ -114,11 +122,14 @@ const FontSelect = () => {
   )
 }
 
-/** BlockNote's `/` menu without the file blocks. */
+/** BlockNote's `/` menu without the file blocks, with the diagram block. */
 const slashMenuItems = (editor: typeof schema.BlockNoteEditor) =>
-  getDefaultReactSlashMenuItems(editor).filter(
-    // `key` is there, only not in BlockNote's type
-    (item) => !(FILE_BLOCKS as readonly unknown[]).includes((item as { key?: string }).key),
+  combineByGroup(
+    getDefaultReactSlashMenuItems(editor).filter(
+      // `key` is there, only not in BlockNote's type
+      (item) => !(FILE_BLOCKS as readonly unknown[]).includes((item as { key?: string }).key),
+    ),
+    getDiagramSlashMenuItems(editor),
   )
 
 /** A block of a note, as the editor takes it in `initialContent` (and as `editor.document` gives it back). */
