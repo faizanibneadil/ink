@@ -201,14 +201,16 @@ test('the list loads as it is scrolled, with only the rows on screen in the page
 })
 
 test('typing goes on in the style of the text the link is in', async ({ page }) => {
-  const styles = { bold: true, textColor: 'red' }
+  const styles = { bold: true, font: "'Lora Variable', serif", textColor: 'red' }
   await openNote(page, [{ content: [{ styles, text: 'See', type: 'text' }], type: 'paragraph' }])
   await page.keyboard.type(' #lesson 33')
   await expect(options(page)).toHaveText(['Lesson 33'])
   await page.keyboard.press('Enter')
   await page.keyboard.type('today')
-  await expect(editor(page).locator('strong').filter({ hasText: 'today' })).toHaveText(' today')
-  await expect(editor(page).locator('[data-style-type=textColor]').filter({ hasText: 'today' })).toHaveText(' today')
+  await expect(editor(page)).toContainText('See Lesson 33 today')
+  for (const style of ['strong', '[data-style-type=font]', '[data-style-type=textColor]']) {
+    await expect(editor(page).locator(style).filter({ hasText: 'today' })).toHaveText(' today')
+  }
 })
 
 test('# still makes headings, and is text when nothing is picked', async ({ page }) => {
