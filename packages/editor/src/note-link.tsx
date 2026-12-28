@@ -78,6 +78,10 @@ const NoteLinkView = ({ editor, inlineContent: { props } }: Props) => {
       className="note-link"
       draggable={false}
       href={editor.getExtension(NoteLinks)!.noteUrl(props.noteId)}
+      // A double click opens the note once
+      onClick={(event) => event.detail > 1 && event.preventDefault()}
+      // The focus stays in the text
+      onMouseDown={(event) => event.preventDefault()}
       rel="noopener"
       target="_blank"
     >
