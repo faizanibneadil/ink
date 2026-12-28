@@ -6,6 +6,7 @@ import {
   useExtensionState,
 } from '@blocknote/react'
 import { FileTextIcon } from '@phosphor-icons/react'
+import { Plugin } from 'prosemirror-state'
 
 import { NOTE_UNTITLED } from './constants'
 
@@ -18,27 +19,36 @@ type NoteLinksState = {
 }
 
 /**
- * `#` at the start of a word opens the notes menu, except in code (BlockNote runs no input rules there). The `#` itself
- * is typed as usual, so `# ` still makes a heading.
+ * `#` at the start of a word opens the notes menu, except in code. The `#` itself is typed as usual, so `# ` still makes
+ * a heading. Not a BlockNote input rule: those also run in `code` text, and not when the `#` replaces selected text.
  */
 export const NoteLinks = createExtension(
   ({ options }: ExtensionOptions<{ menu: boolean; noteUrl: (id: string) => string }>) => {
     const store = createStore<NoteLinksState>({ menuAt: null, titles: new Map() })
+    const openMenu = new Plugin({
+      props: {
+        handleTextInput: (view, _from, _to, text, insert) => {
+          if (text !== '#') return false
+          const tr = insert()
+          const menuAt = tr.selection.from - 1
+          const { nodeAfter: hash, nodeBefore: before, parent } = tr.doc.resolve(menuAt)
+          if (
+            parent.type.spec.code ||
+            hash?.marks.some(({ type }) => type.spec.code) ||
+            (before?.isText && !/[\s([{"']$/.test(before.text!))
+          ) {
+            return false
+          }
+          view.dispatch(tr)
+          store.setState((state) => ({ ...state, menuAt }))
+          return true
+        },
+      },
+    })
     return {
-      inputRules: options.menu
-        ? [
-            {
-              // \ufffc: what comes before is a link to a note, or another thing that is not text
-              find: /(?:^|[\s([{"'\ufffc])#$/,
-              replace: ({ match, range }) => {
-                store.setState((state) => ({ ...state, menuAt: range.from + match[0].length - 1 }))
-                return undefined
-              },
-            },
-          ]
-        : [],
       key: 'noteLinks',
       noteUrl: options.noteUrl,
+      prosemirrorPlugins: options.menu ? [openMenu] : [],
       store,
     }
   },
