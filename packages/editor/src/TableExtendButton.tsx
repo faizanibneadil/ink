@@ -12,7 +12,7 @@ import { ExtendButton, type ExtendButtonProps, useExtensionState } from '@blockn
  */
 export const TableExtendButton = (props: ExtendButtonProps) => {
   const ref = useRef<HTMLSpanElement>(null)
-  const blockId = useExtensionState(TableHandlesExtension, { selector: (state) => state?.block.id })
+  const blockId = useExtensionState(TableHandlesExtension, { selector: (state) => state?.blockId })
 
   useLayoutEffect(() => {
     // The floating box BlockNote positions (it sets its size and place in its style attribute)
