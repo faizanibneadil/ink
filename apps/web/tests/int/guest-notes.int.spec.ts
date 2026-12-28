@@ -151,19 +151,19 @@ describe('Note owners', () => {
     const note = await seedNote(`${RUN} owned by alice`, { owner: alice.user.id })
 
     expect(
-      (await api('PATCH', `/notes/${note.id}`, { body: { coverPosition: 10 }, token: bob.token }))
+      (await api('PATCH', `/notes/${note.id}`, { body: { title: '10' }, token: bob.token }))
         .status,
     ).toBe(403)
     expect((await api('DELETE', `/notes/${note.id}`, { token: bob.token })).status).toBe(403)
     expect(
-      (await api('PATCH', `/notes/${note.id}`, { body: { coverPosition: 20 }, token: alice.token }))
+      (await api('PATCH', `/notes/${note.id}`, { body: { title: '20' }, token: alice.token }))
         .status,
     ).toBe(200)
     expect(
-      (await api('PATCH', `/notes/${note.id}`, { body: { coverPosition: 30 }, token: admin.token }))
+      (await api('PATCH', `/notes/${note.id}`, { body: { title: '30' }, token: admin.token }))
         .status,
     ).toBe(200)
-    expect((await stored(note.id)).coverPosition).toBe(30)
+    expect((await stored(note.id)).title).toBe('30')
 
     // The owner cannot hand the note to someone else
     await api('PATCH', `/notes/${note.id}`, { body: { owner: bob.user.id }, token: alice.token })
@@ -176,11 +176,11 @@ describe('Note owners', () => {
     const note = await seedNote(`${RUN} no owner`)
     expect(note.owner ?? null).toBeNull()
     expect(
-      (await api('PATCH', `/notes/${note.id}`, { body: { coverPosition: 10 }, token: alice.token }))
+      (await api('PATCH', `/notes/${note.id}`, { body: { title: '10' }, token: alice.token }))
         .status,
     ).toBe(403)
     expect(
-      (await api('PATCH', `/notes/${note.id}`, { body: { coverPosition: 10 }, token: admin.token }))
+      (await api('PATCH', `/notes/${note.id}`, { body: { title: '10' }, token: admin.token }))
         .status,
     ).toBe(200)
   })
@@ -311,11 +311,11 @@ describe('Guest notes', () => {
     expect(read.body.secret).toBeUndefined()
 
     const changed = await api('PATCH', `/notes/${id}`, {
-      body: { coverPosition: 15 },
+      body: { title: '15' },
       headers: asGuest(secret),
     })
     expect(changed.status).toBe(200)
-    expect(changed.body.doc.coverPosition).toBe(15)
+    expect(changed.body.doc.title).toBe('15')
     expect(changed.body.doc.secret).toBeUndefined()
 
     // Still a guest note: the secret cannot be changed or cleared through the API
@@ -353,7 +353,7 @@ describe('Guest notes', () => {
       for (const target of [id, missing]) {
         expect((await api('GET', `/notes/${target}`, { headers })).status).toBe(404)
         expect(
-          (await api('PATCH', `/notes/${target}`, { body: { coverPosition: 1 }, headers })).status,
+          (await api('PATCH', `/notes/${target}`, { body: { title: '1' }, headers })).status,
         ).toBe(403)
         expect((await api('DELETE', `/notes/${target}`, { headers })).status).toBe(403)
       }
@@ -361,10 +361,10 @@ describe('Guest notes', () => {
     // Logged in is not enough either
     expect((await api('GET', `/notes/${id}`, { token: alice.token })).status).toBe(404)
     expect(
-      (await api('PATCH', `/notes/${id}`, { body: { coverPosition: 1 }, token: alice.token }))
+      (await api('PATCH', `/notes/${id}`, { body: { title: '1' }, token: alice.token }))
         .status,
     ).toBe(403)
-    expect((await stored(id)).coverPosition).not.toBe(1)
+    expect((await stored(id)).title).not.toBe('1')
   })
 
   it('the secret is not accepted as a ?secret= query parameter (it would end up in Workers Logs)', async () => {
@@ -412,7 +412,7 @@ describe('Guest notes', () => {
   it("a logged-in user who holds a guest note's secret can change it", async () => {
     const { id, secret } = await createGuestNote({ title: `${RUN} guest then login` })
     const res = await api('PATCH', `/notes/${id}`, {
-      body: { coverPosition: 70 },
+      body: { title: '70' },
       headers: asGuest(secret),
       token: bob.token,
     })
@@ -427,16 +427,15 @@ describe('Guest notes', () => {
 })
 
 describe('Note ids', () => {
-  it('notes with the same title get different ids of 11 letters and numbers, and no slug', async () => {
+  it('notes with the same title get different ids of 11 letters and numbers', async () => {
     const title = `${RUN} Shopping list`
     const made = [
-      await api('POST', '/notes', { body: { slug: 'by-hand', title } }),
+      await api('POST', '/notes', { body: { title } }),
       await api('POST', '/notes', { body: { title }, token: alice.token }),
     ].map(({ body }) => body.doc)
     noteIds.push(...made.map(({ id }) => id))
-    for (const { id, slug } of made) {
+    for (const { id } of made) {
       expect(id).toMatch(NOTE_ID_PATTERN)
-      expect(slug ?? null).toBeNull()
     }
     expect(made[0].id).not.toBe(made[1].id)
   })
@@ -462,13 +461,12 @@ describe('Note ids', () => {
     expect((await api('GET', `/notes/${id}`, { token: alice.token })).status).toBe(404)
   })
 
-  it('a copy gets its own id, also of a note with an old slug', async () => {
-    const note = await seedNote(`${RUN} original`, { slug: `${RUN}-original` })
+  it('a copy gets its own id', async () => {
+    const note = await seedNote(`${RUN} original`)
     const copy = await payload.duplicate({ collection: 'notes', id: note.id, overrideAccess: true })
     noteIds.push(copy.id)
     expect(copy.id).toMatch(NOTE_ID_PATTERN)
     expect(copy.id).not.toBe(note.id)
-    expect((await stored(note.id)).slug).toBe(`${RUN}-original`)
   })
 
   it("a guest note's secret finds its id (GET /api/notes/by-secret), a wrong one nothing", async () => {
@@ -517,7 +515,7 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
       expect(
         (
           await api('PATCH', `/notes/${id}`, {
-            body: { coverPosition: 5 },
+            body: { title: '5' },
             headers: asGuest(secret),
           })
         ).status,
@@ -528,11 +526,11 @@ describe('Claiming guest notes (POST /api/notes/claim)', () => {
     // Like any new note of an account: Private, the owner edits it, others cannot
     expect((await api('GET', `/notes/${one.id}`)).status).toBe(404)
     expect(
-      (await api('PATCH', `/notes/${one.id}`, { body: { coverPosition: 60 }, token: alice.token }))
+      (await api('PATCH', `/notes/${one.id}`, { body: { title: '60' }, token: alice.token }))
         .status,
     ).toBe(200)
     expect(
-      (await api('PATCH', `/notes/${one.id}`, { body: { coverPosition: 61 }, token: bob.token }))
+      (await api('PATCH', `/notes/${one.id}`, { body: { title: '61' }, token: bob.token }))
         .status,
     ).toBe(403)
   })
@@ -641,7 +639,6 @@ describe('Read and write sharing', () => {
       visibility: 'link',
     })
     const body = {
-      coverPosition: 5,
       owner: bob.user.id,
       revision: 99,
       sharedAccess: 'read',
@@ -651,7 +648,6 @@ describe('Read and write sharing', () => {
     for (const call of [{}, bob]) expect((await patch(before.id, body, call)).status).toBe(200)
     const after = await stored(before.id)
     expect(after).toMatchObject({
-      coverPosition: before.coverPosition,
       revision: 0,
       sharedAccess: 'write',
       title: `${RUN} new title`,
@@ -693,7 +689,7 @@ describe('Read and write sharing', () => {
 
     // The same text again (its answer got lost) and other settings are no conflict
     expect((await patch(note.id, { content: text('alice') }, alice, '?revision=0')).status).toBe(200)
-    expect((await patch(note.id, { coverPosition: 7 }, alice)).body.doc.revision).toBe(1)
+    expect((await patch(note.id, { title: '7' }, alice)).body.doc.revision).toBe(1)
     expect((await patch(note.id, { content: text('bob') }, bob, '?revision=1')).status).toBe(200)
     expect((await patch(note.id, { content: text('keep mine') }, alice)).body.doc.revision).toBe(3)
   })

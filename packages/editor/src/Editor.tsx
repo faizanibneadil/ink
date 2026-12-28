@@ -115,6 +115,8 @@ export type EditorProps = {
   onChange?: (document: unknown[]) => void
   /** Called from the bottom toolbar's width buttons; without it, the toolbar has none. */
   onWidthChange?: (width: NoteWidth) => void
+  /** Light or dark, on a site that does not use shadcn's `dark` class on <html>. Without it, the editor follows that. */
+  theme?: 'dark' | 'light'
   /**
    * Id of the element the note toolbar (width, fonts) is drawn into, e.g. a slot at the bottom of a panel. Without it,
    * the toolbar is drawn right under the editor.
@@ -134,6 +136,7 @@ export const Editor = ({
   initialContent,
   onChange,
   onWidthChange,
+  theme,
   toolbarSlotId,
   width = 'default',
 }: EditorProps) => {
@@ -157,7 +160,7 @@ export const Editor = ({
       formattingToolbar={false}
       onChange={() => onChange?.(editor.document)}
       tableHandles={false}
-      theme={dark ? 'dark' : 'light'}
+      theme={theme ?? (dark ? 'dark' : 'light')}
     >
       <TableHandlesController extendButton={TableExtendButton} />
       <FormattingToolbarController

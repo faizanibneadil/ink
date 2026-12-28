@@ -15,17 +15,13 @@ const FEATURES = [
     'Open your notes on any device',
     'Sign in with Google, and the notes you wrote in this browser move to your account.',
   ],
-  [
-    'Make a page of your note',
-    'Signed in, you can add a cover picture and an icon to a note. Everyone who can open the note sees them.',
-  ],
 ] as const
 
 const QUESTIONS = [
   ['Is Ink free?', 'Yes. Ads on the page are there to pay for it.'],
   [
     'Do I need an account?',
-    'No. You can write and share notes without one. Sign in if you want to open your notes on another device, or add a cover or an icon.',
+    'No. You can write and share notes without one. Sign in if you want to open your notes on another device.',
   ],
   [
     'Who can see my note?',

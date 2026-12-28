@@ -223,14 +223,13 @@ test.describe('Guest notes', () => {
     await expect(editor(page)).toContainText('Keep me')
   })
 
-  test('from before short ids: an old link and a guest note this browser stored still open', async ({
+  test('from before short ids: a guest note this browser stored still opens', async ({
     page,
   }) => {
     const secret = Date.now().toString(16).padStart(40, '0')
     const { id } = await seed.note(`Old guest note ${RUN}`, {
       content: [{ content: `Old guest note ${RUN}`, type: 'heading' }],
       secret,
-      slug: `old-guest-${RUN}`,
       visibility: 'private',
     })
     const old = [{ createdAt: '2026-12-20T00:00:00.000Z', id: 12, secret, slug: `old-guest-${RUN}`, title: 'Old' }]
@@ -239,8 +238,7 @@ test.describe('Guest notes', () => {
       OLD_GUEST_NOTES_STORAGE_KEY,
       JSON.stringify(old),
     ])
-    await page.goto(`${BASE}/old-guest-${RUN}`)
-    await expect(page).toHaveURL(`${BASE}/${id}`)
+    await page.goto(`${BASE}/${id}`)
     await expect(editor(page)).toContainText(`Old guest note ${RUN}`)
     await expect(editor(page)).toHaveAttribute('contenteditable', 'true')
     expect(JSON.parse((await guestNotes(page)) ?? '[]')).toEqual([expect.objectContaining({ id, secret })])

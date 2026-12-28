@@ -1,17 +1,16 @@
 'use client'
-import { type ReactNode, useCallback, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import { useNoteAutosave } from '@ink/editor'
 
 import { NoteCanvas, noteColumn } from '@/components/Frontend/NoteCanvas'
-import { NoteHeader } from '@/components/Frontend/NoteHeader'
 import { useSession } from '@/components/Frontend/SessionProvider'
 import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import type { SiteImage } from '@/utilities/getSiteSettings'
-import { getNote, ink, type LoadedNote, noteAccess, updateNote } from '@/utilities/notes-api'
+import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api'
 import { Button } from '@ink/ui/components/button'
 
 /** What the header shows on every page (src/app/(frontend)). */
@@ -138,19 +137,6 @@ const NoteDocument = ({
   })
   const { flush, guest } = autosave
 
-  // Its cover and icon: only an account's note has them to change (uploading needs a login). Sharing needs none
-  const canChangeImages = manages && !guest
-  const [images, setImages] = useState({ cover: note.cover ?? null, icon: note.icon ?? null })
-  const change = useCallback(
-    async (data: Parameters<typeof updateNote>[1]) => {
-      // One request at a time: the server writes the whole note back, so two at once could undo each other
-      await flush()
-      await updateNote(note.id, data)
-    },
-    [flush, note.id],
-  )
-  const hasHeader = canChangeImages || images.cover !== null || images.icon !== null
-
   return (
     <Page
       {...site}
@@ -163,23 +149,9 @@ const NoteDocument = ({
         />
       }
     >
-      {hasHeader && (
-        <NoteHeader
-          {...images}
-          coverPosition={note.coverPosition}
-          onChange={
-            canChangeImages
-              ? async (field, { id, url }) => {
-                  await change({ [field]: id })
-                  setImages((current) => ({ ...current, [field]: url }))
-                }
-              : undefined
-          }
-        />
-      )}
       <WithAds width={700}>
         <NoteCanvas
-          className={hasHeader ? 'pt-6' : 'pt-[72px] max-[760px]:pt-9'}
+          className="pt-[72px] max-[760px]:pt-9"
           content={note.content}
           editable={editable}
           label="Note"

@@ -107,6 +107,17 @@ const createGuestNote = async () => {
 }
 
 describe('Note title and content', () => {
+  it('the title follows the first block when only the text is saved, and stays when only something else is', async () => {
+    const { id } = await createGuestNote()
+    const save = async (body: Record<string, unknown>) =>
+      (await api('PATCH', `/notes/${id}`, { body, token: admin.token })).body.doc.title
+
+    expect(await save({ content: CONTENT })).toBe('Hello')
+    expect(await save({ title: 'By hand' })).toBe('By hand')
+    expect(await save({ content: CONTENT, visibility: 'link' })).toBe('By hand')
+    expect(await save({ content: null })).toBe('Untitled')
+  })
+
   it('a guest saves content and title with the secret and reads them back', async () => {
     const { id, secret } = await createGuestNote()
     const headers = { [NOTE_SECRET_HEADER]: secret }

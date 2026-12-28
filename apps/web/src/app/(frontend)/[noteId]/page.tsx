@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound, permanentRedirect } from 'next/navigation'
-import { getPayload, type Where } from 'payload'
+import { notFound } from 'next/navigation'
+import { getPayload } from 'payload'
 
 import { NotePage } from '@/components/Frontend/NotePage'
 import config from '@payload-config'
@@ -16,26 +16,16 @@ type Props = { params: Promise<{ noteId: string }> }
 /** The same for every note: no note may be in search engines, and nothing of it is told here. */
 export const metadata: Metadata = { robots: { index: false }, title: 'Note | Ink' }
 
-/** Checks that `/<noteId>` is a note. The address a note had before, `/<slug>`, leads to it; any other is a 404. */
+/** Checks that `/<noteId>` is a note, whoever asks; any other address is a 404. */
 const checkNote = async (noteId: string) => {
+  if (!NOTE_ID_PATTERN.test(noteId)) notFound()
   const payload = await getPayload({ config })
-  const find = async (where: Where) => {
-    const { docs } = await payload.find({
-      collection: 'notes',
-      depth: 0,
-      limit: 1,
-      overrideAccess: true, // whoever asks, and only the id is read
-      pagination: false,
-      select: {},
-      where,
-    })
-    return docs[0]
-  }
-  if (NOTE_ID_PATTERN.test(noteId) && (await find({ id: { equals: noteId } }))) return
-  const old =
-    /^[a-z0-9][a-z0-9_-]{0,99}$/.test(noteId) && (await find({ slug: { equals: noteId } }))
-  if (!old) notFound()
-  permanentRedirect(`/${old.id}`)
+  const { totalDocs } = await payload.count({
+    collection: 'notes',
+    overrideAccess: true, // only whether it exists is read
+    where: { id: { equals: noteId } },
+  })
+  if (!totalDocs) notFound()
 }
 
 /**

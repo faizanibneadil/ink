@@ -17,11 +17,6 @@ import {
 /** A note as the editor uses it. `owner` is the owning user's id, `null` for a guest note. */
 export type InkNote = {
   content?: unknown
-  /** The address of the note's cover picture. */
-  cover?: string | null
-  /** How far down the cover its middle is shown (percent). */
-  coverPosition?: number | null
-  icon?: string | null
   /** 11 letters and numbers; the note's page is `<Ink>/<id>`. */
   id: string
   owner: number | null
@@ -95,10 +90,7 @@ const idOf = (value: unknown): number | null =>
 
 type RawNote = {
   content?: unknown
-  cover?: unknown
-  coverPosition?: number | null
   createdAt: string
-  icon?: unknown
   id: string
   owner?: unknown
   revision?: number | null
@@ -108,16 +100,8 @@ type RawNote = {
   visibility?: InkNote['visibility']
 }
 
-const urlOf = (value: unknown): string | null =>
-  value && typeof value === 'object' && 'url' in value && typeof value.url === 'string'
-    ? value.url
-    : null
-
 const loaded = (note: RawNote): InkNote => ({
   content: note.content,
-  cover: urlOf(note.cover),
-  coverPosition: note.coverPosition,
-  icon: urlOf(note.icon),
   id: note.id,
   owner: idOf(note.owner),
   revision: note.revision,
