@@ -300,6 +300,7 @@ export const createInkClient = ({
         }
         const where: Record<string, string> = { 'where[and][0][owner][equals]': String(owner) }
         if (noteId !== null) where['where[and][1][id][not_equals]'] = noteId
+        // shortcut: SQL LIKE, so % and _ match anything and only English letters ignore case, use a search index if missed
         searchWords(query).forEach((word, index) => {
           where[`where[and][${index + 2}][title][contains]`] = word
         })
