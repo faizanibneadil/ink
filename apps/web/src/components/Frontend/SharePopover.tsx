@@ -47,7 +47,7 @@ const describe = ({ sharedAccess, visibility }: Sharing) => {
   const can = sharedAccess === 'write' ? 'read and change it' : 'read it'
   return visibility === 'link'
     ? `Anyone who has the link can ${can}. It does not appear in search.`
-    : `Anyone can find this note in search and ${can}.`
+    : `Anyone can find this note in search, also on Google, and ${can}.`
 }
 
 /**
@@ -220,7 +220,11 @@ export const SharePopover = ({
           <div className="flex items-center gap-3 rounded-xl bg-mint p-3 text-sm text-forest">
             {cover && (
               // eslint-disable-next-line @next/next/no-img-element -- an uploaded file, already made small
-              <img alt="" className="aspect-video w-24 shrink-0 rounded-lg object-cover" src={cover} />
+              <img
+                alt=""
+                className="aspect-video w-24 shrink-0 rounded-lg object-cover"
+                src={cover}
+              />
             )}
             People see this cover, the icon and the title in search.
           </div>

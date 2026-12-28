@@ -8,7 +8,8 @@ const Ad = ({ className, height, width }: { className: string; height: number; w
     aria-label="Advertisement"
     className={cn('text-[#5f6b64] dark:text-muted-foreground', className)}
   >
-    <div className="flex max-w-full flex-col gap-1.5" style={{ width }}>
+    {/* Not text of the page: search engines leave it out of what they show */}
+    <div className="flex max-w-full flex-col gap-1.5" data-nosnippet="" style={{ width }}>
       <span className="text-xs leading-[1.3]">Advertisements</span>
       <div
         className="flex flex-col items-center justify-center bg-[#f3f5f3] text-sm dark:bg-muted"

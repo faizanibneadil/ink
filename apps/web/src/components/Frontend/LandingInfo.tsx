@@ -33,7 +33,7 @@ const QUESTIONS = [
   ],
   [
     'Who can see my note?',
-    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, or to Public, so it can also be found in the search.',
+    'A new note is private. In Share you can change it to Link, so anyone with the link can open it, or to Public, so it can also be found in the search here and on Google.',
   ],
   [
     'Where are my notes kept?',
