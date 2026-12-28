@@ -143,6 +143,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
   const [scrollTo, setScrollTo] = useState<{ index: number } | null>(null)
   /** Enter was pressed before the search was answered: its first note is picked when it arrives. */
   const [pickFirst, setPickFirst] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
 
   const close = () => store.setState((state) => ({ ...state, menuAt: null }))
 
@@ -234,6 +235,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
             editor.transact((tr) => tr.delete(at, at + 1))
           }}
           placeholder="Search your notes..."
+          ref={input}
           showTrigger={false}
         />
         <ComboboxEmpty>
@@ -244,7 +246,16 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
         {status === 'failed' && (
           <div className="flex items-center justify-between px-3 py-1 text-sm" role="alert">
             Couldn&apos;t load your notes.
-            <Button onClick={retry} size="xs" variant="link">
+            <Button
+              className="text-popover-foreground underline"
+              onClick={() => {
+                input.current?.focus()
+                setPickFirst(false)
+                retry()
+              }}
+              size="xs"
+              variant="link"
+            >
               Try again
             </Button>
           </div>
