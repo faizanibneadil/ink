@@ -129,3 +129,6 @@ export const LANDING_NOTE_STORAGE_KEY = 'ink-landing-note'
 
 /** Fired on `window` to have the open note's last change saved now (NoteCanvas.tsx). */
 export const SAVE_NOTE_EVENT = 'ink-save-note'
+
+/** Fired on `window` when the sidebar has deleted a note, with the note's id as `detail`. */
+export const NOTE_DELETED_EVENT = 'ink-note-deleted'

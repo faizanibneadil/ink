@@ -219,6 +219,24 @@ export const createInkClient = ({
       return doc?.revision ?? undefined
     },
 
+    /**
+     * Deletes a note for good. A guest's leaves this browser's list too, also when the server no longer has it; on any
+     * other error it stays, as its secret is the only way to delete it later.
+     */
+    deleteNote: async (id: string): Promise<void> => {
+      const guest = getGuestNote(id)
+      const res = await request(`/api/notes/${encodeURIComponent(id)}?depth=0`, {
+        headers: noteHeaders(id),
+        method: 'DELETE',
+      })
+      // Payload answers 403 for a note that is gone, and also when a login has expired: only a guest's is surely gone
+      const gone = guest && (res.status === 403 || res.status === 404)
+      if (!res.ok && !gone) {
+        throw new ApiError(await errorMessage(res, "Couldn't delete the note"), res.status)
+      }
+      removeGuestNotes([id])
+    },
+
     /** A user's own notes, last changed first. */
     listMyNotes: async (userId: number): Promise<InkNoteListItem[]> => {
       const params = new URLSearchParams({
