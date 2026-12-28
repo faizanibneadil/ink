@@ -1,7 +1,7 @@
 'use client'
 import '@blocknote/shadcn/style.css'
 
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import {
   BlockNoteSchema,
@@ -32,6 +32,7 @@ import type { NoteLinkSource } from './client'
 import { INK_URL } from './constants'
 import { Font, NOTE_FONTS } from './editor-fonts'
 import { NoteLink, NoteLinks } from './note-link'
+import { NoteMenu } from './NoteMenu'
 import { NoteToolbar, type NoteWidth } from './NoteToolbar'
 import { TableExtendButton } from './TableExtendButton'
 
@@ -194,6 +195,23 @@ export const Editor = ({
     initialContent: initialContent?.length ? initialContent : undefined,
     schema,
   })
+  const getTitles = noteLinks?.getTitles
+  // The notes linked here may have been renamed since. Only shown, not saved: opening a note does not change it
+  useEffect(() => {
+    const ids = new Set<string>()
+    editor.prosemirrorState.doc.descendants((node) => {
+      if (node.type.name === 'noteLink') ids.add(String(node.attrs.noteId))
+    })
+    if (!getTitles || !ids.size) return
+    getTitles([...ids]).then(
+      (notes) =>
+        editor.getExtension(NoteLinks)?.store.setState((state) => ({
+          ...state,
+          titles: { ...state.titles, ...Object.fromEntries(notes.map(({ id, title }) => [id, title])) },
+        })),
+      () => {}, // The titles they had when they were linked stay
+    )
+  }, [editor, getTitles])
   // The site's theme, not the device's: BlockNote would otherwise follow the device, so a light page on a dark
   // device got the dark editor (light text on a light page). The editor is browser-only, so the server value is unused
   const dark = useSyncExternalStore(subscribeToTheme, isSiteDark, () => false)
@@ -226,6 +244,7 @@ export const Editor = ({
         shouldOpen={(state) => !state.selection.$from.parent.type.isInGroup('tableContent')}
         triggerCharacter="/"
       />
+      {editable && noteLinks?.findNotes && <NoteMenu findNotes={noteLinks.findNotes} />}
       <NoteToolbar
         editable={editable}
         editor={editor}

@@ -63,6 +63,7 @@
     "@fontsource-variable/merriweather": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@phosphor-icons/react": "^2.1.10",
+    "@tanstack/react-virtual": "^3.15.4",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "shiki": "^4.6.1"
