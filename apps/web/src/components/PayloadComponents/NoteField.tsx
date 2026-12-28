@@ -6,13 +6,14 @@ import './NoteField.css'
 
 import { type NoteBlock, NoteEditor } from '@ink/editor'
 import { useDocumentInfo, useField, useTheme } from '@payloadcms/ui'
+import type { JSONFieldClientProps } from 'payload'
 
 /**
- * The `note` UI field of the notes collection (src/collections/notes.ts): the website's note editor on the note's
- * `content` (BlockNote's JSON). Changes go into Payload's form, so they are saved with its Save button.
+ * The field of a note's `content` in the admin (src/collections/notes.ts): the website's note editor instead of
+ * Payload's JSON box. Changes go into Payload's form, so they are saved with its Save button.
  */
-export const NoteField = () => {
-  const { formInitializing, setValue, value } = useField<NoteBlock[] | null>({ path: 'content' })
+export const NoteField = ({ path, readOnly }: JSONFieldClientProps) => {
+  const { formInitializing, setValue, value } = useField<NoteBlock[] | null>({ path })
   const { hasSavePermission, id } = useDocumentInfo()
   const { theme } = useTheme()
 
@@ -26,7 +27,7 @@ export const NoteField = () => {
       {/* The editor reads its content once, so it waits for the form to have it */}
       {!formInitializing && (
         <NoteEditor
-          editable={hasSavePermission}
+          editable={hasSavePermission && !readOnly}
           initialContent={value}
           key={id}
           onChange={setValue}
