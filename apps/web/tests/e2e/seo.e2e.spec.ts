@@ -1,5 +1,6 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 
+import { SITE_TITLE } from '../../src/constants'
 import { createNoteSeeder, FIXTURE_IMAGES } from '../helpers/seedNotes'
 
 /*
@@ -12,6 +13,7 @@ const RUN = Date.now().toString(36)
 const seed = createNoteSeeder()
 test.afterAll(() => seed.cleanup())
 
+const SHARE_IMAGE = `<meta property="og:image" content="${BASE}/og.png"/>`
 const NOINDEX = '<meta name="robots" content="noindex"/>'
 const html = async (request: APIRequestContext, path: string) => {
   const response = await request.get(`${BASE}${path}`)
@@ -28,7 +30,9 @@ test('no note may be in search engines, and its page tells nothing of it', async
     const { body, head } = await html(request, `/${id}`)
     expect(head).toContain(NOINDEX)
     expect(head).toContain('<title>Note | Ink</title>')
-    expect(head).not.toContain('og:')
+    // A shared link shows what Ink is, not what the note is
+    expect(head).toContain(`<meta property="og:title" content="${SITE_TITLE}"/>`)
+    expect(head).toContain(SHARE_IMAGE)
     expect(body).not.toContain(`Seo ${visibility}`)
     const data = await request.get(`${BASE}/api/notes/${id}`)
     expect(data.headers()['x-robots-tag']).toBe('noindex')
@@ -48,7 +52,7 @@ test('the site’s own pages: one address, a share picture, an icon; login stays
   for (const path of ['/', '/about', '/privacy', '/terms']) {
     const { body, head } = await html(request, path)
     expect(head).toContain(`<link rel="canonical" href="${BASE}${path === '/' ? '' : path}"/>`)
-    expect(head).toContain(`<meta property="og:image" content="${BASE}/og.png"/>`)
+    expect(head).toContain(SHARE_IMAGE)
     expect(head).toContain('<meta name="description"')
     expect(head).toContain('<link rel="icon"')
     expect(body).toContain('<h1')
@@ -58,7 +62,7 @@ test('the site’s own pages: one address, a share picture, an icon; login stays
   expect((await html(request, '/login')).head).toContain(NOINDEX)
   expect((await request.get(`${BASE}/search`)).status()).toBe(404)
 
-  for (const path of ['/og.png', '/favicon.ico']) {
+  for (const path of ['/og.png', '/favicon.ico', '/icon.svg']) {
     expect((await request.get(`${BASE}${path}`)).status()).toBe(200)
   }
   expect(await (await request.get(`${BASE}/robots.txt`)).text()).toContain(
