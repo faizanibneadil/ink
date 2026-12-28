@@ -1,7 +1,7 @@
 'use client'
 import { type ReactNode, useEffect, useState } from 'react'
 
-import { useNoteAutosave } from '@ink/editor'
+import { hasUnsavedNote, useNoteAutosave } from '@ink/editor'
 
 import { NoteCanvas, noteColumn } from '@/components/Frontend/NoteCanvas'
 import { useSession } from '@/components/Frontend/SessionProvider'
@@ -10,7 +10,7 @@ import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import type { SiteImage } from '@/utilities/getSiteSettings'
-import { getNote, ink, type LoadedNote, noteAccess } from '@/utilities/notes-api'
+import { ink, type LoadedNote, noteAccess, openNote } from '@/utilities/notes-api'
 import { Button } from '@ink/ui/components/button'
 
 /** What the header shows on every page (src/app/(frontend)). */
@@ -38,7 +38,7 @@ export const NotePage = ({ noteId, ...site }: Site & { noteId: string }) => {
     let cancelled = false
     const load = async () => {
       try {
-        const note = await getNote(noteId)
+        const note = await openNote(noteId, user)
         if (cancelled) return
         if (!note) {
           setState({ kind: 'missing' })
@@ -74,7 +74,15 @@ export const NotePage = ({ noteId, ...site }: Site & { noteId: string }) => {
         className={`${noteColumn} flex flex-col items-start gap-3 pt-[72px] text-[#5f6b64] max-[760px]:pt-9 dark:text-muted-foreground`}
         role="status"
       >
-        {state.kind === 'missing' && <p>This note doesn&apos;t exist or is private.</p>}
+        {state.kind === 'missing' &&
+          (!user && hasUnsavedNote(noteId) ? (
+            <p>
+              You&apos;re signed out. Sign in to open this note: what you wrote is kept in this
+              browser and will be saved then.
+            </p>
+          ) : (
+            <p>This note doesn&apos;t exist or is private.</p>
+          ))}
         {state.kind === 'error' && (
           <>
             <p>Couldn&apos;t load this note.</p>
@@ -128,12 +136,14 @@ const NoteDocument = ({
   manages: boolean
   note: LoadedNote
 }) => {
+  const { user } = useSession()
   const autosave = useNoteAutosave({
     client: ink,
     guest: guestAtStart,
     note,
     // The sidebar lists the visitor's own notes only
     onSaved: manages ? announceSavedNote : undefined,
+    userId: user?.id,
   })
   const { flush, guest } = autosave
 

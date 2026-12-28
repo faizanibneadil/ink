@@ -2,6 +2,7 @@ import {
   ApiError,
   createInkClient,
   getGuestNote,
+  getUnsavedNote,
   type InkNote,
   type InkNoteListItem,
   type InkUser,
@@ -34,8 +35,18 @@ export const {
   getMe,
   getNote,
   listMyNotes,
+  syncUnsavedNotes,
   upgradeGuestNotes,
 } = ink
+
+/** The note at `/<id>` (getNote), with the text this browser still keeps for `user` instead of the server's. */
+export const openNote = async (id: string, user: SessionUser | null): Promise<LoadedNote | null> => {
+  const note = await getNote(id)
+  const unsaved = note && user && getUnsavedNote(user.id, id)
+  return unsaved
+    ? { ...note, content: unsaved.content, revision: unsaved.revision, unsaved: true }
+    : note
+}
 
 /**
  * What the visitor may do with `note` (`user`: `null` for a guest). `guest`: it is one of this browser's guest notes;
@@ -57,8 +68,8 @@ const errorMessage = async (res: Response, fallback: string) => {
   }
 }
 
-/** Logs in with a username and password; Payload sets the `payload-token` cookie. */
-export const login = async (username: string, password: string) => {
+/** Logs in with a username and password; Payload sets the `payload-token` cookie. Resolves to the user's id. */
+export const login = async (username: string, password: string): Promise<number> => {
   const res = await ink.request('/api/users/login', {
     body: JSON.stringify({ password, username }),
     method: 'POST',
@@ -71,6 +82,7 @@ export const login = async (username: string, password: string) => {
       res.status,
     )
   }
+  return ((await res.json()) as { user: SessionUser }).user.id
 }
 
 /** Changes a note's settings (who can see it and write in it), as its owner, an admin or the guest who made it. */
@@ -90,6 +102,9 @@ export const updateNote = async (
   if (!res.ok) throw new ApiError(await errorMessage(res, "Couldn't save"), res.status)
 }
 
+/** Ends the login on the server (its session is deleted there) and clears the cookie. Throws when it is not ended. */
 export const logout = async () => {
-  await ink.request('/api/users/logout', { method: 'POST' })
+  const res = await ink.request('/api/users/logout', { method: 'POST' })
+  // 400: nobody is logged in any more
+  if (!res.ok && res.status !== 400) throw new ApiError("Couldn't log out", res.status)
 }

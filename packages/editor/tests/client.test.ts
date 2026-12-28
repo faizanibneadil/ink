@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createInkClient } from '../src/client'
 import { INK_URL, NOTE_SECRET_HEADER, OLD_GUEST_NOTES_STORAGE_KEY } from '../src/constants'
 import { addGuestNote, getGuestNote, listGuestNotes } from '../src/guest-notes'
+import { keepUnsavedNote, listUnsavedNotes } from '../src/unsaved-notes'
 import { noteTitleFrom } from '../src/note-title'
 
 const json = (body: unknown, status = 200) =>
@@ -119,6 +120,41 @@ describe('createInkClient', () => {
     fetchMock.mockResolvedValueOnce(json({ claimed: ['mine'], failed: ['gone'] }))
     await client.claimGuestNotes()
     expect(stored()).toEqual(['busy'])
+  })
+
+  it('a note made after a login had ended is claimed by that user only', async () => {
+    const client = createInkClient({ baseUrl: '' })
+    fetchMock.mockResolvedValueOnce(json({ doc: { createdAt: 'now', id: 'one', secret: 's' } }))
+    await client.createNote('Mine', { userId: 7 })
+    fetchMock.mockClear()
+    await client.claimGuestNotes(8)
+    await client.claimGuestNotes()
+    expect(fetchMock).not.toHaveBeenCalled()
+    fetchMock.mockResolvedValueOnce(json({ claimed: ['one'] }))
+    await client.claimGuestNotes(7)
+    expect(listGuestNotes()).toEqual([])
+  })
+
+  it('saves kept text for its own user only, never over a newer version', async () => {
+    const client = createInkClient({ baseUrl: '' })
+    const content = [{ content: [{ text: 'Kept', type: 'text' }], type: 'heading' }]
+    const ids = ['same', 'changed', 'gone', 'offline']
+    for (const id of ids) keepUnsavedNote({ content, id, revision: 3, userId: 7 })
+    await client.syncUnsavedNotes(8)
+    await client.syncUnsavedNotes(77)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fetchMock.mockImplementation(async (url, init) => {
+      if (init?.method === 'POST') return json({ doc: { createdAt: 'now', id: 'new' } })
+      expect(String(url)).toContain('revision=3')
+      if (String(url).includes('offline')) throw new TypeError('offline')
+      const status = String(url).includes('changed') ? 409 : String(url).includes('gone') ? 403 : 200
+      return json({ doc: { revision: 4 } }, status)
+    })
+    await client.syncUnsavedNotes(7)
+    expect(listUnsavedNotes(7).map(({ id }) => id).sort()).toEqual(['changed', 'offline'])
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+    expect(posts.map(([, init]) => JSON.parse(String(init!.body)))).toEqual([{ content, title: 'Kept' }])
   })
 
   it('sends its own headers (an API key) with every request', async () => {

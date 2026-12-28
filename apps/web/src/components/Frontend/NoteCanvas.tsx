@@ -1,6 +1,8 @@
 'use client'
 import { type ReactNode, useEffect } from 'react'
 
+import { usePathname } from 'next/navigation'
+
 import { type NoteBlock, NoteEditor, type useNoteAutosave } from '@ink/editor'
 
 import { SAVE_NOTE_EVENT } from '@/constants'
@@ -12,9 +14,12 @@ const NEW_NOTE: NoteBlock[] = [{ props: { level: 1 }, type: 'heading' }, { type:
 /** A note's column: bare text in the middle of the page, as wide on the landing page as at the note's own address. */
 export const noteColumn = 'mx-auto w-full max-w-[748px] px-6 max-[760px]:px-5'
 
+const alertAction =
+  'flex min-h-11 cursor-pointer items-center rounded-md px-2 font-medium underline outline-none focus-visible:outline-2 focus-visible:outline-green-700'
+
 const AlertButton = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
   <button
-    className="flex min-h-11 cursor-pointer items-center rounded-md px-2 font-medium underline outline-none focus-visible:outline-2 focus-visible:outline-green-700"
+    className={alertAction}
     onClick={onClick}
     type="button"
   >
@@ -30,7 +35,7 @@ export const NoteCanvas = ({
   editable = true,
   label,
   onChange,
-  save: { discard, flush, overwrite, retry, status },
+  save: { discard, flush, keep, overwrite, retry, status },
 }: {
   children?: ReactNode
   className?: string
@@ -41,14 +46,19 @@ export const NoteCanvas = ({
   onChange: (document: unknown[]) => void
   save: Pick<
     ReturnType<typeof useNoteAutosave>,
-    'discard' | 'flush' | 'overwrite' | 'retry' | 'status'
+    'discard' | 'flush' | 'keep' | 'overwrite' | 'retry' | 'status'
   >
 }) => {
+  const pathname = usePathname()
   useEffect(() => {
-    const save = () => void flush()
+    const save = (event: Event) => {
+      const saved = flush()
+      // Logging out waits for it, and text that can't be saved now is kept for the next login
+      ;(event as CustomEvent<Promise<unknown>[] | null>).detail?.push(saved.then((all) => all || keep()))
+    }
     window.addEventListener(SAVE_NOTE_EVENT, save)
     return () => window.removeEventListener(SAVE_NOTE_EVENT, save)
-  }, [flush])
+  }, [flush, keep])
 
   const written = Array.isArray(content) && content.length > 0
 
@@ -73,6 +83,18 @@ export const NoteCanvas = ({
         >
           <span className="text-destructive">Couldn&apos;t save your note.</span>
           <AlertButton onClick={retry}>Retry</AlertButton>
+        </div>
+      )}
+      {status === 'signed-out' && (
+        <div
+          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-x-3 self-start rounded-[12px] border border-border bg-background py-1 pr-2 pl-4"
+          role="alert"
+        >
+          <span>You&apos;re signed out. Your text is kept in this browser.</span>
+          {/* A full page load: this page still takes the visitor for logged in */}
+          <a className={alertAction} href={`/login?${new URLSearchParams({ next: pathname })}`}>
+            Sign in to save it
+          </a>
         </div>
       )}
       {status === 'conflict' && (
