@@ -263,6 +263,7 @@ describe('noteTitleFrom', () => {
         },
       ]),
     ).toBe('After Graphs')
+    expect(noteTitleFrom([{ content: [{ props: { title: {} }, type: 'noteLink' }] }])).toBe('Untitled')
     expect(noteTitleFrom([{ type: 'table' }])).toBe('Untitled')
     expect(noteTitleFrom([])).toBe('Untitled')
   })

@@ -154,7 +154,7 @@ const NoteCombobox = ({ at, findNotes }: { at: number; findNotes: FindNotes }) =
   }
 
   const pick = (note: InkNoteListItem) => {
-    store.setState(({ titles }) => ({ menuAt: null, titles: { ...titles, [note.id]: note.title } }))
+    store.setState(({ titles }) => ({ menuAt: null, titles: new Map(titles).set(note.id, note.title) }))
     editor.focus()
     // One change, so one undo step
     editor.transact((tr) => {

@@ -14,7 +14,9 @@ const plainText = (content: unknown): string => {
         type?: unknown
       }
       if (typeof inline.text === 'string') return inline.text
-      if (inline.type === 'noteLink') return String(inline.props?.title ?? '')
+      if (inline.type === 'noteLink') {
+        return typeof inline.props?.title === 'string' ? inline.props.title : ''
+      }
       return plainText(inline.content)
     })
     .join('')

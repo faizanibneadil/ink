@@ -14,7 +14,7 @@ type NoteLinksState = {
   /** Where the `#` that opened the notes menu (NoteMenu.tsx) is in the document; `null` while it is closed. */
   menuAt: number | null
   /** Today's titles of the linked notes, by id. A note not in it shows the title it had when it was linked. */
-  titles: Record<string, string>
+  titles: Map<string, string>
 }
 
 /**
@@ -23,7 +23,7 @@ type NoteLinksState = {
  */
 export const NoteLinks = createExtension(
   ({ options }: ExtensionOptions<{ menu: boolean; noteUrl: (id: string) => string }>) => {
-    const store = createStore<NoteLinksState>({ menuAt: null, titles: {} })
+    const store = createStore<NoteLinksState>({ menuAt: null, titles: new Map() })
     return {
       inputRules: options.menu
         ? [
@@ -53,11 +53,15 @@ const config = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any style schema
 type Props = Pick<ReactCustomInlineContentRenderProps<typeof config, any>, 'editor' | 'inlineContent'>
 
+/** The stored title may be anything: a note can also be saved through the API. */
+const shownTitle = ({ titles }: NoteLinksState, { noteId, title }: Props['inlineContent']['props']) =>
+  titles.get(noteId) || (typeof title === 'string' && title) || NOTE_UNTITLED
+
 /** Opens in a new tab, as BlockNote's own links do. */
 const NoteLinkView = ({ editor, inlineContent: { props } }: Props) => {
   const title = useExtensionState(NoteLinks, {
     editor,
-    selector: ({ titles }) => titles[props.noteId],
+    selector: (state) => shownTitle(state, props),
   })
   return (
     <a
@@ -68,7 +72,7 @@ const NoteLinkView = ({ editor, inlineContent: { props } }: Props) => {
       target="_blank"
     >
       <FileTextIcon aria-hidden="true" />
-      {title || props.title || NOTE_UNTITLED}
+      {title}
     </a>
   )
 }
@@ -86,7 +90,7 @@ export const NoteLink = createReactInlineContentSpec(config, {
     return (
       <span>
         <a href={new URL(noteUrl(props.noteId), window.location.href).href}>
-          {store.state.titles[props.noteId] || props.title || NOTE_UNTITLED}
+          {shownTitle(store.state, props)}
         </a>
       </span>
     )

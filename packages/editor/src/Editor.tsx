@@ -207,7 +207,7 @@ export const Editor = ({
       (notes) =>
         editor.getExtension(NoteLinks)?.store.setState((state) => ({
           ...state,
-          titles: { ...state.titles, ...Object.fromEntries(notes.map(({ id, title }) => [id, title])) },
+          titles: new Map([...state.titles, ...notes.map(({ id, title }) => [id, title] as const)]),
         })),
       () => {}, // The titles they had when they were linked stay
     )
