@@ -56,7 +56,7 @@ export default function TermsPage() {
       <p>
         Ink and these terms can change. If the terms change, the date at the top changes too. How we
         handle your data is on the <Link href="/privacy">Privacy</Link> page. For questions, or to
-        report a note, contact us through <a href="https://devslix.com">devslix.com</a>.
+        report a note, write to <a href="mailto:support@devslix.com">support@devslix.com</a>.
       </p>
     </InfoPage>
   )

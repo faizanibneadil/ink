@@ -113,8 +113,8 @@ export default function PrivacyPage() {
 
       <h2>Changes and contact</h2>
       <p>
-        If this page changes, the date at the top changes too. For questions about your data,
-        contact us through <a href="https://devslix.com">devslix.com</a>.
+        If this page changes, the date at the top changes too. For questions about your data, write
+        to <a href="mailto:support@devslix.com">support@devslix.com</a>.
       </p>
     </InfoPage>
   )
