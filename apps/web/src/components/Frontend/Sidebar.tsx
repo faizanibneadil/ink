@@ -20,7 +20,7 @@ import {
   type SavedNote,
   subscribeToGuestNotes,
 } from '@ink/editor'
-import { createNote, deleteNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
+import { ApiError, createNote, deleteNote, listMyNotes, type NoteListItem } from '@/utilities/notes-api'
 
 
 /**
@@ -144,7 +144,7 @@ const useNoteList = (): NoteListItem[] | null => {
 export const Sidebar = () => {
   const [notesOpen, setNotesOpen] = useState(true)
   const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
   /** The note being deleted, one at a time. */
   const [deleting, setDeleting] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState(false)
@@ -157,13 +157,17 @@ export const Sidebar = () => {
   const onNew = async () => {
     if (creating || loading) return
     setCreating(true)
-    setCreateError(false)
+    setCreateError(null)
     try {
       const { id } = await createNote()
       announceSavedNote({ guest: !user, id, title: NOTE_UNTITLED })
       router.push(`/${id}`)
-    } catch {
-      setCreateError(true)
+    } catch (error) {
+      setCreateError(
+        error instanceof ApiError && error.status === 429
+          ? error.message
+          : "Couldn't create a note. Try again.",
+      )
     } finally {
       setCreating(false)
     }
@@ -203,7 +207,7 @@ export const Sidebar = () => {
           </button>
           {createError && (
             <p className="px-2 pt-1 text-xs text-destructive" role="alert">
-              Couldn&apos;t create a note. Try again.
+              {createError}
             </p>
           )}
         </li>

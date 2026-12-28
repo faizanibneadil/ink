@@ -3,7 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 import { ApiError, type InkClient } from '../src/client'
-import { useNoteAutosave } from '../src/useNoteAutosave'
+import { NOTE_CONTENT_MAX_BYTES } from '../src/constants'
+import { LIMIT_RETRY_DELAY, SAVE_DELAY, useNoteAutosave } from '../src/useNoteAutosave'
 
 type Autosave = ReturnType<typeof useNoteAutosave>
 
@@ -106,4 +107,88 @@ it('discard() forgets the text not saved', async () => {
   })
   await act(async () => root.unmount())
   expect(saveNote).not.toHaveBeenCalled()
+})
+
+const edit = (current: { autosave: Autosave }, document: unknown[]) =>
+  act(async () => {
+    current.autosave.onChange(document)
+    await vi.advanceTimersByTimeAsync(SAVE_DELAY)
+  })
+
+const leavePage = () => {
+  const event = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(event)
+  return event.defaultPrevented ? 'asks' : 'leaves'
+}
+
+it('too many saves: keeps the text, waits, then saves the newest by itself', async () => {
+  vi.useFakeTimers()
+  const { current, root } = await render({ id: 'one', revision: 1 })
+  saveNote.mockRejectedValueOnce(new ApiError('Too many', 429))
+  await edit(current, doc('One'))
+  expect(current.autosave.status).toBe('limited')
+  expect(leavePage()).toBe('asks')
+
+  // More typing does not send more requests
+  await edit(current, doc('Two'))
+  await edit(current, doc('Three'))
+  expect(saveNote).toHaveBeenCalledTimes(1)
+
+  await act(async () => vi.advanceTimersByTimeAsync(LIMIT_RETRY_DELAY))
+  expect(saveNote.mock.calls.map(([, { title }]) => title)).toEqual(['One', 'Three'])
+  expect(current.autosave.status).toBe('saved')
+  expect(leavePage()).toBe('leaves')
+  await act(async () => root.unmount())
+  vi.useRealTimers()
+})
+
+it('too many saves: the text is still sent after leaving for another page of the site', async () => {
+  vi.useFakeTimers()
+  const { current, root } = await render({ id: 'one', revision: 1 })
+  saveNote.mockRejectedValueOnce(new ApiError('Too many', 429))
+  saveNote.mockRejectedValueOnce(new ApiError('Too many', 429))
+  await edit(current, doc('Keep me'))
+  await act(async () => root.unmount())
+  await vi.advanceTimersByTimeAsync(LIMIT_RETRY_DELAY)
+  expect(saveNote).toHaveBeenCalledTimes(3)
+  expect(saveNote.mock.lastCall![1].title).toBe('Keep me')
+  vi.useRealTimers()
+})
+
+it('a new note that is refused is not created again on every change', async () => {
+  vi.useFakeTimers()
+  const { current, root } = await render()
+  createNote.mockRejectedValue(new ApiError('Too many', 429))
+  for (const text of ['O', 'On', 'One']) {
+    await act(async () => {
+      current.autosave.onChange(doc(text))
+      await vi.advanceTimersByTimeAsync(100)
+    })
+  }
+  expect(createNote).toHaveBeenCalledTimes(1)
+  await act(async () => vi.advanceTimersByTimeAsync(SAVE_DELAY))
+  expect(createNote).toHaveBeenCalledTimes(2)
+  expect(current.autosave.status).toBe('limited')
+
+  createNote.mockResolvedValue({ id: 'one' })
+  await act(async () => vi.advanceTimersByTimeAsync(LIMIT_RETRY_DELAY))
+  expect(saveNote.mock.lastCall![1].title).toBe('One')
+  expect(current.autosave.status).toBe('saved')
+  await act(async () => root.unmount())
+  vi.useRealTimers()
+})
+
+it('a note over the size limit is not sent, and is saved once it is shorter', async () => {
+  vi.useFakeTimers()
+  const { current, root } = await render({ id: 'one', revision: 1 })
+  await edit(current, doc('x'.repeat(NOTE_CONTENT_MAX_BYTES)))
+  expect(saveNote).not.toHaveBeenCalled()
+  expect(current.autosave.status).toBe('too-large')
+  expect(leavePage()).toBe('asks')
+
+  await edit(current, doc('Short'))
+  expect(saveNote).toHaveBeenCalledTimes(1)
+  expect(current.autosave.status).toBe('saved')
+  await act(async () => root.unmount())
+  vi.useRealTimers()
 })

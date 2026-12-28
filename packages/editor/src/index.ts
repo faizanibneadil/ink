@@ -36,6 +36,7 @@ export {
 export { InkNoteEditor, type InkNoteEditorProps } from './InkNoteEditor'
 export { noteTitleFrom } from './note-title'
 export {
+  LIMIT_RETRY_DELAY,
   type NoteAutosaveOptions,
   SAVE_DELAY,
   type SavedNote,
