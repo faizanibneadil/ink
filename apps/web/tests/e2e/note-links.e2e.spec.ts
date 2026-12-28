@@ -99,6 +99,26 @@ test('a user finds a note by its title and links to it', async ({ context, page 
   await expect(editor(page)).toBeFocused()
 })
 
+test('a click on a link leaves the cursor in the text, and a selection can start on it', async ({ context, page }) => {
+  const link = { props: { noteId: 'someNote', title: 'Some note' }, type: 'noteLink' }
+  const words = (value: string) => ({ styles: {}, text: value, type: 'text' })
+  await openNote(page, [text('Links'), { content: [words('See '), link, words(' today')], type: 'paragraph' }])
+  const { height, width, x, y } = (await noteLink(page).boundingBox())!
+  await Promise.all([context.waitForEvent('page'), noteLink(page).click({ position: { x: width - 3, y: 5 } })])
+  await page.keyboard.type('!')
+  await expect(editor(page)).toContainText('See Some note! today')
+
+  await page.mouse.move(x + 5, y + height / 2)
+  await page.mouse.down()
+  await page.mouse.move(x + width + 100, y + height / 2, { steps: 5 })
+  await page.mouse.up()
+  const save = saved(page)
+  await page.keyboard.type('you')
+  await expect(editor(page).getByRole('paragraph').nth(1)).toHaveText('See you')
+  await save // Titled "Links" from now on: another "Open note" would be in the next tests' lists
+  expect(context.pages()).toHaveLength(2)
+})
+
 test('Enter picks the first note: while the search is still loading, and before anything is searched', async ({
   page,
 }) => {

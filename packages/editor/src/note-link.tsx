@@ -80,8 +80,13 @@ const NoteLinkView = ({ editor, inlineContent: { props } }: Props) => {
       href={editor.getExtension(NoteLinks)!.noteUrl(props.noteId)}
       // A double click opens the note once
       onClick={(event) => event.detail > 1 && event.preventDefault()}
-      // The focus stays in the text
-      onMouseDown={(event) => event.preventDefault()}
+      // The focus stays in the text. The editor gets the press as if it were on text, so a selection can start here:
+      // browsers start none on a link. Not with Ctrl or a double click, which would select the block or a word
+      onMouseDown={(event) => {
+        event.preventDefault()
+        if (event.detail > 1 || event.ctrlKey || event.metaKey) return
+        editor.prosemirrorView.dom.dispatchEvent(new MouseEvent('mousedown', event.nativeEvent))
+      }}
       rel="noopener"
       target="_blank"
     >
