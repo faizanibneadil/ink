@@ -1,10 +1,11 @@
 'use client'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 
 import { usePathname } from 'next/navigation'
 
 import { type NoteBlock, NoteEditor, type useNoteAutosave } from '@ink/editor'
 
+import { NoteChangedDialog } from '@/components/Frontend/NoteChangedDialog'
 import { SAVE_NOTE_EVENT } from '@/constants'
 import { cn } from '@ink/ui/lib/utils'
 
@@ -27,7 +28,7 @@ const AlertButton = ({ children, onClick }: { children: ReactNode; onClick: () =
   </button>
 )
 
-/** The note itself, on the landing page and at its own address. Saving is silent; only a failed save says so. */
+/** The note itself, on the landing page and at its own address. Saving is silent; only a failed save, or one that would replace newer text, says so. */
 export const NoteCanvas = ({
   children,
   className,
@@ -35,7 +36,7 @@ export const NoteCanvas = ({
   editable = true,
   label,
   onChange,
-  save: { discard, flush, keep, overwrite, retry, status },
+  save: { discard, flush, keep, noteId, overwrite, retry, status },
 }: {
   children?: ReactNode
   className?: string
@@ -46,9 +47,10 @@ export const NoteCanvas = ({
   onChange: (document: unknown[]) => void
   save: Pick<
     ReturnType<typeof useNoteAutosave>,
-    'discard' | 'flush' | 'keep' | 'overwrite' | 'retry' | 'status'
+    'discard' | 'flush' | 'keep' | 'noteId' | 'overwrite' | 'retry' | 'status'
   >
 }) => {
+  const section = useRef<HTMLElement>(null)
   const pathname = usePathname()
   useEffect(() => {
     const save = (event: Event) => {
@@ -66,6 +68,7 @@ export const NoteCanvas = ({
     <section
       aria-label={label}
       className={cn('note-canvas flex flex-col', className)}
+      ref={section}
       data-empty={(editable && !written) || undefined}
     >
       {children}
@@ -97,23 +100,16 @@ export const NoteCanvas = ({
           </a>
         </div>
       )}
-      {status === 'conflict' && (
-        <div
-          className="sticky bottom-4 z-10 flex flex-wrap items-center gap-x-3 self-start rounded-[12px] border border-border bg-background py-1 pr-2 pl-4"
-          role="alert"
-        >
-          <span className="text-destructive">This note was changed somewhere else.</span>
-          <AlertButton
-            onClick={() => {
-              discard()
-              window.location.reload()
-            }}
-          >
-            Load that version
-          </AlertButton>
-          <AlertButton onClick={overwrite}>Keep mine</AlertButton>
-        </div>
-      )}
+      <NoteChangedDialog
+        getText={() => section.current?.querySelector<HTMLElement>('.bn-editor')?.innerText ?? ''}
+        noteId={noteId}
+        onLoadLatest={() => {
+          discard()
+          window.location.reload()
+        }}
+        onSaveMine={overwrite}
+        open={status === 'conflict'}
+      />
     </section>
   )
 }

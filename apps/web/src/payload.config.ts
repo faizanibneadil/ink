@@ -10,6 +10,7 @@ import type { GetPlatformProxyOptions } from 'wrangler'
 
 import { isAdminUser, Users } from './collections/Users'
 import { Media } from './collections/Media'
+import { withNoteSaves } from './collections/note-save'
 import { Notes } from './collections/notes'
 import { NOTE_SECRET_HEADER } from './constants'
 import { Settings } from './globals/settings'
@@ -105,13 +106,15 @@ export default buildConfig({
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  db: sqliteD1Adapter({
-    binding: cloudflare.D1,
-    blocksAsJSON: true,
-    migrationDir: path.resolve(dirname, 'migrations'),
-    // The schema comes from the migrations only, locally too (`pnpm payload migrate`), so local D1 matches production
-    push: false,
-  }),
+  db: withNoteSaves(
+    sqliteD1Adapter({
+      binding: cloudflare.D1,
+      blocksAsJSON: true,
+      migrationDir: path.resolve(dirname, 'migrations'),
+      // The schema comes from the migrations only, locally too (`pnpm payload migrate`), so local D1 matches production
+      push: false,
+    }),
+  ),
   logger: local ? undefined : cloudflareLogger,
   storage: [
     // Locally the bucket is wrangler's local R2 (`.wrangler/state`)

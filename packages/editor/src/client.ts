@@ -9,6 +9,7 @@ import {
   updateGuestNote,
 } from './guest-notes'
 import { noteTitleFrom } from './note-title'
+import { textHash } from './text-hash'
 import { listUnsavedNotes, removeUnsavedNote } from './unsaved-notes'
 
 /*
@@ -185,14 +186,20 @@ export const createInkClient = ({
 
   /**
    * Saves a note's content and title; resolves to its new revision. With `revision`, the one the content started
-   * from, it throws an ApiError with status 409 when the note was changed since; without it, that is replaced. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
+   * from, it throws an ApiError with status 409 when the note was changed since, unless its text is `lastSent`, what was
+   * sent before (the answer may have got lost); without it, that is replaced. `keepalive` lets the request finish after the tab closes (browsers cap such bodies at 64 KB: check with `fitsKeepalive` first).
    */
   const saveNote = async (
     id: string,
     data: { content: unknown; title: string },
-    { keepalive = false, revision }: { keepalive?: boolean; revision?: number } = {},
+    {
+      keepalive = false,
+      lastSent,
+      revision,
+    }: { keepalive?: boolean; lastSent?: unknown[]; revision?: number } = {},
   ): Promise<number | undefined> => {
-    const seen = revision === undefined ? '' : `&revision=${revision}`
+    const sent = lastSent ? `&sent=${textHash(lastSent)}` : ''
+    const seen = revision === undefined ? '' : `&revision=${revision}${sent}`
     const res = await request(`/api/notes/${id}?depth=0${seen}`, {
       body: JSON.stringify(data),
       headers: noteHeaders(id),

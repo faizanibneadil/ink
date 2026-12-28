@@ -39,10 +39,14 @@ export const {
   upgradeGuestNotes,
 } = ink
 
-/** The note at `/<id>` (getNote), with the text this browser still keeps for `user` instead of the server's. */
+/**
+ * The note at `/<id>` (getNote), with the text this browser still keeps for `user` instead of the server's
+ * (not with `?latest`, the link in NoteChangedDialog).
+ */
 export const openNote = async (id: string, user: SessionUser | null): Promise<LoadedNote | null> => {
   const note = await getNote(id)
-  const unsaved = note && user && getUnsavedNote(user.id, id)
+  const latest = new URLSearchParams(window.location.search).has('latest')
+  const unsaved = !latest && note && user && getUnsavedNote(user.id, id)
   return unsaved
     ? { ...note, content: unsaved.content, revision: unsaved.revision, unsaved: true }
     : note
