@@ -2,7 +2,7 @@
 //   node sync.mjs check   reads both databases and says what would happen
 //   node sync.mjs write   does it
 // Production is only read: every statement sent to it must be a SELECT, every file request a GET.
-// The logs of this public repository are public: print counts and slugs, never emails or text.
+// The logs of this public repository are public: print counts and slugs, never users or text.
 import { BlockNoteEditor, BlockNoteSchema, createCodeBlockSpec, defaultBlockSpecs } from '@blocknote/core'
 import assert from 'node:assert/strict'
 import { randomInt } from 'node:crypto'
@@ -73,11 +73,11 @@ for (const note of notes) {
   console.log(`  ${note.slug}: ${there ? `there, ${there.size ?? 0} bytes, revision ${there.revision}, changed ${there.updated_at}` : 'new'}`)
 }
 
-// Owners: the same person in both databases, by email
-const authors = await query(PRODUCTION, "SELECT r.parent_id, u.email FROM notes_rels r JOIN users u ON u.id = r.users_id WHERE r.path = 'createdBy'")
-const users = await query(PREVIEW, 'SELECT id, email FROM users')
-const userIdOf = (email) => users.find((user) => user.email.toLowerCase() === email?.toLowerCase())?.id ?? null
-const ownerOf = (note) => userIdOf(authors.find((author) => author.parent_id === note.id)?.email)
+// Owners: the same person in both databases, by username
+const authors = await query(PRODUCTION, "SELECT r.parent_id, u.username FROM notes_rels r JOIN users u ON u.id = r.users_id WHERE r.path = 'createdBy'")
+const users = await query(PREVIEW, 'SELECT id, username FROM users')
+const userIdOf = (username) => users.find((user) => user.username === username)?.id ?? null
+const ownerOf = (note) => userIdOf(authors.find((author) => author.parent_id === note.id)?.username)
 console.log(`owners found for ${notes.filter((note) => ownerOf(note) !== null).length} of ${notes.length} notes`)
 
 // Covers and icons
