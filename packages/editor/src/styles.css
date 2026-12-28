@@ -1,0 +1,133 @@
+/*
+ * @ink/editor's styles: the note editor (BlockNote) in the site's shadcn theme. Plain CSS, read from the site's
+ * shadcn variables (--foreground, --muted, --border, --primary, --font-sans, --font-heading, ...).
+ *
+ * Import it in the site's global CSS after Tailwind: `@import '@ink/editor/styles.css';`
+ */
+
+/* ---------------------------------------------------------------- Note editor (BlockNote, Editor.tsx) */
+
+/* The site's fonts and colours instead of BlockNote's own (Inter, its own background). `.bn-container` raises the
+   specificity above BlockNote's stylesheet, which loads after this one */
+.note-editor.bn-container {
+  --bn-font-family: var(--font-sans);
+}
+
+.note-editor.bn-container .bn-editor {
+  font-family: var(--font-sans);
+  background: transparent;
+  color: var(--foreground);
+}
+
+/* BlockNote keeps 54px on each side for the block handles (+ and drag), shown on hover. Phones have no hover and
+   no room for them, so the text gets the width instead (below Tailwind's md breakpoint) */
+@media (width < 48rem) {
+  .note-editor.bn-container .bn-editor {
+    padding-inline: 1rem;
+  }
+}
+
+.note-editor.bn-container [data-content-type='heading'] {
+  font-family: var(--font-heading);
+}
+
+.note-editor.bn-container input[type='checkbox'] {
+  accent-color: var(--primary);
+}
+
+/* The code block is shadcn's Code Block (CodeBlock.tsx), so drop BlockNote's own dark box around it */
+.note-editor.bn-container .bn-block-content[data-content-type='codeBlock'] {
+  background-color: transparent;
+  border-radius: 0;
+  color: inherit;
+}
+
+/* Syntax colours: Shiki gives each token both themes' colours, pick the site's (as shadcn's Code Block does) */
+.note-editor.bn-container .note-code-block .shiki {
+  color: var(--shiki-light);
+}
+
+.dark .note-editor.bn-container .note-code-block .shiki {
+  color: var(--shiki-dark);
+}
+
+/* ---- Tables, laid out as Notion's: every column has its own width (120px until it is dragged wider or narrower by
+   its right border), text wraps inside its cell instead of widening the column, and a table wider than the note
+   scrolls sideways in its own box rather than spilling over the page. The table starts at the text's left edge
+   (BlockNote pads it 9px in, for the row handles), and its scroll box runs on into the page's right margin, so a
+   wide table gets the room there is */
+.note-editor.bn-container [data-content-type='table'] .tableWrapper {
+  --note-table-overhang: 1rem; /* phones' side padding (see .bn-editor above) */
+  width: calc(100% + var(--bn-table-handle-size) + var(--note-table-overhang));
+  margin-inline-start: calc(-1 * var(--bn-table-handle-size));
+  flex-shrink: 0; /* its block is a flex row, which would squeeze it back into the text's width */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* The scrollbar shows only while the pointer is over the table, as in Notion */
+.note-editor.bn-container [data-content-type='table'] .tableWrapper:hover {
+  scrollbar-color: var(--border) transparent;
+}
+
+/* BlockNote's 54px side padding, beside the handles */
+@media (width >= 48rem) {
+  .note-editor.bn-container [data-content-type='table'] .tableWrapper {
+    --note-table-overhang: 54px;
+  }
+}
+
+/* The table's own box, as wide as the table, plus room after the last column for the add-column button. It was the
+   scroll box's width, which the table overflowed: scrolled to its end, the button had no room and was cut off */
+.note-editor.bn-container [data-content-type='table'] .tableWrapper-inner {
+  width: max-content;
+  padding-inline-end: var(--bn-table-widget-size);
+}
+
+/* Fixed layout: a column is as wide as its <col> says, whatever its text. A table no wider than 1px under that
+   layout grows to exactly the sum of its columns (BlockNote's `auto` sized columns to their text instead) */
+.note-editor.bn-container [data-content-type='table'] table {
+  width: 1px !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow: visible;
+}
+
+/* Columns never resized have no width of their own: give them the default */
+.note-editor.bn-container [data-content-type='table'] col:not([style*='width']) {
+  width: 120px;
+}
+
+.note-editor.bn-container [data-content-type='table'] th,
+.note-editor.bn-container [data-content-type='table'] td {
+  border: 1px solid var(--border);
+  padding: 0.375rem 0.625rem;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+/* Header row and column (from the table's menu) */
+.note-editor.bn-container [data-content-type='table'] th {
+  background: var(--muted);
+  font-weight: 600;
+}
+
+/* Dark mode's border is a 10% white wash: too faint to read a table's grid by */
+.dark .note-editor.bn-container [data-content-type='table'] th,
+.dark .note-editor.bn-container [data-content-type='table'] td {
+  border-color: oklch(1 0 0 / 16%);
+}
+
+/* The bars that add a row or a column: the site's muted surface instead of BlockNote's grey */
+.note-editor.bn-container .bn-extend-button {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  border-radius: 0.375rem;
+}
+
+.note-editor.bn-container .bn-extend-button:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
