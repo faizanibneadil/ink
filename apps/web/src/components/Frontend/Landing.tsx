@@ -12,6 +12,8 @@ export const Landing = ({
   logo: SiteImage | null
 }) => (
   <div className="min-h-full overflow-x-clip bg-background leading-[1.6] text-forest dark:text-foreground">
+    {/* The page starts with an empty note: its name, for screen readers and search engines */}
+    <h1 className="sr-only">Ink, a free online notepad</h1>
     <LandingNote googleEnabled={googleEnabled} logo={logo}>
       <LandingInfo />
     </LandingNote>

@@ -7,27 +7,44 @@ import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
 import { getSiteSettings } from '@/utilities/getSiteSettings'
 import { getGoogleConfig } from '@/utilities/google-oauth'
+import { pageMetadata } from '@/utilities/page-metadata'
 import { findPublicNotes } from '@/utilities/public-notes'
 import { cn } from '@ink/ui/lib/utils'
 
-export const metadata: Metadata = { title: 'Search public notes | Ink' }
-
-const pageLink = 'flex min-h-11 items-center font-medium text-green-800 hover:underline dark:text-green-500'
+const pageLink =
+  'flex min-h-11 items-center font-medium text-green-800 hover:underline dark:text-green-500'
 
 const column =
   'flex min-h-[620px] flex-col gap-[clamp(28px,3.4vw,48px)] pt-[clamp(36px,4.6vw,68px)] pb-[clamp(72px,9vw,128px)]'
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
 
-/** The search page, `/search?q=<words>`: a card for each Public note whose title has every word. */
-export default async function SearchPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> }
+
+/** What the address asks for: the words searched for, and which page of the results. */
+const searchOf = async ({ searchParams }: Props) => {
   const params = await searchParams
-  const query = (first(params.q) ?? '').trim().slice(0, 200)
-  const page = Math.min(1000, Math.max(1, Math.floor(Number(first(params.page))) || 1))
+  return {
+    page: Math.min(1000, Math.max(1, Math.floor(Number(first(params.page))) || 1)),
+    query: (first(params.q) ?? '').trim().slice(0, 200),
+  }
+}
+
+/** Search engines may show the list of all Public notes, not the results for some words (any words make a page). */
+export const generateMetadata = async (props: Props): Promise<Metadata> => {
+  const { page, query } = await searchOf(props)
+  const { notes } = await findPublicNotes(query, page)
+  return pageMetadata({
+    description: 'Read the notes people made public on Ink, and search them by title.',
+    index: !query && notes.length > 0,
+    path: page > 1 ? `/search?page=${page}` : '/search',
+    title: `Search public notes${page > 1 ? `, page ${page}` : ''} | Ink`,
+  })
+}
+
+/** The search page, `/search?q=<words>`: a card for each Public note whose title has every word. */
+export default async function SearchPage(props: Props) {
+  const { page, query } = await searchOf(props)
   const [{ logo }, { hasNextPage, notes, total }] = await Promise.all([
     getSiteSettings(),
     findPublicNotes(query, page),
