@@ -1,0 +1,27 @@
+# One-off: copies production's notes into the preview database (apps/web/scripts/prod-to-preview/sync.mjs).
+# Production is only read. The mode is in apps/web/scripts/prod-to-preview/mode: `check` (reads only) or `write`.
+name: Production notes to preview
+on:
+  push:
+    branches: [claude/project-thread-4r1hlw]
+    paths: [apps/web/scripts/prod-to-preview/**, .github/workflows/prod-to-preview.yml]
+permissions:
+  contents: read
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the script's own packages
+        working-directory: apps/web/scripts/prod-to-preview
+        run: npm install --ignore-scripts --no-save --no-package-lock @blocknote/core@0.57.1 @excalidraw/excalidraw@0.18.1 react@19 react-dom@19 esbuild playwright-core
+      - name: Sync
+        working-directory: apps/web/scripts/prod-to-preview
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node sync.mjs "$(cat mode)"
