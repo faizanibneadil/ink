@@ -9,12 +9,11 @@ import { SharePopover } from '@/components/Frontend/SharePopover'
 import { announceSavedNote } from '@/components/Frontend/Sidebar'
 import { SiteHeader } from '@/components/Frontend/SiteHeader'
 import { WithAds } from '@/components/Frontend/WithAds'
-import type { SiteImage } from '@/utilities/getSiteSettings'
 import { ink, type LoadedNote, noteAccess, openNote } from '@/utilities/notes-api'
 import { Button } from '@ink/ui/components/button'
 
 /** What the header shows on every page (src/app/(frontend)). */
-type Site = { googleEnabled: boolean; logo: SiteImage | null }
+type Site = { googleEnabled: boolean }
 
 type State =
   | { kind: 'error' }

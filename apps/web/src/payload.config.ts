@@ -13,7 +13,7 @@ import { Media } from './collections/Media'
 import { withNoteLimits } from './collections/note-limits'
 import { withNoteSaves } from './collections/note-save'
 import { Notes } from './collections/notes'
-import { NOTE_SECRET_HEADER } from './constants'
+import { NOTE_SECRET_HEADER, SITE_ICONS } from './constants'
 import { Settings } from './globals/settings'
 import { createCloudflareLogger } from './utilities/cloudflareLogger'
 
@@ -85,7 +85,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname, './app'),
       importMapFile: path.resolve(dirname, './app/(payload)/payload/importMap.js'),
     },
-    meta: { titleSuffix: ' - Ink' },
+    meta: { icons: SITE_ICONS, titleSuffix: ' - Ink' },
     components: {
       graphics: {
         Logo: '@/graphics/logo/logo.tsx#Logo',
